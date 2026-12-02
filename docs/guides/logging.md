@@ -253,13 +253,20 @@ Detailed NCBI Assembly metadata retrieved during the resolution step.  Broader t
 
 **Config key**: `phage_host_links_output`
 
-Flat mapping of phage → assembly accession links.  One row per unique `(Phage_ID, Assembly_Accession)` pair.  This is the authoritative table loaded into DuckDB to build the phage–host relationship.
+Flat mapping of phage → assembly accession links.  One row per unique `(Phage_ID, Source_DB, Assembly_Accession)` triple.  This is the authoritative table loaded into DuckDB to build the phage–host relationship.
+
+!!! note "`Source_DB` is part of the key"
+
+    `Phage_ID` is not globally unique — IMGVR and MetaVR share `IMGVR_UViG_*` identifiers — so the
+    source database is part of the key here and in `dim_phage_host_links` / `phage_host_associations`.
+    Deduplicating on `Phage_ID` alone merges two distinct phages.
 
 Key columns:
 
 | Column | Description |
 |---|---|
-| `Phage_ID` | Phage identifier |
+| `Phage_ID` | Phage identifier (not globally unique on its own) |
+| `Source_DB` | Source database; completes the composite key |
 | `Assembly_Accession` | Resolved NCBI accession |
 | `Host_Raw` | Original un-parsed host field (for traceability) |
 | `Confidence` | Float 0–1 reflecting resolution quality |
@@ -270,7 +277,7 @@ Key columns:
 
 **Config key**: `phage_host_candidates_output`
 
-Lossless, auditable record of every host token parsed from the phage metadata.  One row per `(Phage_ID, token)` pair — this is the input to the resolution step.
+Lossless, auditable record of every host token parsed from the phage metadata.  One row per `(Phage_ID, Source_DB, token)` triple — this is the input to the resolution step.
 
 Key columns:
 

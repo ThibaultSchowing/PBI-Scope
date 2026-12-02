@@ -120,6 +120,8 @@ include: "rules/phagescope.smk"
 
 include: "rules/gff3.smk"
 
+include: "rules/provenance.smk"
+
 include: "rules/database.smk"
 
 include: "rules/sequences.smk"

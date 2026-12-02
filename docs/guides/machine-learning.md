@@ -81,7 +81,40 @@ The PBI-Scope database uses a star schema:
 - `dim_crispr_arrays` - CRISPR arrays
 
 **Association Tables/Views:**
-- `phage_host_associations` - View linking phages to their hosts (joins `dim_phage_host_links` and `dim_hosts` via Assembly_Accession)
+- `phage_host_associations` - View linking phages to their hosts as `(Phage_ID, Source_DB, Host_ID)` (joins `dim_phage_host_links` and `dim_hosts` via Assembly_Accession). Join on `(Phage_ID, Source_DB)`, not `Phage_ID` alone: IMGVR and MetaVR share `IMGVR_UViG_*` identifiers.
+
+### Filtering out predicted hosts
+
+Most PhageScope host annotations are computational predictions (BLAST or DeepHost), not observations.
+When the database is built with host provenance, `phage_host_associations` carries `Host_Evidence`
+and the datasets accept a `host_evidence` filter:
+
+```python
+from pbi.streaming_dataset import PhageHostStreamingDataset
+
+dataset = PhageHostStreamingDataset(
+    db_path=..., phage_fasta_path=..., host_mapping_path=...,
+    # keep source-provided and your own private pairs; drop BLAST/DeepHost predictions
+    host_evidence=["source_provided_unspecified", "private_user_supplied"],
+)
+```
+
+The default is `None` — no evidence filter, every pair kept — so existing code is unaffected.
+
+!!! warning "Three things to know before using it"
+
+    - **`source_provided_unspecified` is not "experimental".** The upstream snapshot records no
+      per-association experimental evidence. There is no `experimental` category, and passing one
+      raises.
+    - **Evidence is a different axis from `Confidence`**, and close to anti-correlated with it.
+      All predicted hosts resolve at confidence 0.70, while the low-confidence fallback path is
+      almost entirely source-provided — so filtering on confidence alone keeps every prediction.
+    - **A database built without provenance raises** rather than returning an empty dataset, since
+      every public pair would have `Host_Evidence IS NULL`.
+
+    If you train on unfiltered data, say so: a classifier fitted on all pairs is partly learning
+    DeepHost's and BLAST's decision boundaries rather than biology. See
+    [Host Resolution](../database/host-resolution.md#host-evidence-provenance-optional).
 
 ### Key Fields for ML
 

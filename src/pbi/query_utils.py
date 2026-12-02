@@ -11,7 +11,7 @@ contain LIMIT and/or OFFSET.
 
 from __future__ import annotations
 
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Sequence
 
 
 def parse_where_clause(where_clause: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
@@ -55,3 +55,78 @@ def parse_where_clause(where_clause: Optional[str]) -> Tuple[Optional[str], Opti
         where_part = clause[:limit_pos].strip()
         limit_part = clause[limit_pos:].strip()
         return where_part if where_part else None, limit_part if limit_part else None
+
+
+#: Evidence values the database can carry. ``predicted`` covers BLAST and
+#: DeepHost inference; ``source_provided_unspecified`` is a host supplied by the
+#: source database with no recorded evidence type — explicitly **not** a claim of
+#: experimental validation; ``private_user_supplied`` marks pairs ingested from
+#: private data.
+HOST_EVIDENCE_VALUES = (
+    "predicted",
+    "source_provided_unspecified",
+    "missing",
+    "private_user_supplied",
+)
+
+
+def host_evidence_condition(
+    host_evidence: Optional[Sequence[str]],
+    alias: str = "pha",
+) -> Optional[str]:
+    """Build the SQL condition for a host-evidence filter.
+
+    Args:
+        host_evidence: Evidence values to keep, or ``None`` for no filter.
+        alias: Table alias of ``phage_host_associations`` in the query.
+
+    Returns:
+        A SQL condition, or ``None`` when no filter applies.
+
+    Raises:
+        ValueError: if a value is not in :data:`HOST_EVIDENCE_VALUES`. A typo
+            would otherwise silently match nothing and look like an empty
+            dataset, which is the failure mode most likely to be mistaken for a
+            data problem.
+    """
+    if not host_evidence:
+        return None
+
+    values = list(dict.fromkeys(host_evidence))
+    unknown = [v for v in values if v not in HOST_EVIDENCE_VALUES]
+    if unknown:
+        raise ValueError(
+            f"Unknown host_evidence value(s): {unknown}. "
+            f"Valid values: {list(HOST_EVIDENCE_VALUES)}. "
+            "Note there is no 'experimental' category: the upstream snapshot "
+            "records no per-association experimental evidence."
+        )
+
+    quoted = ", ".join("'" + v.replace("'", "''") + "'" for v in values)
+    return f"{alias}.Host_Evidence IN ({quoted})"
+
+
+def require_host_provenance(conn, context: str = "host_evidence filtering") -> None:
+    """Raise unless the connected database carries host provenance.
+
+    Without provenance every public association has ``Host_Evidence IS NULL``,
+    so an evidence filter would quietly return nothing. Failing loudly with the
+    remedy is far better than handing back an empty dataset.
+    """
+    try:
+        has_table = bool(
+            conn.execute(
+                "SELECT COUNT(*) FROM duckdb_tables() "
+                "WHERE table_name = 'dim_host_provenance'"
+            ).fetchone()[0]
+        )
+    except Exception:  # pragma: no cover - defensive
+        has_table = False
+
+    if not has_table:
+        raise ValueError(
+            f"{context} requires a database built with host provenance, but this "
+            "one has no dim_host_provenance table. Rebuild with "
+            "`host_provenance.table` set in workflow/config/config.yaml "
+            "(see docs/database/host-resolution.md), or omit the filter."
+        )

@@ -98,19 +98,27 @@ def create_host_status_report(
     # Rows in candidates with no resolved assembly get NaN in assembly columns.
     # --------------------------------------------------------------------------
     if not assemblies.empty:
-        # Keep only the best-ranked assembly per (Phage_ID, Host_Token)
+        # Join on the composite key when both frames carry Source_DB: Phage_ID
+        # alone is not unique (IMGVR/MetaVR share IMGVR_UViG_* identifiers), so
+        # a Phage_ID-only merge fans out across sources. The fallback keeps
+        # checkpoint CSVs written before Source_DB was threaded through readable.
+        join_keys = ['Phage_ID', 'Host_Token']
+        if 'Source_DB' in candidates.columns and 'Source_DB' in assemblies.columns:
+            join_keys = ['Phage_ID', 'Source_DB', 'Host_Token']
+
+        # Keep only the best-ranked assembly per key
         best_assemblies = (
             assemblies
             .sort_values('Resolution_Rank')
-            .drop_duplicates(subset=['Phage_ID', 'Host_Token'], keep='first')
+            .drop_duplicates(subset=join_keys, keep='first')
         )
         merged = candidates.merge(
-            best_assemblies[['Phage_ID', 'Host_Token',
-                              'Assembly_Accession', 'Resolution_Source',
+            best_assemblies[join_keys +
+                             ['Assembly_Accession', 'Resolution_Source',
                               'Resolution_Rank', 'Confidence',
                               'Assembly_Level', 'RefSeq_Category',
                               'Quality_Score', 'Ambiguous', 'Ambiguity_Reason']],
-            on=['Phage_ID', 'Host_Token'],
+            on=join_keys,
             how='left',
         )
     else:
