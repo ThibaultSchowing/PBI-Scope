@@ -61,7 +61,13 @@ echo "    snakefile: ${SNAKEFILE}, cores: ${CORES}, artefacts: ${RUN_DIR}"
 # ask about it only if it is readable, and otherwise describe the repository's
 # own filesystem, which is what pipeline_logs/ is written to. The container-side
 # record covers /data properly.
-VOLUME_PATH="$(docker volume inspect pbi-data --format '{{ .Mountpoint }}' 2>/dev/null || true)"
+# Compose prefixes volume names with the project ("pbi-scope_pbi-data"), and a
+# stale unprefixed "pbi-data" may also exist — inspecting that one describes the
+# wrong device, so resolve the real name through compose.
+VOLUME_NAME="$(docker compose config --format json 2>/dev/null \
+    | python3 -c 'import json,sys; print(json.load(sys.stdin)["volumes"]["pbi-data"]["name"])' \
+    2>/dev/null || echo pbi-data)"
+VOLUME_PATH="$(docker volume inspect "$VOLUME_NAME" --format '{{ .Mountpoint }}' 2>/dev/null || true)"
 if [[ -z "$VOLUME_PATH" || ! -r "$VOLUME_PATH" ]]; then
     VOLUME_PATH="$REPO_ROOT"
 fi
