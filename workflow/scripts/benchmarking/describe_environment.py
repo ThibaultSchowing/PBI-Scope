@@ -94,9 +94,30 @@ def _memory_info() -> dict:
     return out
 
 
+def _exists(path: Path) -> Optional[bool]:
+    """``path.exists()`` that reports rather than raises.
+
+    On Python 3.13 ``Path.exists`` propagates ``PermissionError`` when a parent
+    directory is not traversable — which is exactly the case for a Docker
+    volume mountpoint inspected as a non-root user. Returns None when the
+    answer cannot be determined.
+    """
+    try:
+        return path.exists()
+    except OSError:
+        return None
+
+
 def _storage_info(path: Path) -> dict:
-    """Filesystem and rotational flag for the device backing ``path``."""
-    out: dict = {"path": str(path), "exists": path.exists()}
+    """Filesystem and rotational flag for the device backing ``path``.
+
+    Never raises: an unreadable path yields a record saying so, because a
+    missing hardware detail must not abort a measured run.
+    """
+    out: dict = {"path": str(path), "exists": _exists(path)}
+    if out["exists"] is None:
+        out["error"] = "not readable by this user"
+        return out
     try:
         usage = shutil.disk_usage(path)
         out.update(total_bytes=usage.total, used_bytes=usage.used,
@@ -166,13 +187,21 @@ def _software_info() -> dict:
 
 
 def describe(data_path: Path, label: str) -> dict:
-    return {
-        "label": label,
-        "cpu": _cpu_info(),
-        "memory": _memory_info(),
-        "storage": _storage_info(data_path),
-        "software": _software_info(),
-    }
+    record: dict = {"label": label}
+    # Each section is independent: one unreadable path or missing tool must not
+    # cost us the rest of the description.
+    for key, fn in (("cpu", _cpu_info), ("memory", _memory_info),
+                    ("software", _software_info)):
+        try:
+            record[key] = fn()
+        except Exception as exc:  # noqa: BLE001 - diagnostics, never fatal
+            record[key] = {"error": f"{type(exc).__name__}: {exc}"}
+    try:
+        record["storage"] = _storage_info(data_path)
+    except Exception as exc:  # noqa: BLE001
+        record["storage"] = {"path": str(data_path),
+                             "error": f"{type(exc).__name__}: {exc}"}
+    return record
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -191,9 +220,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     out.write_text(json.dumps(record, indent=2) + "\n")
 
     cpu, mem = record["cpu"], record["memory"]
-    print(f"{args.label}: {cpu['model']} ({cpu['logical_cores']} logical cores), "
-          f"{mem['total_gib']} GiB RAM, "
+    print(f"{args.label}: {cpu.get('model')} ({cpu.get('logical_cores')} logical "
+          f"cores), {mem.get('total_gib')} GiB RAM, "
           f"{record['storage'].get('storage_type', 'unknown storage')} → {out}")
+    if "error" in record["storage"]:
+        print(f"  note: storage for {record['storage']['path']}: "
+              f"{record['storage']['error']}")
     return 0
 
 

@@ -385,6 +385,35 @@ class TestDescribeEnvironment:
                               "--label", "container"]) == 0
         assert json.loads(out.read_text())["label"] == "container"
 
+    def test_unreadable_data_path_is_reported_not_raised(self, tmp_path):
+        """Python 3.13's Path.exists() raises PermissionError when a parent is
+        not traversable — a Docker volume mountpoint seen as a normal user.
+        A missing hardware detail must not abort a measured run."""
+        blocked = tmp_path / "blocked"
+        blocked.mkdir()
+        target = blocked / "data"
+        target.mkdir()
+        os.chmod(blocked, 0o000)
+        try:
+            record = describe.describe(target, label="docker-host")
+            assert "error" in record["storage"]
+            # the rest of the description still arrived
+            assert record["cpu"]["logical_cores"] >= 1
+            assert record["memory"]["total_bytes"] > 0
+
+            out = tmp_path / "env.json"
+            assert describe.main(["--output", str(out),
+                                  "--data-path", str(target)]) == 0
+        finally:
+            os.chmod(blocked, 0o700)
+
+    def test_a_failing_section_does_not_lose_the_others(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(describe, "_cpu_info",
+                            lambda: (_ for _ in ()).throw(RuntimeError("boom")))
+        record = describe.describe(tmp_path, label="test")
+        assert "boom" in record["cpu"]["error"]
+        assert record["memory"]["total_bytes"] > 0
+
 
 # ------------------------------------------------------- rule-level contract
 

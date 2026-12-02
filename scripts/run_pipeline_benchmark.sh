@@ -54,11 +54,20 @@ echo "=== PBI-Scope benchmark run ${RUN_ID}"
 echo "    snakefile: ${SNAKEFILE}, cores: ${CORES}, artefacts: ${RUN_DIR}"
 
 # ---------------------------------------------------------------- 1. machine
-# Described on the host; the container is described from inside by the
-# describe_environment call in the compose run below.
+# Described on the host, then from inside the container further down (the two
+# differ in cgroup limits and in what they can see of the volume).
+#
+# The data volume's mountpoint is root-owned, so a normal user cannot stat it;
+# ask about it only if it is readable, and otherwise describe the repository's
+# own filesystem, which is what pipeline_logs/ is written to. The container-side
+# record covers /data properly.
+VOLUME_PATH="$(docker volume inspect pbi-data --format '{{ .Mountpoint }}' 2>/dev/null || true)"
+if [[ -z "$VOLUME_PATH" || ! -r "$VOLUME_PATH" ]]; then
+    VOLUME_PATH="$REPO_ROOT"
+fi
 python3 workflow/scripts/benchmarking/describe_environment.py \
     --output "${RUN_DIR}/host_description.json" \
-    --data-path "$(docker volume inspect pbi-data --format '{{ .Mountpoint }}' 2>/dev/null || echo /)" \
+    --data-path "$VOLUME_PATH" \
     --label docker-host || echo "WARNING: host description failed, continuing"
 
 if [[ "$SKIP_PIPELINE" -eq 0 ]]; then
