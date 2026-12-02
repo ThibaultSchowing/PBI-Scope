@@ -361,6 +361,22 @@ Key diagnostics:
 
 Run-level provenance snapshot that captures pinned provider metadata for the pipeline run (`provider_release`, `provider_snapshot_date`, `provider_schema_profile`, `git_commit`, `pbi_version`).
 
+!!! tip "Stamping the code revision"
+
+    The pipeline image contains no `.git` directory, so `git rev-parse` cannot run inside the
+    container. Export the two variables before building to get a fully traceable data product:
+
+    ```bash
+    export PBI_GIT_COMMIT=$(git rev-parse HEAD)
+    export PBI_VERSION=$(sed -n 's/^__version__ *= *"\(.*\)"/\1/p' src/pbi/__init__.py)
+    docker compose build pipeline
+    ```
+
+    Both are passed through as build arguments and baked into the image; setting them in the
+    environment at run time re-stamps a run without a rebuild. Left unset, `pbi_version` falls back
+    to parsing `src/pbi/__init__.py` and `git_commit` is written empty, with a warning in the
+    `build_public_data_provenance_manifest` log.
+
 ---
 
 ### `private_manifest.json`

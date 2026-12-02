@@ -32,6 +32,16 @@ COPY workflow /app/workflow
 COPY src /app/src
 COPY setup.py /app/
 
+# Bake the code revision into the image. The build context has no .git directory
+# copied in, so `git rev-parse` cannot run inside the container; these values are
+# what populate pbi_version / git_commit in pipeline_run_provenance.csv.
+# docker-compose supplies them (see the pipeline service's build.args); a plain
+# `docker build` without them leaves the fields empty and the pipeline warns.
+ARG PBI_VERSION=""
+ARG PBI_GIT_COMMIT=""
+ENV PBI_VERSION=${PBI_VERSION} \
+    PBI_GIT_COMMIT=${PBI_GIT_COMMIT}
+
 # Normalize source permissions in image to avoid host-umask-dependent failures
 # when running container as a non-root UID/GID from docker-compose.
 RUN chmod -R a+rX /app/workflow /app/src && chmod a+r /app/setup.py

@@ -4,6 +4,15 @@ services:
     build:
       context: .
       dockerfile: workflow/Dockerfile
+      args:
+        # Code revision stamped into pipeline_run_provenance.csv. Export these
+        # before building to get a fully traceable data product:
+        #   export PBI_GIT_COMMIT=$(git rev-parse HEAD)
+        #   export PBI_VERSION=$(sed -n 's/^__version__ *= *"\(.*\)"/\1/p' src/pbi/__init__.py)
+        # Left empty, the pipeline falls back to parsing src/pbi/__init__.py for
+        # the version and logs a warning for the missing commit.
+        PBI_VERSION: "${PBI_VERSION:-}"
+        PBI_GIT_COMMIT: "${PBI_GIT_COMMIT:-}"
     container_name: pbi-pipeline
     # Run as the host user so files written to bind-mounted directories
     # (./pipeline_logs, ./private_data) are owned by you, not root.
@@ -28,6 +37,12 @@ services:
       - PBI_DATA_DIR=/data
       - PBI_LOGS_DIR=/pipeline-logs
       - PBI_PRIVATE_DATA_DIR=/private-data
+      # Provenance stamping. Written without a value on purpose: the variable is
+      # passed through only when set on the host, so the values baked in at image
+      # build time (build.args above) are preserved otherwise. Using
+      # `PBI_VERSION=${PBI_VERSION:-}` here would override the image ENV with "".
+      - PBI_VERSION
+      - PBI_GIT_COMMIT
       # External service credentials
       - NCBI_EMAIL=${NCBI_EMAIL} # Pass NCBI email for Entrez API usage from environment variable
       - NCBI_API_KEY=${NCBI_API_KEY} # Pass NCBI API key for higher rate limits (optional) from environment variable
