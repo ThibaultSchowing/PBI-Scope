@@ -9,6 +9,10 @@ All notable changes to this project are documented here.
 - Optional `n8n` example container with BLAST-screening and API-watchdog workflows (`n8n/workflows/`); the API is n8n-compatible for custom workflows. See [n8n Workflows](guides/n8n-integration.md).
 - API key authentication (`X-API-Key`, `PBI_API_KEY`) and async BLAST jobs (`POST /blast/jobs`).
 
+### Fixed
+
+- `pbi_version` and `git_commit` were written empty in `pipeline_run_provenance.csv`: the pipeline image never pip-installs `pbi` and contains no `.git` directory. Both are now stamped into the image as build arguments (`PBI_VERSION`, `PBI_GIT_COMMIT`), overridable at run time, with `pbi_version` falling back to parsing `src/pbi/__init__.py` and a warning logged whenever either field ends up empty. See [Logging & Reports](guides/logging.md).
+
 ### Changed
 
 - Documentation: n8n is presented as an optional example separate from the core services; added the combined `ssh -L 8888:localhost:8886 -L 8000:localhost:8000 -L 5678:localhost:5678` tunnel command; fixed the analysis port in the Docker guide (8886 → 8888).
