@@ -11,7 +11,7 @@ Classes:
 
 import duckdb
 import logging
-from typing import Optional, Callable, Dict, Any, List
+from typing import Optional, Callable, Dict, Any, List, Sequence
 from pathlib import Path
 import json
 from collections import OrderedDict
@@ -37,6 +37,7 @@ logger = logging.getLogger(__name__)
 
 
 from .query_utils import parse_where_clause  # noqa: F401 — re-exported for backward compat
+from .query_utils import host_evidence_condition, require_host_provenance
 
 
 def phage_host_collate_fn(batch):
@@ -154,7 +155,31 @@ class PhageHostStreamingDataset(IterableDataset):
         batch_size: int = 1000,
         transform: Optional[Callable] = None,
         missing_hosts_csv: Optional[str] = None,
+        host_evidence: Optional[Sequence[str]] = None,
     ):
+        """
+        Args:
+            host_evidence: Keep only pairs whose upstream host evidence is in this
+                list, e.g. ``['source_provided_unspecified', 'private_user_supplied']``
+                to exclude BLAST/DeepHost predictions. ``None`` (the default)
+                applies no evidence filter and keeps every pair, including
+                predicted ones.
+
+                Requires a database built with host provenance; without it every
+                public pair has ``Host_Evidence IS NULL`` and passing this would
+                filter everything out, so that case raises instead.
+
+                Note that evidence is a *different axis* from host-resolution
+                confidence, and close to anti-correlated with it: predicted hosts
+                resolve cleanly at confidence 0.70, while the low-confidence
+                fallback path is almost entirely source-provided. Filtering on
+                confidence alone keeps all the predictions. See
+                ``docs/database/host-resolution.md``.
+
+                ``source_provided_unspecified`` does **not** mean experimentally
+                validated — the upstream snapshot records no per-association
+                experimental evidence.
+        """
         if not TORCH_AVAILABLE:
             logger.warning("PyTorch not available. Dataset will work but cannot be used with DataLoader.")
         
@@ -172,6 +197,7 @@ class PhageHostStreamingDataset(IterableDataset):
         self.batch_size = batch_size
         self.transform = transform
         self.missing_hosts_csv = missing_hosts_csv
+        self.host_evidence = list(host_evidence) if host_evidence else None
         
         # Determine host mode
         self.use_host_mapping = False
@@ -398,13 +424,22 @@ class PhageHostStreamingDataset(IterableDataset):
         
         # Parse where_clause to separate WHERE conditions from LIMIT/OFFSET
         where_conditions, limit_offset = parse_where_clause(self.where_clause)
-        
+
+        # AND the evidence filter onto any user clause rather than replacing it.
+        evidence_condition = host_evidence_condition(self.host_evidence)
+        if evidence_condition:
+            require_host_provenance(self.conn)
+            where_conditions = (
+                f"({where_conditions}) AND {evidence_condition}"
+                if where_conditions else evidence_condition
+            )
+
         if where_conditions:
             query += f" WHERE {where_conditions}"
-        
+
         if limit_offset:
             query += f" {limit_offset}"
-        
+
         # Execute query and fetch in batches
         cursor = self.conn.execute(query)
         
@@ -626,22 +661,30 @@ class PhageHostIndexedDataset(Dataset):
         where_clause: Optional[str] = None,
         transform: Optional[Callable] = None,
         missing_hosts_csv: Optional[str] = None,
+        host_evidence: Optional[Sequence[str]] = None,
     ):
+        """
+        Args:
+            host_evidence: Keep only pairs whose upstream host evidence is in this
+                list. See :class:`PhageHostStreamingDataset` for the full
+                semantics and caveats.
+        """
         if not TORCH_AVAILABLE:
             logger.warning("PyTorch not available. Dataset will work but cannot be used with DataLoader.")
-        
+
         # Validate paths
         if not Path(db_path).exists():
             raise FileNotFoundError(f"Database not found: {db_path}")
         if not Path(phage_fasta_path).exists():
             raise FileNotFoundError(f"Phage FASTA not found: {phage_fasta_path}")
-        
+
         self.db_path = db_path
         self.phage_fasta_path = phage_fasta_path
         self.host_fasta_path = host_fasta_path
         self.host_mapping_path = host_mapping_path
         self.transform = transform
         self.missing_hosts_csv = missing_hosts_csv
+        self.host_evidence = list(host_evidence) if host_evidence else None
         
         # Determine host mode
         self.use_host_mapping = False
@@ -700,13 +743,21 @@ class PhageHostIndexedDataset(Dataset):
         
         # Parse where_clause to separate WHERE conditions from LIMIT/OFFSET
         where_conditions, limit_offset = parse_where_clause(where_clause)
-        
+
+        evidence_condition = host_evidence_condition(self.host_evidence)
+        if evidence_condition:
+            require_host_provenance(conn)
+            where_conditions = (
+                f"({where_conditions}) AND {evidence_condition}"
+                if where_conditions else evidence_condition
+            )
+
         if where_conditions:
             query += f" WHERE {where_conditions}"
-        
+
         if limit_offset:
             query += f" {limit_offset}"
-        
+
         result = conn.execute(query).fetchdf()
         
         # Store metadata

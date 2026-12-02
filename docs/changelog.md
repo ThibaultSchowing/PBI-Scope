@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- **Host evidence provenance (optional).** When a PhageScope host-provenance snapshot is supplied, the pipeline reconciles it against the phage metadata and exposes `Host_Evidence`, `Host_Method` and `Provenance_Match_Status` on the `phage_host_associations` view, plus a new `dim_host_provenance` table — so computationally predicted host annotations (BLAST, DeepHost) can be filtered out of ML datasets. New `host_provenance` config block (off by default), `reconcile_host_provenance` rule, `build_host_provenance_table.py` / `reconcile_host_provenance.py` scripts, and a `host_evidence` filter on `PhageHostStreamingDataset` / `PhageHostIndexedDataset` (default `None` — no filtering, so existing code is unaffected). Note that "source provided" does **not** mean experimentally validated, and that evidence is independent of — in practice anti-correlated with — host-resolution `Confidence`. See [Host Resolution](database/host-resolution.md#host-evidence-provenance-optional).
+
 - Optional `n8n` example container with BLAST-screening and API-watchdog workflows (`n8n/workflows/`); the API is n8n-compatible for custom workflows. See [n8n Workflows](guides/n8n-integration.md).
 - API key authentication (`X-API-Key`, `PBI_API_KEY`) and async BLAST jobs (`POST /blast/jobs`).
 

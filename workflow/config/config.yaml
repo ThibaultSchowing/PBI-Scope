@@ -35,6 +35,24 @@ all_hosts_fasta: "/data/processed/sequences/all_hosts.fasta"
 intermediate_csv_output: "/data/intermediate/csv"
 merged_csv_output: "/data/intermediate/csv/merged/"
 
+# Host provenance (OPTIONAL — off by default)
+# Record-level host-evidence provenance supplied by the PhageScope team, used to
+# tell computationally predicted host annotations apart from source-provided
+# ones. Set `table` to a derived parquet produced by
+# workflow/scripts/preprocessing/build_host_provenance_table.py; leave it empty
+# to build the database without provenance, exactly as before.
+#
+# IMPORTANT: "source_provided_unspecified" does NOT mean experimentally
+# validated — the snapshot records no per-association experimental evidence.
+# See docs/database/host-resolution.md.
+host_provenance:
+  table: ""
+  reconciliation_csv_output: "/pipeline-logs/csv/host_provenance_reconciliation.csv"
+  reconciliation_summary_output: "/pipeline-logs/csv/host_provenance_reconciliation.summary.json"
+  # Source labels the snapshot genuinely does not cover. Only for real gaps —
+  # never to paper over a missing alias in reconcile_host_provenance.py.
+  allow_absent_sources: []
+
 # Private-data ingestion and manifest outputs
 # The pipeline container mounts ./private_data at /private-data.
 # Place one subdirectory per private dataset under private_data/.

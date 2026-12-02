@@ -35,6 +35,9 @@ rule create_duckdb:
         pipeline_run_provenance=config["public_data_provenance"]["pipeline_run_provenance_csv_output"],
         # Private BLAST DB for duplicate detection (optional, non-blocking)
         private_blast_db=private_blast_db_dependency,
+        # Host-evidence provenance (optional; empty unless host_provenance.table
+        # is configured and present — see rules/provenance.smk)
+        host_provenance=host_provenance_dependency,
     output:
         db=config["duckdb_output"]
     conda:

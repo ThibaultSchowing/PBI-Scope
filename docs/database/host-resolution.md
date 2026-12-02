@@ -188,3 +188,98 @@ links = resolve_host_token(tokens[0], resolver, phage_id='p1', host_raw='NA;GCA 
 3. `workflow/config/config.yaml` – Added `phage_host_candidates_output` and
    `phage_host_assemblies_output` config keys.
 4. `tests/test_multi_host_parsing.py` – New unit tests.
+
+## Host evidence provenance (optional)
+
+PhageScope records a `Host` annotation but the bulk metadata tables say nothing about **how** that
+annotation was obtained. The PhageScope team distributes that information separately, as a dated,
+record-level provenance snapshot. When PBI-Scope is given one, it reconciles it against the phage
+metadata and exposes the result in the database, so that computationally predicted host annotations
+can be filtered out of machine-learning datasets.
+
+### Evidence categories
+
+| `Host_Evidence` | Meaning |
+|---|---|
+| `predicted` | Computational inference — `Host_Method` is `BLAST` or `DeepHost` |
+| `source_provided_unspecified` | A non-missing host supplied by the source database |
+| `missing` | Host absent, or a whole-field placeholder (`-`, `NA`, `unknown`, …) |
+| `private_user_supplied` | A pairing you supplied through private-data ingestion |
+
+!!! warning "`source_provided_unspecified` does not mean experimentally validated"
+
+    The snapshot records no per-association experimental method or reference: every non-missing
+    record carries `Experimental_Evidence_Status = not_recorded`, which means *this snapshot does
+    not record it*, **not** that the association was never validated. Some source-provided records
+    are themselves predictions. An experiment-only subset cannot be derived from this data, and
+    `source_provided_unspecified` must not be relabelled as experimental or curated.
+
+!!! warning "Evidence is independent of resolution confidence"
+
+    `Confidence` (above) measures how cleanly PBI-Scope parsed the host *string* into an assembly.
+    It is **not** a measure of evidence quality, and in practice the two are close to
+    anti-correlated: predicted hosts are emitted as clean species names and resolve at high
+    confidence, while the low-confidence fallback path is populated almost entirely by
+    source-provided annotations. Filtering on `Confidence >= 0.70` alone therefore keeps *all* the
+    predictions. Filter on both axes:
+
+    ```sql
+    SELECT * FROM phage_host_associations
+    WHERE Host_Evidence <> 'predicted';          -- evidence axis
+    ```
+
+    combined with a `Confidence` threshold from `host_status_report.csv` for the parsing axis.
+
+### Enabling it
+
+The snapshot is distributed separately from the bulk downloads, so a fresh clone does not
+necessarily carry it, and the stage is **off** by default. With a provenance package in hand:
+
+```bash
+# 1. derive the compact table (verifies the package against its own SHA256SUMS)
+python workflow/scripts/preprocessing/build_host_provenance_table.py \
+    --package /path/to/phagescope-host-provenance-YYYY-MM-DD \
+    --output  workflow/data/host_provenance/host_provenance.parquet
+
+# 2. point the config at it
+#    workflow/config/config.yaml:
+#      host_provenance:
+#        table: "/app/workflow/data/host_provenance/host_provenance.parquet"
+```
+
+The pipeline then runs `reconcile_host_provenance` before building the database, writing
+`host_provenance_reconciliation.csv` and a `.summary.json` to `pipeline_logs/csv/`. Without the
+table, the database is built exactly as before and `dim_host_provenance` is simply absent.
+
+### Matching rules
+
+Reconciliation matches on **accession plus source database**, then requires the host annotation to
+agree with the snapshot:
+
+| `Provenance_Match_Status` | Meaning |
+|---|---|
+| `matched` | Unique key, host agrees — provenance transferred |
+| `host_mismatch` | Key found, host differs — nothing transferred |
+| `not_found` | Key absent from the snapshot |
+| `ambiguous_key` | Several snapshot records share the key — no record chosen |
+| `missing_key` | Accession or source database empty |
+
+Only `matched` rows carry evidence. **Unmatched rows must not be counted as predicted,
+source-provided or missing** — their evidence fields are empty, and the summary's evidence counts
+cover matched rows only.
+
+Matching on accession alone would be wrong: IMGVR and MetaVR share `IMGVR_UViG_*` identifiers, and
+every one of those pairs disagrees on evidence (IMGVR source-provided, MetaVR predicted). Source
+labels are normalised with an alias map, since PBI-Scope's own names differ from the upstream
+dataset names for two sources (`IMGVR` → `IMG_VR`, `TYMEFLIES` → `TYMEFLIES_Viral`). A source label
+that cannot be mapped **fails the rule** rather than silently reporting every one of its records as
+`not_found`.
+
+### Provenance of the provenance
+
+`build_host_provenance_table.py` verifies the upstream file against the package's `SHA256SUMS`,
+cross-checks row and evidence counts against its `manifest.json`, and writes a sidecar
+(`*.parquet.json`) recording the upstream SHA-256, snapshot date, row count, evidence counts and
+which columns were dropped. Report the snapshot date and the match coverage whenever you publish
+figures derived from it — the snapshot is dated independently of the data snapshot the database was
+built from, and the two can diverge.

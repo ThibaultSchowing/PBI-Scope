@@ -112,7 +112,9 @@ def test_view_exposes_source_db_and_keeps_shared_ids_distinct():
     create_duckdb._create_phage_host_associations_view(conn)
 
     cols = [r[0] for r in conn.execute("DESCRIBE phage_host_associations").fetchall()]
-    assert cols == ["Phage_ID", "Source_DB", "Host_ID"]
+    # Prefix, not equality: the key columns come first and later work appends
+    # provenance columns to this same view (see test_host_provenance.py).
+    assert cols[:3] == ["Phage_ID", "Source_DB", "Host_ID"]
 
     rows = conn.execute(
         "SELECT Phage_ID, Source_DB, Host_ID FROM phage_host_associations "
@@ -145,7 +147,7 @@ def test_view_is_empty_but_well_formed_without_link_tables():
     create_duckdb._create_phage_host_associations_view(conn)
 
     cols = [r[0] for r in conn.execute("DESCRIBE phage_host_associations").fetchall()]
-    assert cols == ["Phage_ID", "Source_DB", "Host_ID"]
+    assert cols[:3] == ["Phage_ID", "Source_DB", "Host_ID"]
     assert conn.execute("SELECT COUNT(*) FROM phage_host_associations").fetchone()[0] == 0
 
 

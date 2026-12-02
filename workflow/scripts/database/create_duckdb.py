@@ -41,6 +41,56 @@ def _csv_header_columns(path: str) -> set[str]:
 
 
 
+def _create_host_provenance_table(conn, reconciliation_csv: str) -> int:
+    """Load the host-provenance reconciliation into ``dim_host_provenance``.
+
+    Keyed on ``(Phage_ID, Source_DB)``. Only rows whose
+    ``Provenance_Match_Status`` is ``matched`` carry evidence; every other status
+    is retained with empty evidence so that the absence is visible and auditable
+    rather than indistinguishable from a missing host.
+
+    Returns the row count, or 0 when no reconciliation is available.
+    """
+    conn.execute("DROP TABLE IF EXISTS dim_host_provenance")
+    if not reconciliation_csv or not os.path.exists(reconciliation_csv):
+        logging.info("⚠️  Skipping dim_host_provenance (no reconciliation available)")
+        return 0
+    try:
+        conn.execute(
+            """
+            CREATE TABLE dim_host_provenance AS
+            SELECT
+                Phage_ID,
+                Source_DB,
+                Host_Evidence,
+                Host_Method,
+                Experimental_Evidence_Status,
+                Provenance_Match_Status,
+                Provenance_Snapshot_Date
+            FROM read_csv(?, header=true, all_varchar=true,
+                          ignore_errors=true, null_padding=true)
+            WHERE Phage_ID IS NOT NULL
+            """,
+            [reconciliation_csv],
+        )
+        count = conn.execute("SELECT COUNT(*) FROM dim_host_provenance").fetchone()[0]
+        logging.info(f"✅ Created dim_host_provenance: {count:,} rows")
+        matched = conn.execute(
+            "SELECT COUNT(*) FROM dim_host_provenance "
+            "WHERE Provenance_Match_Status = 'matched'"
+        ).fetchone()[0]
+        if count:
+            logging.info(
+                "   matched %s/%s (%.2f%%)", f"{matched:,}", f"{count:,}",
+                100 * matched / count,
+            )
+        return count
+    except Exception as e:
+        logging.warning(f"⚠️  Could not create dim_host_provenance table: {e}")
+        conn.execute("DROP TABLE IF EXISTS dim_host_provenance")
+        return 0
+
+
 def _create_phage_host_associations_view(conn) -> None:
     """(Re)create the ``phage_host_associations`` view.
 
@@ -50,64 +100,115 @@ def _create_phage_host_associations_view(conn) -> None:
     distinct phages into one association — and those are precisely the records
     whose upstream host evidence differs.
 
+    Also exposes ``Host_Evidence``, ``Host_Method`` and
+    ``Provenance_Match_Status`` so that predicted host annotations can be
+    filtered out of machine-learning datasets from the one view every consumer
+    already uses. The provenance join is a LEFT join: a phage with no provenance
+    row keeps its association with ``Host_Evidence`` NULL rather than
+    disappearing from every downstream query.
+
+    Private associations are labelled ``private_user_supplied`` — explicitly not
+    ``source_provided_unspecified``, since the user vouches for those pairs and
+    they are not part of the upstream snapshot.
+
     Degrades to whichever of the public / private link tables exist, and to an
     empty view carrying the full column list when neither does, so downstream
     queries stay valid either way.
     """
     conn.execute("DROP VIEW IF EXISTS phage_host_associations")
-    if _table_exists(conn, "dim_hosts"):
-        has_public_links = _table_exists(conn, "dim_phage_host_links")
-        has_private_links = _table_exists(conn, "private_phage_host_associations")
-        # Source_DB is part of the view so consumers can key on
-        # (Phage_ID, Source_DB). Selecting Phage_ID alone collapsed the 22,720
-        # IMGVR/MetaVR pairs that share an IMGVR_UViG_* identifier into one row.
-        if has_public_links and has_private_links:
-            conn.execute("""
-            CREATE VIEW phage_host_associations AS
-            SELECT DISTINCT
-                phl.Phage_ID,
-                phl.Source_DB,
-                h.Host_ID
-            FROM dim_phage_host_links phl
-            JOIN dim_hosts h ON phl.Assembly_Accession = h.Assembly_Accession
-            WHERE phl.Phage_ID IS NOT NULL AND h.Host_ID IS NOT NULL
-            UNION
-            SELECT DISTINCT
-                Phage_ID,
-                Source_DB,
-                Host_ID
-            FROM private_phage_host_associations
-            """)
-        elif has_public_links:
-            conn.execute("""
-            CREATE VIEW phage_host_associations AS
-            SELECT DISTINCT
-                phl.Phage_ID,
-                phl.Source_DB,
-                h.Host_ID
-            FROM dim_phage_host_links phl
-            JOIN dim_hosts h ON phl.Assembly_Accession = h.Assembly_Accession
-            WHERE phl.Phage_ID IS NOT NULL AND h.Host_ID IS NOT NULL
-            """)
-        elif has_private_links:
-            conn.execute("""
-            CREATE VIEW phage_host_associations AS
-            SELECT DISTINCT
-                Phage_ID,
-                Source_DB,
-                Host_ID
-            FROM private_phage_host_associations
-            """)
-        else:
-            conn.execute("""
-            CREATE VIEW phage_host_associations AS
-            SELECT NULL::VARCHAR AS Phage_ID,
-                   NULL::VARCHAR AS Source_DB,
-                   NULL::VARCHAR AS Host_ID
-            WHERE FALSE
-            """)
-            # Placeholder empty view keeps downstream queries stable when no associations exist.
-        logging.info("✅ Created phage_host_associations view (public + private)")
+    if not _table_exists(conn, "dim_hosts"):
+        return
+
+    has_public_links = _table_exists(conn, "dim_phage_host_links")
+    has_private_links = _table_exists(conn, "private_phage_host_associations")
+    has_provenance = _table_exists(conn, "dim_host_provenance")
+
+    # Source_DB is part of the key: selecting Phage_ID alone collapsed the
+    # 22,720 IMGVR/MetaVR pairs sharing an IMGVR_UViG_* identifier into one row.
+    public_sql = """
+        SELECT DISTINCT
+            phl.Phage_ID,
+            phl.Source_DB,
+            h.Host_ID,
+            FALSE AS is_private
+        FROM dim_phage_host_links phl
+        JOIN dim_hosts h ON phl.Assembly_Accession = h.Assembly_Accession
+        WHERE phl.Phage_ID IS NOT NULL AND h.Host_ID IS NOT NULL
+    """
+    private_sql = """
+        SELECT DISTINCT
+            Phage_ID,
+            Source_DB,
+            Host_ID,
+            TRUE AS is_private
+        FROM private_phage_host_associations
+    """
+
+    if has_public_links and has_private_links:
+        base = f"{public_sql}\n        UNION\n{private_sql}"
+    elif has_public_links:
+        base = public_sql
+    elif has_private_links:
+        base = private_sql
+    else:
+        # Placeholder empty view keeps downstream queries stable when no
+        # associations exist; the column list must still match.
+        conn.execute("""
+        CREATE VIEW phage_host_associations AS
+        SELECT NULL::VARCHAR AS Phage_ID,
+               NULL::VARCHAR AS Source_DB,
+               NULL::VARCHAR AS Host_ID,
+               NULL::VARCHAR AS Host_Evidence,
+               NULL::VARCHAR AS Host_Method,
+               NULL::VARCHAR AS Provenance_Match_Status
+        WHERE FALSE
+        """)
+        logging.info("✅ Created phage_host_associations view (empty)")
+        return
+
+    if has_provenance:
+        evidence_sql = f"""
+        CREATE VIEW phage_host_associations AS
+        WITH base AS (
+{base}
+        )
+        SELECT
+            b.Phage_ID,
+            b.Source_DB,
+            b.Host_ID,
+            CASE WHEN b.is_private THEN 'private_user_supplied'
+                 ELSE p.Host_Evidence END AS Host_Evidence,
+            CASE WHEN b.is_private THEN 'user_supplied'
+                 ELSE p.Host_Method END AS Host_Method,
+            CASE WHEN b.is_private THEN 'not_applicable_private'
+                 ELSE p.Provenance_Match_Status END AS Provenance_Match_Status
+        FROM base b
+        LEFT JOIN dim_host_provenance p
+               ON p.Phage_ID = b.Phage_ID
+              AND p.Source_DB = b.Source_DB
+        """
+    else:
+        evidence_sql = f"""
+        CREATE VIEW phage_host_associations AS
+        WITH base AS (
+{base}
+        )
+        SELECT
+            Phage_ID,
+            Source_DB,
+            Host_ID,
+            CASE WHEN is_private THEN 'private_user_supplied' END AS Host_Evidence,
+            CASE WHEN is_private THEN 'user_supplied' END AS Host_Method,
+            CASE WHEN is_private THEN 'not_applicable_private' END
+                AS Provenance_Match_Status
+        FROM base
+        """
+
+    conn.execute(evidence_sql)
+    logging.info(
+        "✅ Created phage_host_associations view (public + private%s)",
+        " + provenance" if has_provenance else "",
+    )
 
 
 def _create_dataset_provenance_table(conn, manifest_csv_path: str):
@@ -202,6 +303,15 @@ def create_star_schema_duckdb():
         "pipeline_run_provenance",
         provenance_cfg.get("pipeline_run_provenance_csv_output", ""),
     )
+    # Host provenance is optional: the snapshot is distributed separately from
+    # the bulk downloads, so a build without it must succeed unchanged.
+    host_provenance_cfg = snakemake.config.get("host_provenance", {}) or {}
+    host_provenance_csv = snakemake.input.get(
+        "host_provenance",
+        host_provenance_cfg.get("reconciliation_csv_output", ""),
+    )
+    if isinstance(host_provenance_csv, (list, tuple)):
+        host_provenance_csv = host_provenance_csv[0] if host_provenance_csv else ""
     host_count = 0
     dataset_provenance_count = 0
     pipeline_run_provenance_count = 0
@@ -1008,6 +1118,16 @@ def create_star_schema_duckdb():
         GROUP BY Species_Name, Assembly_Level, RefSeq_Category
         ORDER BY Species_Name
         """)
+
+    # Provenance must exist before the view, which LEFT JOINs it.
+    host_provenance_count = _create_host_provenance_table(conn, host_provenance_csv)
+    if host_provenance_count:
+        conn.execute(
+            "CREATE INDEX idx_host_prov_key ON dim_host_provenance(Phage_ID, Source_DB)"
+        )
+        conn.execute(
+            "CREATE INDEX idx_host_prov_evidence ON dim_host_provenance(Host_Evidence)"
+        )
 
     _create_phage_host_associations_view(conn)
 
