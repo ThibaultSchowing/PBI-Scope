@@ -14,6 +14,7 @@ Keep project-wide rules in `AGENTS.md`; put Claude-only notes here.
 | `.claude/context/pipeline.md` | Snakemake rules → scripts → outputs, config keys, CI subset |
 | `.claude/context/database.md` | DuckDB tables/views, keys, private-data tables |
 | `.claude/context/pbi-and-api.md` | `src/pbi/` package classes and `api/app.py` endpoints |
+| `.claude/context/git-workflow.md` | Branching, PRs, releases, what belongs in git |
 | `.claude/context/testing.md` | Test layout, how to run, what needs real data |
 | `.claude/context/known-doc-drift.md` | Places where docs disagree with code |
 
