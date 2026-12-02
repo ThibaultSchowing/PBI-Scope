@@ -186,3 +186,106 @@ class TestGenerateBalancedDataset:
             neg_gen.generate_balanced_dataset(
                 positive_pairs=positives, strategy="invalid"
             )
+
+
+class TestReproducibleSeeding:
+    """Negative sets must be reproducible when a seed is supplied (R2.5)."""
+
+    def test_same_seed_gives_identical_random_negatives(self, neg_gen):
+        positives = pd.DataFrame({
+            "Phage_ID": ["phage_001", "phage_002"],
+            "Host_ID": ["host_001", "host_002"],
+        })
+        a = neg_gen.generate_random_negatives(positives, ratio=1.0, seed=123)
+        b = neg_gen.generate_random_negatives(positives, ratio=1.0, seed=123)
+        pd.testing.assert_frame_equal(a, b)
+
+    def test_different_seeds_can_differ(self, neg_gen):
+        """Distinct seeds must not be forced to agree (guards a hardcoded seed)."""
+        positives = pd.DataFrame({
+            "Phage_ID": ["phage_001", "phage_002"],
+            "Host_ID": ["host_001", "host_002"],
+        })
+        pairs = set()
+        for s in range(12):
+            df = neg_gen.generate_random_negatives(positives, ratio=1.0, seed=s)
+            pairs.update(zip(df["Phage_ID"], df["Host_ID"]))
+        assert len(pairs) > 1
+
+    def test_unseeded_calls_advance_the_stream(self, neg_gen):
+        """Successive unseeded calls on one instance must not repeat."""
+        positives = pd.DataFrame({"Phage_ID": ["phage_001"], "Host_ID": ["host_001"]})
+        seen = set()
+        for _ in range(12):
+            df = neg_gen.generate_random_negatives(positives, ratio=1.0)
+            seen.update(zip(df["Phage_ID"], df["Host_ID"]))
+        assert len(seen) > 1
+
+    def test_generator_level_seed_is_reproducible(self, tmp_path, tmp_db, neg_gen):
+        from pbi.negative_examples import NegativeExampleGenerator
+
+        positives = pd.DataFrame({"Phage_ID": ["phage_001"], "Host_ID": ["host_001"]})
+        first = NegativeExampleGenerator(neg_gen.retriever, seed=7)
+        second = NegativeExampleGenerator(neg_gen.retriever, seed=7)
+        pd.testing.assert_frame_equal(
+            first.generate_random_negatives(positives, ratio=1.0),
+            second.generate_random_negatives(positives, ratio=1.0),
+        )
+
+    def test_balanced_dataset_is_reproducible(self, neg_gen):
+        positives = pd.DataFrame({
+            "Phage_ID": ["phage_001", "phage_002", "phage_003"],
+            "Host_ID": ["host_001", "host_002", "host_003"],
+        })
+        a = neg_gen.generate_balanced_dataset(
+            positive_pairs=positives.copy(), strategy="mixed", seed=99)
+        b = neg_gen.generate_balanced_dataset(
+            positive_pairs=positives.copy(), strategy="mixed", seed=99)
+        pd.testing.assert_frame_equal(a, b)
+
+
+class TestPositiveSetScope:
+    """Negatives must not contain interactions recorded in the database (R2.5)."""
+
+    def test_database_positives_are_excluded_from_negatives(self, neg_gen):
+        """phage_001/host_002 is in the DB; passing only phage_001/host_001
+        must still not emit it as a negative."""
+        subset = pd.DataFrame({"Phage_ID": ["phage_001"], "Host_ID": ["host_001"]})
+        emitted = set()
+        for s in range(25):
+            df = neg_gen.generate_random_negatives(subset, ratio=2.0, seed=s)
+            if len(df):
+                emitted.update(zip(df["Phage_ID"], df["Host_ID"]))
+        known = {("phage_001", "host_001"), ("phage_001", "host_002"),
+                 ("phage_002", "host_003"), ("phage_003", "host_001")}
+        assert emitted, "no negatives generated, test would be vacuous"
+        assert not (emitted & known)
+
+    def test_opt_out_restores_subset_only_behaviour(self, neg_gen):
+        from pbi.negative_examples import NegativeExampleGenerator
+
+        gen = NegativeExampleGenerator(neg_gen.retriever, exclude_known_positives=False)
+        subset = pd.DataFrame({"Phage_ID": ["phage_001"], "Host_ID": ["host_001"]})
+        emitted = set()
+        for s in range(25):
+            df = gen.generate_random_negatives(subset, ratio=2.0, seed=s)
+            if len(df):
+                emitted.update(zip(df["Phage_ID"], df["Host_ID"]))
+        # The supplied pair is still excluded...
+        assert ("phage_001", "host_001") not in emitted
+        # ...but other database interactions are now reachable.
+        assert emitted & {("phage_001", "host_002"), ("phage_002", "host_003"),
+                          ("phage_003", "host_001")}
+
+    def test_gc_and_taxonomy_also_respect_database_positives(self, neg_gen):
+        subset = pd.DataFrame({"Phage_ID": ["phage_001"], "Host_ID": ["host_001"]})
+        known = {("phage_001", "host_002"), ("phage_002", "host_003"),
+                 ("phage_003", "host_001")}
+        for fn in (neg_gen.generate_gc_based_negatives,
+                   neg_gen.generate_taxonomy_based_negatives):
+            emitted = set()
+            for s in range(15):
+                df = fn(subset, ratio=2.0, seed=s)
+                if len(df):
+                    emitted.update(zip(df["Phage_ID"], df["Host_ID"]))
+            assert not (emitted & known), f"{fn.__name__} emitted a known interaction"
