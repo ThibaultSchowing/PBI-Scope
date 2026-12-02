@@ -289,3 +289,61 @@ class TestPositiveSetScope:
                 if len(df):
                     emitted.update(zip(df["Phage_ID"], df["Host_ID"]))
             assert not (emitted & known), f"{fn.__name__} emitted a known interaction"
+
+
+class TestEvidenceFilteredPositives:
+    """Filtering positives by host evidence must not turn the dropped
+    associations into negatives (HP.4 guard).
+
+    A user who trains only on source-provided hosts removes the predicted
+    associations from the *positive* set. Those pairs are still recorded
+    interactions, so they must stay excluded from the *negative* set: the
+    generator has to check against the unfiltered association view.
+    """
+
+    def _generator(self, tmp_db, tmp_fasta_files):
+        import duckdb
+        from pbi.sequence_retrieval import SequenceRetriever
+        from pbi.negative_examples import NegativeExampleGenerator
+
+        conn = duckdb.connect(str(tmp_db))
+        conn.execute("ALTER TABLE phage_host_associations ADD COLUMN Host_Evidence VARCHAR")
+        conn.execute("UPDATE phage_host_associations SET Host_Evidence = "
+                     "CASE WHEN Phage_ID = 'phage_001' AND Host_ID = 'host_002' "
+                     "THEN 'predicted' ELSE 'source_provided_unspecified' END")
+        conn.close()
+
+        retriever = SequenceRetriever(
+            db_path=str(tmp_db),
+            phage_fasta_path=str(tmp_fasta_files["phage_fasta"]),
+            protein_fasta_path=str(tmp_fasta_files["protein_fasta"]),
+            host_fasta_path=str(tmp_fasta_files["host_fasta"]),
+            preload=False,
+        )
+        return retriever, NegativeExampleGenerator(retriever)
+
+    def test_predicted_pairs_dropped_from_positives_never_become_negatives(
+            self, tmp_db, tmp_fasta_files):
+        from pbi.query_utils import host_evidence_condition
+
+        retriever, gen = self._generator(tmp_db, tmp_fasta_files)
+        try:
+            where = host_evidence_condition(["source_provided_unspecified"], alias="pha")
+            positives = gen.conn.execute(
+                f"SELECT Phage_ID, Host_ID FROM phage_host_associations pha WHERE {where}"
+            ).fetchdf()
+            assert ("phage_001", "host_002") not in set(
+                zip(positives["Phage_ID"], positives["Host_ID"]))
+
+            emitted = set()
+            for fn in (gen.generate_random_negatives,
+                       gen.generate_gc_based_negatives,
+                       gen.generate_taxonomy_based_negatives):
+                for s in range(20):
+                    df = fn(positives, ratio=3.0, seed=s)
+                    if len(df):
+                        emitted.update(zip(df["Phage_ID"], df["Host_ID"]))
+            assert emitted, "no negatives generated, test would be vacuous"
+            assert ("phage_001", "host_002") not in emitted
+        finally:
+            retriever.close()

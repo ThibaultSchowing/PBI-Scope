@@ -137,6 +137,10 @@ class NegativeExampleGenerator:
         supplied positives rather than failing.
         """
         if self._database_positive_set is None:
+            # Deliberately unfiltered: a user training on, e.g., source-provided
+            # hosts only must still see predicted associations excluded from
+            # the negatives (they are recorded interactions, just weaker
+            # evidence). Never add a Host_Evidence filter here.
             try:
                 df = self.conn.execute(
                     "SELECT DISTINCT Phage_ID, Host_ID FROM phage_host_associations"
