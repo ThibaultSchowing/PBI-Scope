@@ -61,6 +61,8 @@ rule reconcile_host_provenance:
         ),
     conda:
         "../envs/base_env.yaml"
+    benchmark:
+        bench("reconcile_host_provenance")
     script:
         "../scripts/preprocessing/reconcile_host_provenance.py"
 

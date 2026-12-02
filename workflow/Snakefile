@@ -116,6 +116,9 @@ rule all:
 
 # if launched with auto discovery of snakefile (from the root directory),no need to specify the workflow directory
 # Since rules have been moved to a subdirectory, we needed to add "../"to all the paths  
+# Benchmark path helper (bench()); must precede the rule modules that use it.
+include: "rules/benchmarking.smk"
+
 include: "rules/phagescope.smk"
 
 include: "rules/gff3.smk"

@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+"""Aggregate benchmark artefacts into one table for the manuscript supplement.
+
+Reads whatever is present and reports what is missing rather than failing:
+
+* per-rule TSVs written by Snakemake's ``benchmark:`` directive
+  (``<benchmark_dir>/**/*.tsv``), grouped by rule, summing wall time over a
+  rule's jobs and taking the max of their peak RSS;
+* the whole-run sampler TSV, for peak *concurrent* memory and CPU;
+* the environment description and disk-footprint JSONs;
+* the retrieval-throughput JSON.
+
+Outputs a tidy CSV (one row per measurement) and a Markdown summary ready to
+paste into the supplement.
+
+    python3 workflow/scripts/benchmarking/aggregate_benchmarks.py \\
+        --benchmark-dir pipeline_logs/benchmarks \\
+        --output-csv pipeline_logs/benchmarks/benchmark_summary.csv \\
+        --output-markdown pipeline_logs/benchmarks/benchmark_summary.md
+
+Note on summing: a rule's jobs may run concurrently, so the summed wall time is
+the *work* a rule represents, not the elapsed time it occupied. Elapsed
+pipeline time comes from the sampler (or Snakemake's ``--stats``), and the two
+are reported separately on purpose.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+from pathlib import Path
+from typing import Optional
+
+# Columns Snakemake writes; older versions omit the later ones.
+BENCH_NUMERIC = ("s", "max_rss", "max_vms", "max_uss", "max_pss",
+                 "io_in", "io_out", "mean_load", "cpu_time")
+
+
+def _f(value: str) -> Optional[float]:
+    try:
+        f = float(value)
+    except (TypeError, ValueError):
+        return None
+    return None if math.isnan(f) else f
+
+
+def read_rule_benchmarks(benchmark_dir: Path) -> list[dict]:
+    """One row per rule, aggregated over its jobs."""
+    per_rule: dict[str, dict] = {}
+    for tsv in sorted(benchmark_dir.rglob("*.tsv")):
+        if tsv.name == "run_resource_samples.tsv":
+            continue
+        rel = tsv.relative_to(benchmark_dir)
+        # benchmarks/<rule>.tsv or benchmarks/<rule>/<wildcards...>.tsv
+        rule = rel.parts[0] if len(rel.parts) > 1 else rel.stem
+        try:
+            with open(tsv, newline="") as fh:
+                rows = list(csv.DictReader(fh, delimiter="\t"))
+        except OSError:
+            continue
+        for row in rows:
+            entry = per_rule.setdefault(rule, {
+                "rule": rule, "jobs": 0, "wall_seconds_sum": 0.0,
+                "wall_seconds_max": 0.0, "max_rss_mib": 0.0,
+                "cpu_seconds_sum": 0.0, "io_in_mib": 0.0, "io_out_mib": 0.0,
+            })
+            entry["jobs"] += 1
+            s = _f(row.get("s", "")) or 0.0
+            entry["wall_seconds_sum"] += s
+            entry["wall_seconds_max"] = max(entry["wall_seconds_max"], s)
+            entry["max_rss_mib"] = max(entry["max_rss_mib"], _f(row.get("max_rss", "")) or 0.0)
+            entry["cpu_seconds_sum"] += _f(row.get("cpu_time", "")) or 0.0
+            entry["io_in_mib"] += _f(row.get("io_in", "")) or 0.0
+            entry["io_out_mib"] += _f(row.get("io_out", "")) or 0.0
+    rows = list(per_rule.values())
+    for row in rows:
+        row["wall_hours_sum"] = round(row["wall_seconds_sum"] / 3600, 3)
+        row["max_rss_gib"] = round(row["max_rss_mib"] / 1024, 3)
+        for key in ("wall_seconds_sum", "wall_seconds_max", "cpu_seconds_sum",
+                    "io_in_mib", "io_out_mib", "max_rss_mib"):
+            row[key] = round(row[key], 2)
+    rows.sort(key=lambda r: r["wall_seconds_sum"], reverse=True)
+    return rows
+
+
+def read_sampler(path: Path) -> Optional[dict]:
+    """Peak concurrent memory and CPU from the sampler TSV."""
+    if not path.exists():
+        return None
+    peak_rss = 0.0
+    peak_cgroup = 0.0
+    peak_cpu = 0.0
+    elapsed = 0.0
+    n = 0
+    cpu_values: list[float] = []
+    with open(path, newline="") as fh:
+        for row in csv.DictReader(fh, delimiter="\t"):
+            n += 1
+            peak_rss = max(peak_rss, _f(row.get("rss_bytes", "")) or 0.0)
+            peak_cgroup = max(peak_cgroup, _f(row.get("cgroup_memory_peak_bytes", "")) or 0.0)
+            cpu = _f(row.get("cpu_percent", ""))
+            if cpu is not None:
+                cpu_values.append(cpu)
+                peak_cpu = max(peak_cpu, cpu)
+            elapsed = max(elapsed, _f(row.get("elapsed_s", "")) or 0.0)
+    if not n:
+        return None
+    return {
+        "samples": n,
+        "elapsed_seconds": round(elapsed, 1),
+        "elapsed_hours": round(elapsed / 3600, 2),
+        "peak_concurrent_rss_bytes": int(peak_rss),
+        "peak_concurrent_rss_gib": round(peak_rss / 1024 ** 3, 2),
+        "peak_cgroup_memory_gib": round(peak_cgroup / 1024 ** 3, 2) if peak_cgroup else None,
+        "peak_cpu_percent": round(peak_cpu, 1),
+        "mean_cpu_percent": round(sum(cpu_values) / len(cpu_values), 1) if cpu_values else None,
+    }
+
+
+def _load_json(path: Path) -> Optional[dict]:
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def write_csv(path: Path, rule_rows: list[dict], sampler: Optional[dict],
+              retrieval: Optional[dict], footprint: Optional[dict]) -> None:
+    """Tidy long format: section, item, metric, value, unit."""
+    out_rows = []
+    for row in rule_rows:
+        for metric, unit in (("jobs", "count"), ("wall_seconds_sum", "s"),
+                             ("wall_seconds_max", "s"), ("max_rss_gib", "GiB"),
+                             ("cpu_seconds_sum", "s"), ("io_in_mib", "MiB"),
+                             ("io_out_mib", "MiB")):
+            out_rows.append({"section": "rule", "item": row["rule"],
+                             "metric": metric, "value": row[metric], "unit": unit})
+    if sampler:
+        for metric, value in sampler.items():
+            out_rows.append({"section": "run", "item": "whole_pipeline",
+                             "metric": metric, "value": value, "unit": ""})
+    if footprint:
+        for path_name, entry in (footprint.get("paths") or {}).items():
+            if entry.get("exists"):
+                out_rows.append({"section": "disk", "item": path_name,
+                                 "metric": "apparent_gib",
+                                 "value": entry["apparent_gib"], "unit": "GiB"})
+                out_rows.append({"section": "disk", "item": path_name,
+                                 "metric": "files", "value": entry["files"],
+                                 "unit": "count"})
+        total = footprint.get("total") or {}
+        for metric, value in total.items():
+            out_rows.append({"section": "disk", "item": "total",
+                             "metric": metric, "value": value, "unit": ""})
+    if retrieval:
+        for m in retrieval.get("measurements", []):
+            if "error" in m:
+                out_rows.append({"section": "retrieval", "item": m["scenario"],
+                                 "metric": "error", "value": m["error"], "unit": ""})
+                continue
+            for metric in ("records", "records_per_second", "megabytes_per_second",
+                           "wall_seconds", "peak_rss_gib"):
+                out_rows.append({"section": "retrieval", "item": m["scenario"],
+                                 "metric": metric, "value": m.get(metric), "unit": ""})
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=["section", "item", "metric", "value", "unit"])
+        writer.writeheader()
+        writer.writerows(out_rows)
+
+
+def _md_table(header: list[str], rows: list[list]) -> str:
+    out = ["| " + " | ".join(header) + " |",
+           "|" + "|".join("---" for _ in header) + "|"]
+    for row in rows:
+        out.append("| " + " | ".join("" if c is None else str(c) for c in row) + " |")
+    return "\n".join(out)
+
+
+def write_markdown(path: Path, rule_rows: list[dict], sampler: Optional[dict],
+                   retrieval: Optional[dict], footprint: Optional[dict],
+                   environment: Optional[dict], top_n: int) -> None:
+    parts: list[str] = ["# PBI-Scope benchmark summary", ""]
+    missing: list[str] = []
+
+    if environment:
+        cpu = environment.get("cpu", {})
+        mem = environment.get("memory", {})
+        storage = environment.get("storage", {})
+        sw = environment.get("software", {})
+        parts += ["## Machine", "",
+                  _md_table(["Property", "Value"], [
+                      ["CPU", cpu.get("model")],
+                      ["Logical cores", cpu.get("logical_cores")],
+                      ["Physical cores", cpu.get("physical_cores")],
+                      ["RAM", f"{mem.get('total_gib')} GiB"],
+                      ["Storage", f"{storage.get('storage_type')} "
+                                  f"({storage.get('filesystem')})"],
+                      ["Kernel", sw.get("kernel")],
+                      ["Snakemake", sw.get("snakemake")],
+                      ["DuckDB", sw.get("duckdb")],
+                      ["PBI-Scope", sw.get("pbi")],
+                  ]), ""]
+    else:
+        missing.append("environment description")
+
+    if sampler:
+        parts += ["## Whole run", "",
+                  _md_table(["Metric", "Value"], [
+                      ["Wall-clock time", f"{sampler['elapsed_hours']} h"],
+                      ["Peak concurrent RSS", f"{sampler['peak_concurrent_rss_gib']} GiB"],
+                      ["Peak cgroup memory", None if sampler["peak_cgroup_memory_gib"] is None
+                       else f"{sampler['peak_cgroup_memory_gib']} GiB"],
+                      ["Peak CPU", f"{sampler['peak_cpu_percent']}%"],
+                      ["Mean CPU", None if sampler["mean_cpu_percent"] is None
+                       else f"{sampler['mean_cpu_percent']}%"],
+                      ["Samples", sampler["samples"]],
+                  ]),
+                  "",
+                  "> Peak concurrent RSS is the peak of the summed process tree, which is "
+                  "the machine's actual requirement; per-rule peaks below are per job.",
+                  ""]
+    else:
+        missing.append("whole-run sampler")
+
+    if rule_rows:
+        total_work = round(sum(r["wall_seconds_sum"] for r in rule_rows) / 3600, 2)
+        parts += [f"## Per-rule cost (top {top_n} by summed wall time; "
+                  f"{total_work} h of work in total)", "",
+                  _md_table(["Rule", "Jobs", "Wall (sum, s)", "Wall (max job, s)",
+                             "Peak RSS (GiB)", "CPU (s)"],
+                            [[r["rule"], r["jobs"], r["wall_seconds_sum"],
+                              r["wall_seconds_max"], r["max_rss_gib"],
+                              r["cpu_seconds_sum"]] for r in rule_rows[:top_n]]),
+                  "",
+                  "> Summed wall time counts work, not elapsed time: jobs of one rule may "
+                  "run concurrently.", ""]
+    else:
+        missing.append("per-rule benchmark TSVs")
+
+    if footprint:
+        rows = [[name, entry.get("apparent_gib"), f"{entry.get('files', 0):,}"]
+                for name, entry in (footprint.get("paths") or {}).items()
+                if entry.get("exists")]
+        total = footprint.get("total") or {}
+        rows.append(["**total**", total.get("apparent_gib"), f"{total.get('files', 0):,}"])
+        parts += ["## Disk footprint", "",
+                  _md_table(["Path", "Apparent (GiB)", "Files"], rows), ""]
+    else:
+        missing.append("disk footprint")
+
+    if retrieval:
+        rows = []
+        for m in retrieval.get("measurements", []):
+            if "error" in m:
+                rows.append([m["scenario"], "—", "—", "—", m["error"]])
+            else:
+                rows.append([m["scenario"], f"{m['records']:,}",
+                             m["records_per_second"], m["megabytes_per_second"],
+                             m.get("note", "")])
+        parts += ["## Retrieval throughput", "",
+                  _md_table(["Scenario", "Records", "Records/s", "MB/s", "Note"], rows), ""]
+    else:
+        missing.append("retrieval throughput")
+
+    if missing:
+        parts += ["## Not measured", "",
+                  *[f"- {item}" for item in missing], ""]
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(parts))
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--benchmark-dir", required=True)
+    parser.add_argument("--output-csv", required=True)
+    parser.add_argument("--output-markdown", required=True)
+    parser.add_argument("--sampler", default=None,
+                        help="sampler TSV (default: <benchmark-dir>/run_resource_samples.tsv)")
+    parser.add_argument("--environment", default=None,
+                        help="default: <benchmark-dir>/host_description.json")
+    parser.add_argument("--footprint", default=None,
+                        help="default: <benchmark-dir>/disk_footprint.json")
+    parser.add_argument("--retrieval", default=None,
+                        help="default: <benchmark-dir>/retrieval_throughput.json")
+    parser.add_argument("--top", type=int, default=15,
+                        help="rules listed in the Markdown table (default 15)")
+    args = parser.parse_args(argv)
+
+    bdir = Path(args.benchmark_dir)
+    sampler = read_sampler(Path(args.sampler) if args.sampler
+                           else bdir / "run_resource_samples.tsv")
+    environment = _load_json(Path(args.environment) if args.environment
+                             else bdir / "host_description.json")
+    footprint = _load_json(Path(args.footprint) if args.footprint
+                           else bdir / "disk_footprint.json")
+    retrieval = _load_json(Path(args.retrieval) if args.retrieval
+                           else bdir / "retrieval_throughput.json")
+    rule_rows = read_rule_benchmarks(bdir) if bdir.exists() else []
+
+    write_csv(Path(args.output_csv), rule_rows, sampler, retrieval, footprint)
+    write_markdown(Path(args.output_markdown), rule_rows, sampler, retrieval,
+                   footprint, environment, args.top)
+
+    print(f"{len(rule_rows)} rules aggregated → {args.output_csv}, {args.output_markdown}")
+    if not rule_rows:
+        print("  (no per-rule benchmark TSVs found — has the pipeline run since "
+              "the benchmark directives were added?)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

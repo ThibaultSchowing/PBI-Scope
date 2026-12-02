@@ -20,6 +20,33 @@
 reports_output: "/pipeline-logs/reports/"
 database_validation_report_output: "/pipeline-logs/reports/database_validation.html"
 
+# -------------------------------
+# Benchmarking (R1.2 / R2.3)
+# -------------------------------
+# Per-rule resource measurements written by Snakemake's `benchmark:` directive,
+# plus the whole-run sampler and reports produced by
+# workflow/scripts/benchmarking/. Measuring costs nothing when the pipeline is
+# not run under scripts/run_pipeline_benchmark.sh: the benchmark TSVs are
+# written on every run, the rest only when that driver is used.
+benchmarking:
+  benchmark_dir: "/pipeline-logs/benchmarks"
+  # Whole-run resource sampler
+  resource_samples_output: "/pipeline-logs/benchmarks/run_resource_samples.tsv"
+  sample_interval_seconds: 5.0
+  # Environment description and disk footprint
+  host_description_output: "/pipeline-logs/benchmarks/host_description.json"
+  disk_footprint_output: "/pipeline-logs/benchmarks/disk_footprint.json"
+  # Sequence-retrieval throughput comparison (pbi package vs REST API)
+  retrieval_benchmark_output: "/pipeline-logs/benchmarks/retrieval_throughput.json"
+  # Aggregated report for the manuscript supplement
+  summary_csv_output: "/pipeline-logs/benchmarks/benchmark_summary.csv"
+  summary_markdown_output: "/pipeline-logs/benchmarks/benchmark_summary.md"
+  # Directories whose size is reported in the disk footprint
+  footprint_paths:
+    - "/data/processed"
+    - "/data/intermediate"
+    - "/data/raw"
+
 # Database outputs
 duckdb_output: "/data/processed/databases/phage_database.duckdb"
 optimized_duckdb_output: "/data/processed/databases/phage_database_optimized.duckdb"

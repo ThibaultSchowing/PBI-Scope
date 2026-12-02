@@ -32,6 +32,8 @@ rule makeblastdb_phages:
         config.get("makeblastdb_phages_log", "/pipeline-logs/logs/makeblastdb_phages.log")
     conda:
         "../envs/blast.yaml"
+    benchmark:
+        bench("makeblastdb_phages")
     shell:
         """
         mkdir -p {params.db_dir} $(dirname {log})
@@ -62,6 +64,8 @@ rule makeblastdb_proteins:
         config.get("makeblastdb_proteins_log", "/pipeline-logs/logs/makeblastdb_proteins.log")
     conda:
         "../envs/blast.yaml"
+    benchmark:
+        bench("makeblastdb_proteins")
     shell:
         """
         mkdir -p {params.db_dir} $(dirname {log})
@@ -97,6 +101,8 @@ rule makeblastdb_hosts:
         config.get("makeblastdb_hosts_log", "/pipeline-logs/logs/makeblastdb_hosts.log")
     conda:
         "../envs/blast.yaml"
+    benchmark:
+        bench("makeblastdb_hosts")
     script:
         "../scripts/blast/build_host_blast_db.py"
 
@@ -122,6 +128,8 @@ rule makeblastdb_private:
         config.get("makeblastdb_private_log", "/pipeline-logs/logs/makeblastdb_private.log")
     conda:
         "../envs/blast.yaml"
+    benchmark:
+        bench("makeblastdb_private")
     script:
         "../scripts/blast/build_private_blast_db.py"
 
@@ -148,6 +156,8 @@ rule makeblastdb_combined:
         config.get("makeblastdb_combined_log", "/pipeline-logs/logs/makeblastdb_combined.log")
     conda:
         "../envs/blast.yaml"
+    benchmark:
+        bench("makeblastdb_combined")
     script:
         "../scripts/blast/build_combined_blast_db.py"
 
@@ -172,6 +182,8 @@ rule check_private_duplicates:
         config.get("check_private_duplicates_log", "/pipeline-logs/logs/check_private_duplicates.log")
     conda:
         "../envs/blast.yaml"
+    benchmark:
+        bench("check_private_duplicates")
     script:
         "../scripts/blast/check_duplicates.py"
 

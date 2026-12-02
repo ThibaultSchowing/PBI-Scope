@@ -54,6 +54,7 @@ nav:
   - Developer:
       - Code Structure: developer/code-structure.md
       - CI Tests: developer/ci-tests.md
+      - Benchmarking: developer/benchmarking.md
       - AI Workflow: developer/ai-workflow.md
   - Future Steps: future-steps.md
   - Changelog: changelog.md

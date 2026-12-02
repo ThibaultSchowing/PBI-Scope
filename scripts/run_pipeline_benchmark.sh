@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+#
+# Run the PBI-Scope pipeline under measurement (R1.2 / R2.3).
+#
+# Captures, in one pass:
+#   1. the machine description (CPU, RAM, storage) on the Docker host;
+#   2. a whole-run resource sample series (peak concurrent memory, CPU);
+#   3. Snakemake's per-job stats and per-rule benchmark TSVs;
+#   4. the final disk footprint;
+#   5. an aggregated CSV + Markdown summary for the manuscript supplement.
+#
+# Usage:
+#   scripts/run_pipeline_benchmark.sh [--cores N] [--ci] [--dry-run]
+#                                     [--skip-pipeline] [-- EXTRA SNAKEMAKE ARGS]
+#
+#   --cores N        cores passed to Snakemake (default 8)
+#   --ci             use workflow/Snakefile.ci (2 sources, minutes not hours)
+#   --dry-run        snakemake -n only; useful to check the wiring first
+#   --skip-pipeline  measure nothing, only re-aggregate existing artefacts
+#
+# A FULL RUN TAKES 12-18 HOURS and downloads from NCBI and PhageScope. Run it
+# deliberately, inside tmux/screen, and prefer --ci to validate the harness
+# first. Retrieval throughput is NOT measured here: it needs a built database,
+# so run it afterwards (the script prints the command).
+#
+set -euo pipefail
+
+CORES=8
+SNAKEFILE="workflow/Snakefile"
+DRY_RUN=0
+SKIP_PIPELINE=0
+EXTRA_ARGS=()
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --cores) CORES="$2"; shift 2 ;;
+        --ci) SNAKEFILE="workflow/Snakefile.ci"; shift ;;
+        --dry-run) DRY_RUN=1; shift ;;
+        --skip-pipeline) SKIP_PIPELINE=1; shift ;;
+        --) shift; EXTRA_ARGS=("$@"); break ;;
+        *) echo "Unknown argument: $1" >&2; exit 2 ;;
+    esac
+done
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO_ROOT"
+
+BENCH_DIR="pipeline_logs/benchmarks"
+RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
+RUN_DIR="${BENCH_DIR}/runs/${RUN_ID}"
+mkdir -p "$RUN_DIR"
+
+echo "=== PBI-Scope benchmark run ${RUN_ID}"
+echo "    snakefile: ${SNAKEFILE}, cores: ${CORES}, artefacts: ${RUN_DIR}"
+
+# ---------------------------------------------------------------- 1. machine
+# Described on the host; the container is described from inside by the
+# describe_environment call in the compose run below.
+python3 workflow/scripts/benchmarking/describe_environment.py \
+    --output "${RUN_DIR}/host_description.json" \
+    --data-path "$(docker volume inspect pbi-data --format '{{ .Mountpoint }}' 2>/dev/null || echo /)" \
+    --label docker-host || echo "WARNING: host description failed, continuing"
+
+if [[ "$SKIP_PIPELINE" -eq 0 ]]; then
+    SNAKE_ARGS=(--cores "$CORES" --use-conda --snakefile "$(basename "$SNAKEFILE")"
+                --stats "/pipeline-logs/benchmarks/runs/${RUN_ID}/snakemake_stats.json"
+                --rerun-incomplete)
+    [[ "$DRY_RUN" -eq 1 ]] && SNAKE_ARGS+=(-n)
+    [[ ${#EXTRA_ARGS[@]} -gt 0 ]] && SNAKE_ARGS+=("${EXTRA_ARGS[@]}")
+
+    # ------------------------------------------------------------ 2. sampler
+    # Started before the pipeline and told to watch it: when the compose run
+    # exits, the sampler sees its PID disappear and flushes.
+    docker compose run --rm pipeline snakemake "${SNAKE_ARGS[@]}" &
+    PIPELINE_PID=$!
+    echo "    pipeline PID ${PIPELINE_PID}"
+
+    python3 workflow/scripts/benchmarking/sample_resources.py \
+        --output "${RUN_DIR}/run_resource_samples.tsv" \
+        --interval "${SAMPLE_INTERVAL:-5}" \
+        --pid "$PIPELINE_PID" &
+    SAMPLER_PID=$!
+
+    set +e
+    wait "$PIPELINE_PID"
+    PIPELINE_STATUS=$?
+    set -e
+    kill "$SAMPLER_PID" 2>/dev/null || true
+    wait "$SAMPLER_PID" 2>/dev/null || true
+    echo "    pipeline exited with status ${PIPELINE_STATUS}"
+
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        echo "=== dry run complete; no measurements to aggregate"
+        exit "$PIPELINE_STATUS"
+    fi
+else
+    PIPELINE_STATUS=0
+    echo "    --skip-pipeline: re-aggregating existing artefacts"
+fi
+
+# ----------------------------------------------------------- 3. disk, inside
+# Measured in the container so the volume paths resolve as the pipeline sees them.
+docker compose run --rm --entrypoint python3 pipeline \
+    workflow/scripts/benchmarking/measure_disk_footprint.py \
+    --output "/pipeline-logs/benchmarks/runs/${RUN_ID}/disk_footprint.json" \
+    --path /data/processed --path /data/intermediate --path /data/raw \
+    || echo "WARNING: disk footprint failed, continuing"
+
+docker compose run --rm --entrypoint python3 pipeline \
+    workflow/scripts/benchmarking/describe_environment.py \
+    --output "/pipeline-logs/benchmarks/runs/${RUN_ID}/container_description.json" \
+    --data-path /data --label container \
+    || echo "WARNING: container description failed, continuing"
+
+# --------------------------------------------------------------- 4. collect
+# Per-rule TSVs are written by the rules themselves into pipeline_logs/benchmarks/;
+# snapshot them next to this run's artefacts so a later run does not overwrite
+# the numbers a manuscript cites.
+if compgen -G "${BENCH_DIR}/*" > /dev/null; then
+    mkdir -p "${RUN_DIR}/rules"
+    for entry in "${BENCH_DIR}"/*; do
+        name="$(basename "$entry")"
+        [[ "$name" == "runs" ]] && continue
+        cp -r "$entry" "${RUN_DIR}/rules/" 2>/dev/null || true
+    done
+fi
+
+# -------------------------------------------------------------- 5. aggregate
+python3 workflow/scripts/benchmarking/aggregate_benchmarks.py \
+    --benchmark-dir "${RUN_DIR}/rules" \
+    --sampler "${RUN_DIR}/run_resource_samples.tsv" \
+    --environment "${RUN_DIR}/container_description.json" \
+    --footprint "${RUN_DIR}/disk_footprint.json" \
+    --retrieval "${RUN_DIR}/retrieval_throughput.json" \
+    --output-csv "${RUN_DIR}/benchmark_summary.csv" \
+    --output-markdown "${RUN_DIR}/benchmark_summary.md"
+
+echo
+echo "=== Artefacts in ${RUN_DIR}"
+ls -1 "${RUN_DIR}"
+echo
+echo "Retrieval throughput is measured separately, against the built database:"
+echo
+echo "  docker compose run --rm --entrypoint python3 analysis \\"
+echo "      workflow/scripts/benchmarking/benchmark_retrieval.py \\"
+echo "      --output /pipeline-logs/benchmarks/runs/${RUN_ID}/retrieval_throughput.json \\"
+echo "      --records 2000 --repeats 3"
+echo
+echo "then re-run this script with --skip-pipeline to fold it into the summary."
+
+exit "$PIPELINE_STATUS"

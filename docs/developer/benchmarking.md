@@ -1,0 +1,121 @@
+# Benchmarking
+
+How to measure what a PBI-Scope build costs: wall-clock time per stage, peak
+memory, disk footprint, and sequence-retrieval throughput. The numbers reported
+in the application note are produced by exactly the commands below, so they can
+be reproduced on other hardware.
+
+## What is measured where
+
+| Artefact | Produced by | Answers |
+|---|---|---|
+| `benchmarks/<rule>[/<wildcards>].tsv` | Snakemake's `benchmark:` directive, on every run | per-job wall time, peak RSS/VMS, I/O, CPU time |
+| `benchmarks/runs/<id>/snakemake_stats.json` | `snakemake --stats` | per-job timings including the cached download rules |
+| `benchmarks/runs/<id>/run_resource_samples.tsv` | `sample_resources.py` | **peak concurrent** memory and CPU over the whole run |
+| `benchmarks/runs/<id>/host_description.json`, `container_description.json` | `describe_environment.py` | CPU model, cores, RAM, storage type, tool versions |
+| `benchmarks/runs/<id>/disk_footprint.json` | `measure_disk_footprint.py` | final size, per directory and per file count |
+| `benchmarks/runs/<id>/retrieval_throughput.json` | `benchmark_retrieval.py` | records/s and MB/s for each access path |
+| `benchmarks/runs/<id>/benchmark_summary.{csv,md}` | `aggregate_benchmarks.py` | one table combining all of the above |
+
+!!! important "Per-job peaks are not the machine's requirement"
+    A rule's `max_rss` is what one job used. With `--cores N` several jobs run
+    at once, so the memory a machine actually needs is the peak of the *sum* —
+    which only the sampler measures. Likewise, summing a rule's wall times
+    gives the *work* it represents, not the elapsed time it occupied. The
+    summary report states both and labels them.
+
+## Running a measured build
+
+```bash
+# Validate the harness first — minutes, not hours (2 sources)
+scripts/run_pipeline_benchmark.sh --ci --cores 4
+
+# Check the wiring without running anything
+scripts/run_pipeline_benchmark.sh --dry-run
+
+# Full measured build: 12-18 hours, downloads from NCBI and PhageScope.
+# Run it inside tmux/screen.
+scripts/run_pipeline_benchmark.sh --cores 8
+```
+
+Each invocation writes to `pipeline_logs/benchmarks/runs/<timestamp>/` and
+snapshots the per-rule TSVs into it, so a later run cannot overwrite numbers a
+manuscript cites.
+
+Retrieval throughput needs a finished database, so it is a separate step:
+
+```bash
+docker compose run --rm --entrypoint python3 analysis \
+    workflow/scripts/benchmarking/benchmark_retrieval.py \
+    --output /pipeline-logs/benchmarks/runs/<id>/retrieval_throughput.json \
+    --records 2000 --repeats 3
+
+# fold it into the summary without re-running the pipeline
+scripts/run_pipeline_benchmark.sh --skip-pipeline
+```
+
+### Retrieval scenarios
+
+| Scenario | Path exercised |
+|---|---|
+| `pbi_indexed` | `SequenceRetriever.get_phage_genome` — random access via the pyfaidx index |
+| `pbi_streaming` | `PhageHostStreamingDataset` iterated in batches, as a PyTorch `DataLoader` does |
+| `api` | the same access over HTTP via `APIClient` (needs the API running) |
+| `naive_scan` | the baseline without an index: one full FASTA scan per record |
+
+`naive_scan` is deliberately run on a much smaller sample (`--naive-records`,
+default 25) because it is orders of magnitude slower; the per-record rate is
+the comparable figure and the sample size is reported alongside it. Record
+sampling is seeded (`--seed`, default 42), so repeated runs draw the same
+records.
+
+Pass `--host-evidence source_provided_unspecified` to measure the streaming
+path with computationally predicted hosts excluded (see
+[Host Resolution](../database/host-resolution.md#host-evidence-provenance-optional)).
+
+## Adding a benchmark to a new rule
+
+```python
+rule my_new_rule:
+    input: ...
+    output: ...
+    benchmark:
+        bench("my_new_rule")          # one job
+        # bench("my_new_rule/{source}")  # one file per job, for a wildcard rule
+    script: ...
+```
+
+Three constraints, all enforced by `tests/test_benchmarking.py`:
+
+1. **`benchmark:` must come before `script:`/`shell:`/`run:`.** Snakemake
+   rejects any directive after the execution block.
+2. **A wildcard rule must keep its wildcards in the benchmark path**, or every
+   job writes to the same file and Snakemake refuses to build the DAG.
+3. **`benchmark:` cannot be combined with `cache: True`.** A cache hit has no
+   measurements to record, so `download_phage_fasta`,
+   `download_protein_fasta` and `download_gff3` keep their caching and are
+   timed via `--stats` instead. The test fails if that pairing changes in
+   either direction.
+
+The helper lives in `workflow/rules/benchmarking.smk` and must be `include:`d
+before any rule module that calls `bench()` — in both `Snakefile` and
+`Snakefile.ci`.
+
+## Configuration
+
+```yaml
+benchmarking:
+  benchmark_dir: "/pipeline-logs/benchmarks"
+  sample_interval_seconds: 5.0
+  footprint_paths: ["/data/processed", "/data/intermediate", "/data/raw"]
+```
+
+Benchmark TSVs are written on every run and cost nothing measurable; only the
+sampler, footprint, description and aggregation steps are specific to the
+driver script.
+
+## Privacy
+
+`describe_environment.py` records hardware and tool versions only — never the
+hostname, user name or paths other than the one it was asked about — so the
+output can be published alongside a manuscript. A test asserts this.
