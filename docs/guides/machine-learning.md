@@ -81,7 +81,7 @@ The PBI-Scope database uses a star schema:
 - `dim_crispr_arrays` - CRISPR arrays
 
 **Association Tables/Views:**
-- `phage_host_associations` - View linking phages to their hosts (joins `dim_phage_host_links` and `dim_hosts` via Assembly_Accession)
+- `phage_host_associations` - View linking phages to their hosts as `(Phage_ID, Source_DB, Host_ID)` (joins `dim_phage_host_links` and `dim_hosts` via Assembly_Accession). Join on `(Phage_ID, Source_DB)`, not `Phage_ID` alone: IMGVR and MetaVR share `IMGVR_UViG_*` identifiers.
 
 ### Key Fields for ML
 

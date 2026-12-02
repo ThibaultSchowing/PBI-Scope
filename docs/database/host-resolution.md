@@ -88,7 +88,8 @@ The following outputs remain unchanged (same columns):
 * `host_metadata.csv` – per-assembly metadata (one row per unique assembly).
 * `assembly_metadata.csv` – detailed assembly metadata.
 * `phage_host_links.csv` – phage→assembly links (extended, one row per unique
-  (Phage_ID, Assembly_Accession) pair).
+  (Phage_ID, Source_DB, Assembly_Accession) triple; `Source_DB` was added so that phages
+  sharing an identifier across sources are not merged).
 
 ## Caching and TTL
 

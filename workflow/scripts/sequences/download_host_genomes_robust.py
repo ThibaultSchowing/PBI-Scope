@@ -144,6 +144,23 @@ def _calculate_confidence(base_confidence: float, rank: int) -> float:
     return round(max(0.0, base_confidence - (rank - 1) * _CONFIDENCE_DEGRADATION_PER_RANK), 3)
 
 
+def _source_db_of(row) -> str:
+    """Read the source database from a phage metadata row.
+
+    Accepts the canonical ``Source_DB`` as well as the upstream spellings that
+    ``workflow/schemas/phage_metadata_merged.yaml`` aliases to it, so the
+    composite key survives metadata produced before that normalization.
+    """
+    for key in ('Source_DB', 'source_db', 'Phage_Source', 'Phage_source'):
+        value = row.get(key, '')
+        if value is None:
+            continue
+        text = str(value).strip()
+        if text and text.lower() not in ('nan', 'none'):
+            return text
+    return ''
+
+
 def _ambiguity_reason(n_assemblies: int) -> str:
     """Human-readable ambiguity reason string."""
     return f"{n_assemblies} assemblies found" if n_assemblies > 1 else ''
@@ -1096,16 +1113,24 @@ class RobustHostGenomeDownloader:
             phage_df: Phage metadata dataframe with at least a ``Host`` column.
 
         Returns:
-            DataFrame with columns ``Phage_ID``, ``Host_Raw``, ``Host_Token``,
-            ``Token_Type``, ``Token_Order``, sorted by *Phage_ID* then
-            *Token_Order*.
+            DataFrame with columns ``Phage_ID``, ``Source_DB``, ``Host_Raw``,
+            ``Host_Token``, ``Token_Type``, ``Token_Order``, sorted by
+            *Phage_ID*, *Source_DB* then *Token_Order*.
+
+        Note:
+            ``Phage_ID`` is **not** globally unique — IMGVR and MetaVR share
+            ``IMGVR_UViG_*`` identifiers — so ``Source_DB`` is carried through
+            from the phage metadata to keep ``(Phage_ID, Source_DB)`` available
+            as the composite key all the way to the database.
         """
-        _COLS = ['Phage_ID', 'Host_Raw', 'Host_Token', 'Token_Type', 'Token_Order']
+        _COLS = ['Phage_ID', 'Source_DB', 'Host_Raw', 'Host_Token', 'Token_Type',
+                 'Token_Order']
         records: List[Dict] = []
 
         for _, row in phage_df.iterrows():
             phage_id = str(row.get('Phage_ID', row.get('phage_id', ''))).strip()
             host_raw = str(row.get('Host', '')).strip()
+            source_db = _source_db_of(row)
 
             if not phage_id:
                 continue
@@ -1113,6 +1138,7 @@ class RobustHostGenomeDownloader:
             for token in parse_host_field(host_raw):
                 records.append({
                     'Phage_ID': phage_id,
+                    'Source_DB': source_db,
                     'Host_Raw': host_raw,
                     'Host_Token': token.token,
                     'Token_Type': token.token_type,
@@ -1121,7 +1147,7 @@ class RobustHostGenomeDownloader:
 
         df = pd.DataFrame(records, columns=_COLS)
         if not df.empty:
-            df = df.sort_values(['Phage_ID', 'Token_Order']).reset_index(drop=True)
+            df = df.sort_values(['Phage_ID', 'Source_DB', 'Token_Order']).reset_index(drop=True)
         return df
 
     def _build_assembly_links(
@@ -1141,7 +1167,8 @@ class RobustHostGenomeDownloader:
             sorted by *Phage_ID*, *Token_Order*, *Resolution_Rank*.
         """
         _COLS = [
-            'Phage_ID', 'Host_Raw', 'Host_Token', 'Token_Type', 'Token_Order',
+            'Phage_ID', 'Source_DB', 'Host_Raw', 'Host_Token', 'Token_Type',
+            'Token_Order',
             'Assembly_Accession', 'Resolution_Source', 'Resolution_Rank',
             'Confidence', 'Assembly_Level', 'RefSeq_Category', 'Quality_Score',
             'Ambiguous', 'Ambiguity_Reason',
@@ -1162,6 +1189,7 @@ class RobustHostGenomeDownloader:
             for rank, asm in enumerate(assemblies, start=1):
                 records.append({
                     'Phage_ID': row['Phage_ID'],
+                    'Source_DB': row.get('Source_DB', ''),
                     'Host_Raw': row['Host_Raw'],
                     'Host_Token': token_str,
                     'Token_Type': row['Token_Type'],
@@ -1180,7 +1208,7 @@ class RobustHostGenomeDownloader:
         df = pd.DataFrame(records, columns=_COLS)
         if not df.empty:
             df = df.sort_values(
-                ['Phage_ID', 'Token_Order', 'Resolution_Rank']
+                ['Phage_ID', 'Source_DB', 'Token_Order', 'Resolution_Rank']
             ).reset_index(drop=True)
         return df
 
@@ -1595,18 +1623,23 @@ class RobustHostGenomeDownloader:
         # Stage 5: Build backward-compat phage_host_links from assembly_links
         # ------------------------------------------------------------------
         phage_host_links: List[Dict] = []
-        seen_links: Set[Tuple[str, str]] = set()
+        # Deduplicate on the composite key, not on Phage_ID alone: IMGVR and
+        # MetaVR share IMGVR_UViG_* identifiers, so collapsing on
+        # (Phage_ID, Assembly_Accession) silently merges two distinct phages.
+        seen_links: Set[Tuple[str, str, str]] = set()
 
         for _, row in assembly_links_df.iterrows():
             asm = all_assembly_meta.get(row['Assembly_Accession'])
             if not asm:
                 continue
-            link_key = (row['Phage_ID'], row['Assembly_Accession'])
+            source_db = row.get('Source_DB', '')
+            link_key = (row['Phage_ID'], source_db, row['Assembly_Accession'])
             if link_key in seen_links:
                 continue
             seen_links.add(link_key)
             phage_host_links.append({
                 'Phage_ID': row['Phage_ID'],
+                'Source_DB': source_db,
                 'Host_Species': asm.organism_name,
                 'Host_Full_Name': row['Host_Raw'],
                 'Assembly_Accession': row['Assembly_Accession'],

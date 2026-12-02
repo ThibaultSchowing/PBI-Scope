@@ -9,6 +9,10 @@ All notable changes to this project are documented here.
 - Optional `n8n` example container with BLAST-screening and API-watchdog workflows (`n8n/workflows/`); the API is n8n-compatible for custom workflows. See [n8n Workflows](guides/n8n-integration.md).
 - API key authentication (`X-API-Key`, `PBI_API_KEY`) and async BLAST jobs (`POST /blast/jobs`).
 
+### Fixed
+
+- **`Source_DB` is now part of the phage–host key.** `phage_host_links.csv`, `phage_host_candidates.csv`, `phage_host_assemblies.csv`, `host_status_report.csv`, `dim_phage_host_links` and the `phage_host_associations` view all carry `Source_DB`. Previously the links were deduplicated on `(Phage_ID, Assembly_Accession)` and the view projected `Phage_ID` alone, so the 22,720 accessions that IMGVR and MetaVR share (`IMGVR_UViG_*`) were collapsed into single rows — merging two distinct phages. Queries that join on `Phage_ID` alone should be updated to use `(Phage_ID, Source_DB)`.
+
 ### Changed
 
 - Documentation: n8n is presented as an optional example separate from the core services; added the combined `ssh -L 8888:localhost:8886 -L 8000:localhost:8000 -L 5678:localhost:5678` tunnel command; fixed the analysis port in the Docker guide (8886 → 8888).

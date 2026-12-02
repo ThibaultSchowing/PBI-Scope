@@ -40,6 +40,76 @@ def _csv_header_columns(path: str) -> set[str]:
         return set()
 
 
+
+def _create_phage_host_associations_view(conn) -> None:
+    """(Re)create the ``phage_host_associations`` view.
+
+    Exposes ``(Phage_ID, Source_DB, Host_ID)``. ``Source_DB`` belongs to the key
+    because ``Phage_ID`` is not globally unique: IMGVR and MetaVR share
+    ``IMGVR_UViG_*`` identifiers, so a Phage_ID-only projection collapses two
+    distinct phages into one association — and those are precisely the records
+    whose upstream host evidence differs.
+
+    Degrades to whichever of the public / private link tables exist, and to an
+    empty view carrying the full column list when neither does, so downstream
+    queries stay valid either way.
+    """
+    conn.execute("DROP VIEW IF EXISTS phage_host_associations")
+    if _table_exists(conn, "dim_hosts"):
+        has_public_links = _table_exists(conn, "dim_phage_host_links")
+        has_private_links = _table_exists(conn, "private_phage_host_associations")
+        # Source_DB is part of the view so consumers can key on
+        # (Phage_ID, Source_DB). Selecting Phage_ID alone collapsed the 22,720
+        # IMGVR/MetaVR pairs that share an IMGVR_UViG_* identifier into one row.
+        if has_public_links and has_private_links:
+            conn.execute("""
+            CREATE VIEW phage_host_associations AS
+            SELECT DISTINCT
+                phl.Phage_ID,
+                phl.Source_DB,
+                h.Host_ID
+            FROM dim_phage_host_links phl
+            JOIN dim_hosts h ON phl.Assembly_Accession = h.Assembly_Accession
+            WHERE phl.Phage_ID IS NOT NULL AND h.Host_ID IS NOT NULL
+            UNION
+            SELECT DISTINCT
+                Phage_ID,
+                Source_DB,
+                Host_ID
+            FROM private_phage_host_associations
+            """)
+        elif has_public_links:
+            conn.execute("""
+            CREATE VIEW phage_host_associations AS
+            SELECT DISTINCT
+                phl.Phage_ID,
+                phl.Source_DB,
+                h.Host_ID
+            FROM dim_phage_host_links phl
+            JOIN dim_hosts h ON phl.Assembly_Accession = h.Assembly_Accession
+            WHERE phl.Phage_ID IS NOT NULL AND h.Host_ID IS NOT NULL
+            """)
+        elif has_private_links:
+            conn.execute("""
+            CREATE VIEW phage_host_associations AS
+            SELECT DISTINCT
+                Phage_ID,
+                Source_DB,
+                Host_ID
+            FROM private_phage_host_associations
+            """)
+        else:
+            conn.execute("""
+            CREATE VIEW phage_host_associations AS
+            SELECT NULL::VARCHAR AS Phage_ID,
+                   NULL::VARCHAR AS Source_DB,
+                   NULL::VARCHAR AS Host_ID
+            WHERE FALSE
+            """)
+            # Placeholder empty view keeps downstream queries stable when no associations exist.
+        logging.info("✅ Created phage_host_associations view (public + private)")
+
+
 def _create_dataset_provenance_table(conn, manifest_csv_path: str):
     if manifest_csv_path and os.path.exists(manifest_csv_path) and os.path.getsize(manifest_csv_path) > 0:
         conn.execute("""
@@ -503,10 +573,19 @@ def create_star_schema_duckdb():
     if phage_host_links_path and os.path.exists(phage_host_links_path):
         logging.info("Creating dim_phage_host_links table")
         try:
+            # Phage_ID is not globally unique (IMGVR and MetaVR share
+            # IMGVR_UViG_* identifiers), so Source_DB is part of the key.
+            # Link CSVs written before the column was threaded through do not
+            # carry it; select a constant so those remain loadable.
+            _link_cols = _csv_header_columns(phage_host_links_path)
+            source_db_expr = (
+                "Source_DB" if "Source_DB" in _link_cols else "'' AS Source_DB"
+            )
             conn.execute(f"""
             CREATE TABLE dim_phage_host_links AS
             SELECT
                 Phage_ID,
+                {source_db_expr},
                 Host_Species,
                 Host_Full_Name,
                 Assembly_Accession,
@@ -695,6 +774,7 @@ def create_star_schema_duckdb():
     # Indexes for phage-host links table (if it exists)
     if phage_host_links_count > 0:
         conn.execute("CREATE INDEX idx_phage_host_phage ON dim_phage_host_links(Phage_ID)")
+        conn.execute("CREATE INDEX idx_phage_host_source ON dim_phage_host_links(Source_DB)")
         conn.execute("CREATE INDEX idx_phage_host_assembly ON dim_phage_host_links(Assembly_Accession)")
 
     if _table_exists(conn, "dataset_provenance") and dataset_provenance_count > 0:
@@ -929,51 +1009,7 @@ def create_star_schema_duckdb():
         ORDER BY Species_Name
         """)
 
-    conn.execute("DROP VIEW IF EXISTS phage_host_associations")
-    if _table_exists(conn, "dim_hosts"):
-        has_public_links = _table_exists(conn, "dim_phage_host_links")
-        has_private_links = _table_exists(conn, "private_phage_host_associations")
-        if has_public_links and has_private_links:
-            conn.execute("""
-            CREATE VIEW phage_host_associations AS
-            SELECT DISTINCT
-                phl.Phage_ID,
-                h.Host_ID
-            FROM dim_phage_host_links phl
-            JOIN dim_hosts h ON phl.Assembly_Accession = h.Assembly_Accession
-            WHERE phl.Phage_ID IS NOT NULL AND h.Host_ID IS NOT NULL
-            UNION
-            SELECT DISTINCT
-                Phage_ID,
-                Host_ID
-            FROM private_phage_host_associations
-            """)
-        elif has_public_links:
-            conn.execute("""
-            CREATE VIEW phage_host_associations AS
-            SELECT DISTINCT
-                phl.Phage_ID,
-                h.Host_ID
-            FROM dim_phage_host_links phl
-            JOIN dim_hosts h ON phl.Assembly_Accession = h.Assembly_Accession
-            WHERE phl.Phage_ID IS NOT NULL AND h.Host_ID IS NOT NULL
-            """)
-        elif has_private_links:
-            conn.execute("""
-            CREATE VIEW phage_host_associations AS
-            SELECT DISTINCT
-                Phage_ID,
-                Host_ID
-            FROM private_phage_host_associations
-            """)
-        else:
-            conn.execute("""
-            CREATE VIEW phage_host_associations AS
-            SELECT NULL::VARCHAR AS Phage_ID, NULL::VARCHAR AS Host_ID
-            WHERE FALSE
-            """)
-            # Placeholder empty view keeps downstream queries stable when no associations exist.
-        logging.info("✅ Created phage_host_associations view (public + private)")
+    _create_phage_host_associations_view(conn)
 
     conn.close()
     
