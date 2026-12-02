@@ -11,11 +11,36 @@ be reproduced on other hardware.
 |---|---|---|
 | `benchmarks/<rule>[/<wildcards>].tsv` | Snakemake's `benchmark:` directive, on every run | per-job wall time, peak RSS/VMS, I/O, CPU time |
 | `benchmarks/runs/<id>/snakemake.log` | the captured Snakemake output | per-job timings for the cached download rules, which cannot carry a `benchmark:` directive |
-| `benchmarks/runs/<id>/run_resource_samples.tsv` | `sample_resources.py` | **peak concurrent** memory and CPU over the whole run |
+| `benchmarks/runs/<id>/run_resource_samples.tsv` | `sample_resources.py` | **peak concurrent** memory and CPU over the whole run, read from the container's cgroup |
 | `benchmarks/runs/<id>/host_description.json`, `container_description.json` | `describe_environment.py` | CPU model, cores, RAM, storage type, tool versions |
 | `benchmarks/runs/<id>/disk_footprint.json` | `measure_disk_footprint.py` | final size, per directory and per file count |
 | `benchmarks/runs/<id>/retrieval_throughput.json` | `benchmark_retrieval.py` | records/s and MB/s for each access path |
 | `benchmarks/runs/<id>/benchmark_summary.{csv,md}` | `aggregate_benchmarks.py` | one table combining all of the above |
+
+!!! warning "Measure the container, not the client"
+    The pipeline runs inside a container, so the `docker compose run` process
+    on the host is only the CLI — its process tree peaks at a few tens of MB
+    and contains none of the work. `sample_resources.py` must therefore be
+    given `--container pbi-scope-pipeline-run`, which reads the container's own
+    cgroup v2 files from the host. The driver passes it; if you invoke the
+    sampler by hand, don't omit it, or the memory figure will be the Docker
+    client's.
+
+!!! important "Three memory figures, and which one to quote"
+    The sampler records all three because they differ by orders of magnitude
+    and answer different questions. Measured on a real build of this project:
+
+    | Figure | Source | Example | Means |
+    |---|---|---|---|
+    | Anonymous pages | `memory.stat` `anon` | 0.4 GiB | what the processes actually allocated |
+    | **Working set** | `memory.current` − `inactive_file` | **16.6 GiB** | the machine requirement — what `docker stats` shows |
+    | Charged | `memory.peak` | 106 GiB | includes page cache from writing hundreds of GB |
+
+    **Quote the working set.** The charged figure approaches the machine's RAM
+    on any large build without the pipeline ever needing that much — it is only
+    what the kernel's OOM killer acts on. Quoting it would overstate the
+    requirement by nearly an order of magnitude; quoting anonymous pages alone
+    would understate what the host must have free.
 
 !!! important "Per-job peaks are not the machine's requirement"
     A rule's `max_rss` is what one job used. With `--cores N` several jobs run

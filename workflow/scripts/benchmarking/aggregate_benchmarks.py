@@ -94,8 +94,11 @@ def read_sampler(path: Path) -> Optional[dict]:
     """Peak concurrent memory and CPU from the sampler TSV."""
     if not path.exists():
         return None
-    peak_rss = 0.0
-    peak_cgroup = 0.0
+    peaks = {k: 0.0 for k in ("rss_bytes", "cgroup_memory_peak_bytes",
+                              "container_memory_anon_bytes",
+                              "container_memory_working_set_bytes",
+                              "container_memory_current_bytes",
+                              "container_memory_peak_bytes")}
     peak_cpu = 0.0
     elapsed = 0.0
     n = 0
@@ -103,22 +106,35 @@ def read_sampler(path: Path) -> Optional[dict]:
     with open(path, newline="") as fh:
         for row in csv.DictReader(fh, delimiter="\t"):
             n += 1
-            peak_rss = max(peak_rss, _f(row.get("rss_bytes", "")) or 0.0)
-            peak_cgroup = max(peak_cgroup, _f(row.get("cgroup_memory_peak_bytes", "")) or 0.0)
-            cpu = _f(row.get("cpu_percent", ""))
+            for key in peaks:
+                peaks[key] = max(peaks[key], _f(row.get(key, "")) or 0.0)
+            # prefer the container's CPU when it was measured: the host-side
+            # figure is the docker client's, which is noise.
+            cpu = _f(row.get("container_cpu_percent", ""))
+            if cpu is None:
+                cpu = _f(row.get("cpu_percent", ""))
             if cpu is not None:
                 cpu_values.append(cpu)
                 peak_cpu = max(peak_cpu, cpu)
             elapsed = max(elapsed, _f(row.get("elapsed_s", "")) or 0.0)
     if not n:
         return None
+
+    def _gib(key: str) -> Optional[float]:
+        return round(peaks[key] / 1024 ** 3, 2) if peaks[key] else None
+
     return {
         "samples": n,
         "elapsed_seconds": round(elapsed, 1),
         "elapsed_hours": round(elapsed / 3600, 2),
-        "peak_concurrent_rss_bytes": int(peak_rss),
-        "peak_concurrent_rss_gib": round(peak_rss / 1024 ** 3, 2),
-        "peak_cgroup_memory_gib": round(peak_cgroup / 1024 ** 3, 2) if peak_cgroup else None,
+        "peak_concurrent_rss_bytes": int(peaks["rss_bytes"]),
+        "peak_concurrent_rss_gib": round(peaks["rss_bytes"] / 1024 ** 3, 2),
+        "peak_cgroup_memory_gib": _gib("cgroup_memory_peak_bytes"),
+        # The honest memory answer, three ways (see sample_resources.py):
+        "peak_container_anon_gib": _gib("container_memory_anon_bytes"),
+        "peak_container_working_set_gib": _gib("container_memory_working_set_bytes"),
+        "peak_container_charged_gib": _gib("container_memory_peak_bytes")
+                                      or _gib("container_memory_current_bytes"),
         "peak_cpu_percent": round(peak_cpu, 1),
         "mean_cpu_percent": round(sum(cpu_values) / len(cpu_values), 1) if cpu_values else None,
     }
@@ -307,21 +323,44 @@ def write_markdown(path: Path, rule_rows: list[dict], sampler: Optional[dict],
         missing.append("environment description")
 
     if sampler:
-        parts += ["## Whole run", "",
-                  _md_table(["Metric", "Value"], [
-                      ["Wall-clock time", f"{sampler['elapsed_hours']} h"],
-                      ["Peak concurrent RSS", f"{sampler['peak_concurrent_rss_gib']} GiB"],
-                      ["Peak cgroup memory", None if sampler["peak_cgroup_memory_gib"] is None
-                       else f"{sampler['peak_cgroup_memory_gib']} GiB"],
-                      ["Peak CPU", f"{sampler['peak_cpu_percent']}%"],
-                      ["Mean CPU", None if sampler["mean_cpu_percent"] is None
-                       else f"{sampler['mean_cpu_percent']}%"],
-                      ["Samples", sampler["samples"]],
-                  ]),
-                  "",
-                  "> Peak concurrent RSS is the peak of the summed process tree, which is "
-                  "the machine's actual requirement; per-rule peaks below are per job.",
-                  ""]
+        in_container = sampler.get("peak_container_working_set_gib") is not None
+        rows = [["Wall-clock time", f"{sampler['elapsed_hours']} h"]]
+        if in_container:
+            rows += [
+                ["**Peak memory — working set**",
+                 f"**{sampler['peak_container_working_set_gib']} GiB**"],
+                ["Peak memory — anonymous pages",
+                 None if sampler.get("peak_container_anon_gib") is None
+                 else f"{sampler['peak_container_anon_gib']} GiB"],
+                ["Peak memory — charged incl. page cache",
+                 None if sampler.get("peak_container_charged_gib") is None
+                 else f"{sampler['peak_container_charged_gib']} GiB"],
+            ]
+        else:
+            rows.append(["Peak concurrent RSS",
+                         f"{sampler['peak_concurrent_rss_gib']} GiB"])
+            if sampler.get("peak_cgroup_memory_gib") is not None:
+                rows.append(["Peak cgroup memory",
+                             f"{sampler['peak_cgroup_memory_gib']} GiB"])
+        rows += [["Peak CPU", f"{sampler['peak_cpu_percent']}%"],
+                 ["Mean CPU", None if sampler["mean_cpu_percent"] is None
+                  else f"{sampler['mean_cpu_percent']}%"],
+                 ["Samples", sampler["samples"]]]
+        parts += ["## Whole run", "", _md_table(["Metric", "Value"], rows), ""]
+        if in_container:
+            parts += [
+                "> Three memory figures, because they answer different questions. "
+                "**Working set** (`memory.current` less inactive file cache, what "
+                "`docker stats` shows) is the figure to quote as the machine "
+                "requirement. **Anonymous pages** are the true allocation and are "
+                "much smaller. **Charged** includes page cache from writing "
+                "hundreds of GB, so it approaches the machine's RAM without the "
+                "pipeline ever needing that much — it is only what the OOM killer "
+                "acts on. Per-rule peaks below are per job.", ""]
+        else:
+            parts += [
+                "> Peak concurrent RSS is the peak of the summed process tree, which is "
+                "the machine's actual requirement; per-rule peaks below are per job.", ""]
     else:
         missing.append("whole-run sampler")
 

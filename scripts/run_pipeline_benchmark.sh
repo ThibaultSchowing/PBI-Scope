@@ -96,10 +96,15 @@ if [[ "$SKIP_PIPELINE" -eq 0 ]]; then
     PIPELINE_PID=$!
     echo "    pipeline PID ${PIPELINE_PID}"
 
+    # --container is essential: the pipeline runs inside a container, so
+    # $PIPELINE_PID's process tree holds only the docker client (tens of MB).
+    # The watcher reads the container's own cgroup from the host.
     python3 workflow/scripts/benchmarking/sample_resources.py \
         --output "${RUN_DIR}/run_resource_samples.tsv" \
         --interval "${SAMPLE_INTERVAL:-5}" \
-        --pid "$PIPELINE_PID" &
+        --pid "$PIPELINE_PID" \
+        --container pbi-scope-pipeline-run \
+        --stop-when-container-exits &
     SAMPLER_PID=$!
 
     set +e

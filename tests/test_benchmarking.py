@@ -189,12 +189,18 @@ class TestSamplerAggregation:
         p.write_text("\t".join(sampler.COLUMNS) + "\n" + "\n".join(rows) + "\n")
         return p
 
+    def _row(self, **values) -> str:
+        return "\t".join(str(values.get(c, "")) for c in sampler.COLUMNS)
+
     def test_peaks_and_means(self, tmp_path):
         # elapsed, rss, cpu_percent vary; peaks must be the maxima
         rows = [
-            "2026-01-01T00:00:00Z\t0.0\t4\t1073741824\t1.0\t10.0\t50.0\t1.0\t\t",
-            "2026-01-01T00:00:05Z\t5.0\t8\t3221225472\t3.0\t20.0\t150.0\t2.0\t\t4294967296",
-            "2026-01-01T00:00:10Z\t10.0\t2\t2147483648\t2.0\t25.0\t100.0\t1.5\t\t",
+            self._row(elapsed_s=0.0, n_processes=4, rss_bytes=1073741824,
+                      cpu_percent=50.0),
+            self._row(elapsed_s=5.0, n_processes=8, rss_bytes=3221225472,
+                      cpu_percent=150.0, cgroup_memory_peak_bytes=4294967296),
+            self._row(elapsed_s=10.0, n_processes=2, rss_bytes=2147483648,
+                      cpu_percent=100.0),
         ]
         got = agg.read_sampler(self._samples(tmp_path, rows))
         assert got["samples"] == 3
@@ -203,6 +209,56 @@ class TestSamplerAggregation:
         assert got["peak_cpu_percent"] == 150.0
         assert got["mean_cpu_percent"] == 100.0
         assert got["peak_cgroup_memory_gib"] == 4.0
+
+    def test_container_figures_are_kept_separate_and_cpu_prefers_the_container(
+            self, tmp_path):
+        """The host process tree holds only the docker client, so its RSS and
+        CPU must not be mistaken for the pipeline's."""
+        rows = [
+            self._row(elapsed_s=0.0, rss_bytes=69910528, cpu_percent=3.0,
+                      container_memory_anon_bytes=385036288,
+                      container_memory_working_set_bytes=16268840960,
+                      container_memory_current_bytes=113482100736,
+                      container_memory_peak_bytes=113489059840,
+                      container_cpu_percent=1246.1),
+            self._row(elapsed_s=5.0, rss_bytes=69910528, cpu_percent=2.0,
+                      container_memory_anon_bytes=200000000,
+                      container_memory_working_set_bytes=10000000000,
+                      container_memory_current_bytes=113482100736,
+                      container_memory_peak_bytes=113489059840,
+                      container_cpu_percent=886.5),
+        ]
+        got = agg.read_sampler(self._samples(tmp_path, rows))
+        assert got["peak_container_anon_gib"] == 0.36
+        assert got["peak_container_working_set_gib"] == 15.15
+        assert got["peak_container_charged_gib"] == 105.69
+        # the client's 0.07 GiB is still recorded, but separately
+        assert got["peak_concurrent_rss_gib"] == 0.07
+        # CPU comes from the container, not the client's 3%
+        assert got["peak_cpu_percent"] == 1246.1
+        assert got["mean_cpu_percent"] == 1066.3
+
+    def test_report_labels_the_three_memory_figures(self, tmp_path):
+        summary = {"samples": 2, "elapsed_seconds": 7200.0, "elapsed_hours": 2.0,
+                   "peak_concurrent_rss_bytes": 1, "peak_concurrent_rss_gib": 0.07,
+                   "peak_cgroup_memory_gib": None,
+                   "peak_container_anon_gib": 0.37,
+                   "peak_container_working_set_gib": 16.57,
+                   "peak_container_charged_gib": 106.4,
+                   "peak_cpu_percent": 1246.1, "mean_cpu_percent": 1066.4}
+        out = tmp_path / "s.md"
+        agg.write_markdown(out, [], summary, None, None, None, top_n=5)
+        text = out.read_text()
+        assert "16.57 GiB" in text and "0.37 GiB" in text and "106.4 GiB" in text
+        # the working set is the figure to quote, and the caveat must be there
+        assert "**Peak memory — working set**" in text
+        assert "page cache" in text
+        # without container figures, the old wording is used instead
+        host_only = {k: v for k, v in summary.items()
+                     if not k.startswith("peak_container")}
+        out2 = tmp_path / "s2.md"
+        agg.write_markdown(out2, [], host_only, None, None, None, top_n=5)
+        assert "Peak concurrent RSS" in out2.read_text()
 
     def test_missing_file_and_header_only_return_none(self, tmp_path):
         assert agg.read_sampler(tmp_path / "absent.tsv") is None
@@ -279,6 +335,48 @@ class TestSampleResources:
     def test_descendants_includes_self_and_children(self):
         tree = sampler._descendants(os.getpid())
         assert os.getpid() in tree
+
+    def test_container_columns_are_blank_without_the_flag(self):
+        row, _ = sampler.sample_once(os.getpid(), started=0.0, prev_cpu=None,
+                                     with_cgroup=False)
+        assert row["container_memory_working_set_bytes"] == ""
+
+    def test_watcher_reports_blanks_when_no_container_matches(self):
+        watcher = sampler.ContainerWatcher("no-such-container-xyz")
+        got = watcher.sample(now=1000.0)
+        assert set(got) == {c for c in sampler.COLUMNS if c.startswith("container_")}
+        assert all(v == "" for v in got.values())
+        assert watcher.running is False
+
+    def test_watcher_reads_a_fake_cgroup(self, tmp_path, monkeypatch):
+        """The three memory figures come from memory.current, memory.peak and
+        memory.stat's anon / inactive_file."""
+        cg = tmp_path / "docker-abc.scope"
+        cg.mkdir()
+        (cg / "memory.current").write_text("113482100736\n")
+        (cg / "memory.peak").write_text("113489059840\n")
+        (cg / "memory.stat").write_text(
+            "anon 385036288\ninactive_file 97213259776\nfile 99000000000\n")
+        (cg / "cpu.stat").write_text("usage_usec 1000000000\n")
+
+        watcher = sampler.ContainerWatcher("whatever")
+        monkeypatch.setattr(watcher, "_docker",
+                            lambda *a: "abcdef123456" if a[0] == "ps" else "abc")
+        monkeypatch.setattr(sampler.ContainerWatcher, "CGROUP_ROOTS",
+                            (str(tmp_path / "docker-{id}.scope"),))
+
+        got = watcher.sample(now=100.0)
+        assert got["container_memory_anon_bytes"] == 385036288
+        assert got["container_memory_current_bytes"] == 113482100736
+        assert got["container_memory_peak_bytes"] == 113489059840
+        # working set = current - inactive_file
+        assert got["container_memory_working_set_bytes"] == 113482100736 - 97213259776
+        assert got["container_cpu_percent"] == ""  # no previous sample yet
+
+        (cg / "cpu.stat").write_text("usage_usec 1010000000\n")
+        got2 = watcher.sample(now=110.0)
+        # 10 CPU-seconds over 10 wall seconds = 100%
+        assert got2["container_cpu_percent"] == "100.0"
 
     def test_rejects_a_dead_pid(self, tmp_path, capsys):
         # PID 2^22 is above the default pid_max and so cannot be running
