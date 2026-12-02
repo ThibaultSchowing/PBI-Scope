@@ -84,6 +84,105 @@ class TestRuleBenchmarks:
         assert [r["rule"] for r in agg.read_rule_benchmarks(tmp_path)] == ["real_rule"]
 
 
+class TestRuleNameColumn:
+    """`--benchmark-extended` records the rule name; prefer it over the path."""
+
+    def test_rule_name_column_wins_over_the_path(self, tmp_path):
+        p = tmp_path / "wrong_dir_name" / "job.tsv"
+        p.parent.mkdir(parents=True)
+        p.write_text("s\tmax_rss\trule_name\n4.0\t128.0\treal_rule_name\n")
+        rows = agg.read_rule_benchmarks(tmp_path)
+        assert [r["rule"] for r in rows] == ["real_rule_name"]
+
+    def test_blank_rule_name_falls_back_to_the_path(self, tmp_path):
+        p = tmp_path / "from_path.tsv"
+        p.write_text("s\tmax_rss\trule_name\n4.0\t128.0\t\n")
+        assert [r["rule"] for r in agg.read_rule_benchmarks(tmp_path)] == ["from_path"]
+
+
+class TestSnakemakeLogParser:
+    """Rules with `cache: True` cannot be benchmarked, so their timings come
+    from the log. Format as emitted by Snakemake 9."""
+
+    LOG = """Building DAG of jobs...
+[Wed Dec  2 13:21:00 2026]
+localrule download_gff3:
+    output: /data/processed/gff3/RefSeq.gff3
+    jobid: 48
+    threads: 1
+
+[Wed Dec  2 13:21:23 2026]
+Finished jobid: 48 (Rule: download_gff3)
+[Wed Dec  2 13:21:30 2026]
+rule download_phage_fasta:
+    jobid: 45
+[Wed Dec  2 13:21:45 2026]
+Finished jobid: 45 (Rule: download_phage_fasta)
+[Wed Dec  2 13:22:00 2026]
+localrule download_gff3:
+    jobid: 49
+[Wed Dec  2 13:22:10 2026]
+Finished jobid: 49 (Rule: download_gff3)
+"""
+
+    def _parse(self, tmp_path, text=None):
+        p = tmp_path / "snakemake.log"
+        p.write_text(text if text is not None else self.LOG)
+        return {r["rule"]: r for r in agg.read_snakemake_log(p)}
+
+    def test_wall_time_per_rule_from_timestamps(self, tmp_path):
+        rows = self._parse(tmp_path)
+        assert rows["download_gff3"]["jobs"] == 2
+        assert rows["download_gff3"]["wall_seconds_sum"] == 33.0  # 23 + 10
+        assert rows["download_gff3"]["wall_seconds_max"] == 23.0
+        assert rows["download_phage_fasta"]["wall_seconds_sum"] == 15.0
+
+    def test_unfinished_jobs_are_counted_not_guessed(self, tmp_path):
+        text = self.LOG + """[Wed Dec  2 13:23:00 2026]
+rule create_duckdb:
+    jobid: 60
+"""
+        rows = self._parse(tmp_path, text)
+        assert rows["create_duckdb"]["unfinished"] == 1
+        assert rows["create_duckdb"]["jobs"] == 0
+        assert rows["create_duckdb"]["wall_seconds_sum"] == 0.0
+
+    def test_missing_log_is_not_an_error(self, tmp_path):
+        assert agg.read_snakemake_log(tmp_path / "absent.log") == []
+
+    def test_report_separates_log_timings_and_notes_the_caveat(self, tmp_path):
+        log_rows = [{"rule": "download_gff3", "jobs": 2, "wall_seconds_sum": 33.0,
+                     "wall_seconds_max": 23.0, "unfinished": 0, "source": "log"}]
+        bench_rows = [{"rule": "create_duckdb", "jobs": 1, "wall_seconds_sum": 10.0,
+                       "wall_seconds_max": 10.0, "max_rss_gib": 1.0,
+                       "cpu_seconds_sum": 9.0, "io_in_mib": 0.0, "io_out_mib": 0.0}]
+        md = tmp_path / "s.md"
+        agg.write_markdown(md, bench_rows, None, None, None, None, top_n=5,
+                           log_rows=log_rows)
+        text = md.read_text()
+        assert "## Rules timed from the Snakemake log" in text
+        assert "download_gff3" in text
+        assert "no memory figures" in text
+
+        csv_path = tmp_path / "s.csv"
+        agg.write_csv(csv_path, bench_rows, None, None, None, log_rows)
+        import csv as _csv
+        sections = {r["section"] for r in _csv.DictReader(csv_path.open())}
+        assert "rule_from_log" in sections
+
+    def test_a_benchmarked_rule_is_not_duplicated_from_the_log(self, tmp_path):
+        """A rule with real measurements must not also appear as a log row."""
+        log_rows = [{"rule": "create_duckdb", "jobs": 1, "wall_seconds_sum": 11.0,
+                     "wall_seconds_max": 11.0, "unfinished": 0, "source": "log"}]
+        bench_rows = [{"rule": "create_duckdb", "jobs": 1, "wall_seconds_sum": 10.0,
+                       "wall_seconds_max": 10.0, "max_rss_gib": 1.0,
+                       "cpu_seconds_sum": 9.0, "io_in_mib": 0.0, "io_out_mib": 0.0}]
+        md = tmp_path / "s.md"
+        agg.write_markdown(md, bench_rows, None, None, None, None, top_n=5,
+                           log_rows=log_rows)
+        assert "## Rules timed from the Snakemake log" not in md.read_text()
+
+
 class TestSamplerAggregation:
     def _samples(self, tmp_path, rows):
         p = tmp_path / "run_resource_samples.tsv"

@@ -62,16 +62,22 @@ python3 workflow/scripts/benchmarking/describe_environment.py \
     --label docker-host || echo "WARNING: host description failed, continuing"
 
 if [[ "$SKIP_PIPELINE" -eq 0 ]]; then
+    # --stats was removed in Snakemake 8; per-job timings come from the
+    # benchmark TSVs, and from the captured log for the rules that cannot carry
+    # a benchmark directive (see docs/developer/benchmarking.md).
     SNAKE_ARGS=(--cores "$CORES" --use-conda --snakefile "$(basename "$SNAKEFILE")"
-                --stats "/pipeline-logs/benchmarks/runs/${RUN_ID}/snakemake_stats.json"
-                --rerun-incomplete)
+                --benchmark-extended --rerun-incomplete)
     [[ "$DRY_RUN" -eq 1 ]] && SNAKE_ARGS+=(-n)
     [[ ${#EXTRA_ARGS[@]} -gt 0 ]] && SNAKE_ARGS+=("${EXTRA_ARGS[@]}")
 
     # ------------------------------------------------------------ 2. sampler
     # Started before the pipeline and told to watch it: when the compose run
     # exits, the sampler sees its PID disappear and flushes.
-    docker compose run --rm pipeline snakemake "${SNAKE_ARGS[@]}" &
+    # Process substitution, not a pipe: $! must be the compose process so the
+    # sampler watches the pipeline rather than tee.
+    SNAKE_LOG="${RUN_DIR}/snakemake.log"
+    docker compose run --rm pipeline snakemake "${SNAKE_ARGS[@]}" \
+        > >(tee "$SNAKE_LOG") 2>&1 &
     PIPELINE_PID=$!
     echo "    pipeline PID ${PIPELINE_PID}"
 
@@ -132,6 +138,7 @@ python3 workflow/scripts/benchmarking/aggregate_benchmarks.py \
     --environment "${RUN_DIR}/container_description.json" \
     --footprint "${RUN_DIR}/disk_footprint.json" \
     --retrieval "${RUN_DIR}/retrieval_throughput.json" \
+    --snakemake-log "${RUN_DIR}/snakemake.log" \
     --output-csv "${RUN_DIR}/benchmark_summary.csv" \
     --output-markdown "${RUN_DIR}/benchmark_summary.md"
 

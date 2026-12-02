@@ -10,7 +10,7 @@ be reproduced on other hardware.
 | Artefact | Produced by | Answers |
 |---|---|---|
 | `benchmarks/<rule>[/<wildcards>].tsv` | Snakemake's `benchmark:` directive, on every run | per-job wall time, peak RSS/VMS, I/O, CPU time |
-| `benchmarks/runs/<id>/snakemake_stats.json` | `snakemake --stats` | per-job timings including the cached download rules |
+| `benchmarks/runs/<id>/snakemake.log` | the captured Snakemake output | per-job timings for the cached download rules, which cannot carry a `benchmark:` directive |
 | `benchmarks/runs/<id>/run_resource_samples.tsv` | `sample_resources.py` | **peak concurrent** memory and CPU over the whole run |
 | `benchmarks/runs/<id>/host_description.json`, `container_description.json` | `describe_environment.py` | CPU model, cores, RAM, storage type, tool versions |
 | `benchmarks/runs/<id>/disk_footprint.json` | `measure_disk_footprint.py` | final size, per directory and per file count |
@@ -93,8 +93,9 @@ Three constraints, all enforced by `tests/test_benchmarking.py`:
    job writes to the same file and Snakemake refuses to build the DAG.
 3. **`benchmark:` cannot be combined with `cache: True`.** A cache hit has no
    measurements to record, so `download_phage_fasta`,
-   `download_protein_fasta` and `download_gff3` keep their caching and are
-   timed via `--stats` instead. The test fails if that pairing changes in
+   `download_protein_fasta` and `download_gff3` keep their caching, and their
+   wall times are recovered by parsing the captured Snakemake log (one-second
+   resolution, no memory figures). The test fails if that pairing changes in
    either direction.
 
 The helper lives in `workflow/rules/benchmarking.smk` and must be `include:`d
@@ -113,6 +114,21 @@ benchmarking:
 Benchmark TSVs are written on every run and cost nothing measurable; only the
 sampler, footprint, description and aggregation steps are specific to the
 driver script.
+
+## Snakemake version notes
+
+Measured against **Snakemake 9.27** (the version in the pipeline image):
+
+- `--stats`, which earlier versions used for per-job timings, **no longer
+  exists**. The driver passes `--benchmark-extended` instead, which adds
+  `jobid`, `rule_name`, `wildcards`, `threads`, `cpu_usage` and `input_size_mb`
+  columns to each benchmark TSV. The aggregator reads columns by name and
+  tolerates their absence, so older TSVs still parse.
+- Job timings in the log appear as a timestamp line, a `rule`/`localrule`
+  block carrying `jobid: N`, and later `Finished jobid: N (Rule: name)`. The
+  parser accepts the older `Finished job N.` form too, and counts jobs whose
+  completion line never arrives as `unfinished` rather than inventing a
+  duration.
 
 ## Privacy
 

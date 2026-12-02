@@ -30,6 +30,8 @@ import argparse
 import csv
 import json
 import math
+import re
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -61,6 +63,9 @@ def read_rule_benchmarks(benchmark_dir: Path) -> list[dict]:
         except OSError:
             continue
         for row in rows:
+            # --benchmark-extended records the rule name in the file; trust it
+            # over the path when it is there.
+            rule = (row.get("rule_name") or "").strip() or rule
             entry = per_rule.setdefault(rule, {
                 "rule": rule, "jobs": 0, "wall_seconds_sum": 0.0,
                 "wall_seconds_max": 0.0, "max_rss_mib": 0.0,
@@ -119,6 +124,89 @@ def read_sampler(path: Path) -> Optional[dict]:
     }
 
 
+# Snakemake announces each job as a timestamped block ("[Tue Dec  2 13:19:03
+# 2026]" then "rule <name>:" ... "jobid: <n>") and later a completion line
+# naming that jobid. Parsing the pair recovers wall time for the rules that
+# cannot carry a benchmark directive (those with `cache: True`).
+_TIMESTAMP_RE = re.compile(r"^\[(\w{3} \w{3} +\d+ \d{2}:\d{2}:\d{2} \d{4})\]\s*$")
+_RULE_RE = re.compile(r"^(?:local)?rule (\w+):\s*$")
+_JOBID_RE = re.compile(r"^\s+jobid: (\d+)\s*$")
+_FINISHED_RE = re.compile(
+    r"^Finished (?:job|jobid:)\s*(\d+)\.?"
+    r"(?:\s*\((?:Rule|rule):\s*(\w+)\))?\s*$")
+_LOG_TIME_FORMAT = "%a %b %d %H:%M:%S %Y"
+
+
+def read_snakemake_log(path: Path) -> list[dict]:
+    """Per-rule wall times parsed from a captured Snakemake log.
+
+    Returns one row per rule, in the same shape as the benchmark rows but
+    marked ``source='log'``. Jobs whose completion line never arrives (a failed
+    or interrupted run) are counted as ``unfinished`` rather than guessed at.
+    """
+    if not path.exists():
+        return []
+    try:
+        lines = path.read_text(errors="replace").splitlines()
+    except OSError:
+        return []
+
+    pending_time: Optional[float] = None
+    current_rule: Optional[str] = None
+    starts: dict[str, tuple[str, float]] = {}   # jobid -> (rule, epoch)
+    per_rule: dict[str, dict] = {}
+
+    for line in lines:
+        m = _TIMESTAMP_RE.match(line)
+        if m:
+            try:
+                pending_time = time.mktime(time.strptime(m.group(1), _LOG_TIME_FORMAT))
+            except ValueError:
+                pending_time = None
+            continue
+        m = _RULE_RE.match(line)
+        if m:
+            current_rule = m.group(1)
+            continue
+        m = _JOBID_RE.match(line)
+        if m and current_rule and pending_time is not None:
+            starts[m.group(1)] = (current_rule, pending_time)
+            current_rule = None
+            continue
+        m = _FINISHED_RE.match(line)
+        if m and pending_time is not None:
+            start = starts.pop(m.group(1), None)
+            if start is None:
+                continue
+            rule, started_at = start
+            # Snakemake names the rule on the completion line in recent
+            # versions; prefer it over the jobid mapping.
+            if m.group(2):
+                rule = m.group(2)
+            entry = per_rule.setdefault(rule, {
+                "rule": rule, "jobs": 0, "wall_seconds_sum": 0.0,
+                "wall_seconds_max": 0.0, "unfinished": 0, "source": "log",
+            })
+            elapsed = max(pending_time - started_at, 0.0)
+            entry["jobs"] += 1
+            entry["wall_seconds_sum"] += elapsed
+            entry["wall_seconds_max"] = max(entry["wall_seconds_max"], elapsed)
+
+    for rule, started_at in starts.values():
+        entry = per_rule.setdefault(rule, {
+            "rule": rule, "jobs": 0, "wall_seconds_sum": 0.0,
+            "wall_seconds_max": 0.0, "unfinished": 0, "source": "log",
+        })
+        entry["unfinished"] += 1
+
+    rows = list(per_rule.values())
+    for row in rows:
+        row["wall_seconds_sum"] = round(row["wall_seconds_sum"], 1)
+        row["wall_seconds_max"] = round(row["wall_seconds_max"], 1)
+    rows.sort(key=lambda r: r["wall_seconds_sum"], reverse=True)
+    return rows
+
+
 def _load_json(path: Path) -> Optional[dict]:
     if not path.exists():
         return None
@@ -129,7 +217,8 @@ def _load_json(path: Path) -> Optional[dict]:
 
 
 def write_csv(path: Path, rule_rows: list[dict], sampler: Optional[dict],
-              retrieval: Optional[dict], footprint: Optional[dict]) -> None:
+              retrieval: Optional[dict], footprint: Optional[dict],
+              log_rows: Optional[list[dict]] = None) -> None:
     """Tidy long format: section, item, metric, value, unit."""
     out_rows = []
     for row in rule_rows:
@@ -139,6 +228,13 @@ def write_csv(path: Path, rule_rows: list[dict], sampler: Optional[dict],
                              ("io_out_mib", "MiB")):
             out_rows.append({"section": "rule", "item": row["rule"],
                              "metric": metric, "value": row[metric], "unit": unit})
+    benchmarked = {r["rule"] for r in rule_rows}
+    for row in (log_rows or []):
+        if row["rule"] in benchmarked:
+            continue
+        for metric in ("jobs", "wall_seconds_sum", "wall_seconds_max", "unfinished"):
+            out_rows.append({"section": "rule_from_log", "item": row["rule"],
+                             "metric": metric, "value": row[metric], "unit": ""})
     if sampler:
         for metric, value in sampler.items():
             out_rows.append({"section": "run", "item": "whole_pipeline",
@@ -184,7 +280,8 @@ def _md_table(header: list[str], rows: list[list]) -> str:
 
 def write_markdown(path: Path, rule_rows: list[dict], sampler: Optional[dict],
                    retrieval: Optional[dict], footprint: Optional[dict],
-                   environment: Optional[dict], top_n: int) -> None:
+                   environment: Optional[dict], top_n: int,
+                   log_rows: Optional[list[dict]] = None) -> None:
     parts: list[str] = ["# PBI-Scope benchmark summary", ""]
     missing: list[str] = []
 
@@ -243,6 +340,22 @@ def write_markdown(path: Path, rule_rows: list[dict], sampler: Optional[dict],
     else:
         missing.append("per-rule benchmark TSVs")
 
+    benchmarked = {r["rule"] for r in rule_rows}
+    log_only = [r for r in (log_rows or []) if r["rule"] not in benchmarked]
+    if log_only:
+        parts += ["## Rules timed from the Snakemake log", "",
+                  _md_table(["Rule", "Jobs", "Wall (sum, s)", "Wall (max job, s)",
+                             "Unfinished"],
+                            [[r["rule"], r["jobs"], r["wall_seconds_sum"],
+                              r["wall_seconds_max"], r["unfinished"]]
+                             for r in log_only[:top_n]]),
+                  "",
+                  "> These rules carry `cache: True`, which Snakemake refuses to combine "
+                  "with a `benchmark:` directive, so they have no memory figures. Log "
+                  "timestamps have one-second resolution.", ""]
+    elif log_rows is None:
+        missing.append("Snakemake log (timings for the cached rules)")
+
     if footprint:
         rows = [[name, entry.get("apparent_gib"), f"{entry.get('files', 0):,}"]
                 for name, entry in (footprint.get("paths") or {}).items()
@@ -290,6 +403,9 @@ def main(argv: Optional[list[str]] = None) -> int:
                         help="default: <benchmark-dir>/disk_footprint.json")
     parser.add_argument("--retrieval", default=None,
                         help="default: <benchmark-dir>/retrieval_throughput.json")
+    parser.add_argument("--snakemake-log", default=None,
+                        help="captured Snakemake output, for the timings of rules "
+                             "that cannot carry a benchmark directive")
     parser.add_argument("--top", type=int, default=15,
                         help="rules listed in the Markdown table (default 15)")
     args = parser.parse_args(argv)
@@ -304,12 +420,16 @@ def main(argv: Optional[list[str]] = None) -> int:
     retrieval = _load_json(Path(args.retrieval) if args.retrieval
                            else bdir / "retrieval_throughput.json")
     rule_rows = read_rule_benchmarks(bdir) if bdir.exists() else []
+    log_rows = (read_snakemake_log(Path(args.snakemake_log))
+                if args.snakemake_log else None)
 
-    write_csv(Path(args.output_csv), rule_rows, sampler, retrieval, footprint)
+    write_csv(Path(args.output_csv), rule_rows, sampler, retrieval, footprint, log_rows)
     write_markdown(Path(args.output_markdown), rule_rows, sampler, retrieval,
-                   footprint, environment, args.top)
+                   footprint, environment, args.top, log_rows)
 
-    print(f"{len(rule_rows)} rules aggregated → {args.output_csv}, {args.output_markdown}")
+    extra = f" (+{len(log_rows)} from the log)" if log_rows else ""
+    print(f"{len(rule_rows)} rules aggregated{extra} → "
+          f"{args.output_csv}, {args.output_markdown}")
     if not rule_rows:
         print("  (no per-rule benchmark TSVs found — has the pipeline run since "
               "the benchmark directives were added?)")
