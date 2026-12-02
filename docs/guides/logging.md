@@ -379,10 +379,21 @@ Run-level provenance snapshot that captures pinned provider metadata for the pip
     docker compose build pipeline
     ```
 
-    Both are passed through as build arguments and baked into the image; setting them in the
-    environment at run time re-stamps a run without a rebuild. Left unset, `pbi_version` falls back
-    to parsing `src/pbi/__init__.py` and `git_commit` is written empty, with a warning in the
-    `build_public_data_provenance_manifest` log.
+    Both are passed through as build arguments and baked into the image. Left unset at build
+    time, `pbi_version` falls back to parsing `src/pbi/__init__.py` and `git_commit` is written
+    empty, with a warning in the `build_public_data_provenance_manifest` log.
+
+    To re-stamp a run without rebuilding, pass the variable **explicitly** on the run:
+
+    ```bash
+    docker compose run --rm -e PBI_GIT_COMMIT=$(git rev-parse HEAD) pipeline
+    ```
+
+    `docker-compose.yml` deliberately does **not** list these two under `environment:`. Both
+    spellings blank them: `PBI_VERSION=${PBI_VERSION:-}` always resolves to `""`, and a valueless
+    `- PBI_VERSION` also yields `""` when the variable is unset on the host (Compose v2 /
+    Docker 29). Either way the empty value shadows what was baked into the image, and the run
+    records no revision — which is the whole point of these fields.
 
 ---
 

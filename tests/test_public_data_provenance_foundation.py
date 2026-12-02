@@ -101,3 +101,32 @@ def test_compose_and_dockerfile_pass_the_build_args():
     for name in ("PBI_VERSION", "PBI_GIT_COMMIT"):
         assert f"ARG {name}" in dockerfile
         assert name in compose
+
+
+def test_compose_does_not_blank_the_provenance_stamps():
+    """docker-compose.yml must not pass PBI_VERSION / PBI_GIT_COMMIT through
+    `environment:`.
+
+    Both spellings resolve to an empty string when the variable is unset on the
+    host, and an empty value shadows what the image baked in at build time — so
+    pipeline_run_provenance.csv silently records no code revision. Verified
+    against Compose v2 / Docker 29. The stamps come from build args; a run-time
+    override is passed explicitly with `-e`.
+    """
+    import re
+    from pathlib import Path as _Path
+
+    compose = _Path(__file__).resolve().parents[1] / "docker-compose.yml"
+    text = compose.read_text()
+
+    # the build args must still be there
+    assert re.search(r"^\s+PBI_VERSION:\s", text, re.M), "build arg PBI_VERSION missing"
+    assert re.search(r"^\s+PBI_GIT_COMMIT:\s", text, re.M), "build arg PBI_GIT_COMMIT missing"
+
+    # ...but no environment passthrough, in either spelling
+    for name in ("PBI_VERSION", "PBI_GIT_COMMIT"):
+        assert not re.search(rf"^\s*-\s*{name}\s*$", text, re.M), (
+            f"`- {name}` under environment: blanks the image ENV when the host "
+            f"variable is unset")
+        assert not re.search(rf"^\s*-\s*{name}=", text, re.M), (
+            f"`- {name}=...` under environment: overrides the image ENV")

@@ -37,12 +37,15 @@ services:
       - PBI_DATA_DIR=/data
       - PBI_LOGS_DIR=/pipeline-logs
       - PBI_PRIVATE_DATA_DIR=/private-data
-      # Provenance stamping. Written without a value on purpose: the variable is
-      # passed through only when set on the host, so the values baked in at image
-      # build time (build.args above) are preserved otherwise. Using
-      # `PBI_VERSION=${PBI_VERSION:-}` here would override the image ENV with "".
-      - PBI_VERSION
-      - PBI_GIT_COMMIT
+      # Provenance stamping is NOT listed here on purpose. Both forms break it:
+      #   PBI_VERSION=${PBI_VERSION:-}  -> always overrides the image ENV with ""
+      #   - PBI_VERSION                 -> also yields "" when unset on the host
+      #                                    (verified with Compose v2 / Docker 29),
+      # and an empty value shadows the PBI_VERSION/PBI_GIT_COMMIT baked in at
+      # build time, so pipeline_run_provenance.csv would record no revision.
+      # The image ENV (build.args above) is the single source; to override at run
+      # time, pass it explicitly:
+      #   docker compose run --rm -e PBI_GIT_COMMIT=$(git rev-parse HEAD) pipeline
       # External service credentials
       - NCBI_EMAIL=${NCBI_EMAIL} # Pass NCBI email for Entrez API usage from environment variable
       - NCBI_API_KEY=${NCBI_API_KEY} # Pass NCBI API key for higher rate limits (optional) from environment variable
