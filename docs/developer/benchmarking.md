@@ -67,17 +67,36 @@ Each invocation writes to `pipeline_logs/benchmarks/runs/<timestamp>/` and
 snapshots the per-rule TSVs into it, so a later run cannot overwrite numbers a
 manuscript cites.
 
-Retrieval throughput needs a finished database, so it is a separate step:
+Retrieval throughput needs a finished database, so it is a separate step. Two
+details about the analysis container matter: it mounts `/pipeline-logs`
+**read-only**, so results must be written to `/results` (the host's `./outputs`)
+and copied afterwards, and its working directory is not the repository root, so
+mount the scripts in rather than referring to a path inside the image.
 
 ```bash
-docker compose run --rm --entrypoint python3 analysis \
-    workflow/scripts/benchmarking/benchmark_retrieval.py \
-    --output /pipeline-logs/benchmarks/runs/<id>/retrieval_throughput.json \
-    --records 2000 --repeats 3
+# the two fast scenarios (seconds per repeat)
+docker compose run --rm -v "$PWD/workflow/scripts/benchmarking:/bench:ro" \
+    --entrypoint python3 analysis /bench/benchmark_retrieval.py \
+    --output /results/retrieval_throughput.json \
+    --host-mapping /data/processed/sequences/host_fasta_mapping.json \
+    --records 2000 --repeats 2 --scenario pbi_indexed --scenario pbi_streaming
+cp outputs/retrieval_throughput.json pipeline_logs/benchmarks/runs/<id>/
+
+# the unindexed baseline: ~4 minutes PER RECORD on a real build, so run it
+# separately and merge the two JSONs' "measurements" lists before aggregating
+docker compose run --rm -v "$PWD/workflow/scripts/benchmarking:/bench:ro" \
+    --entrypoint python3 analysis /bench/benchmark_retrieval.py \
+    --output /results/retrieval_naive.json \
+    --scenario naive_scan --naive-records 1
 
 # fold it into the summary without re-running the pipeline
 scripts/run_pipeline_benchmark.sh --skip-pipeline
 ```
+
+`--host-mapping` is needed for the streaming scenario: host sequences live in
+per-host FASTA files indexed by `host_fasta_mapping.json`, not in one merged
+file. Without it the dataset yields phage sequences only and the byte rate is
+understated by two orders of magnitude.
 
 ### Retrieval scenarios
 
@@ -89,10 +108,13 @@ scripts/run_pipeline_benchmark.sh --skip-pipeline
 | `naive_scan` | the baseline without an index: one full FASTA scan per record |
 
 `naive_scan` is deliberately run on a much smaller sample (`--naive-records`,
-default 25) because it is orders of magnitude slower; the per-record rate is
-the comparable figure and the sample size is reported alongside it. Record
-sampling is seeded (`--seed`, default 42), so repeated runs draw the same
-records.
+default 3) because it is four orders of magnitude slower: each record costs one
+pass over the ~50 GiB merged FASTA, about 4 minutes. The default was 25 until a
+measured run showed that meant 2.5 TB of reads. The per-record figure is the
+comparable one, and both it and the sample size are reported alongside the rate
+— `records_per_second` rounds to `0.0` at this speed, so read
+`seconds_per_record`, which the summary table also prints. Record sampling is
+seeded (`--seed`, default 42), so repeated runs draw the same records.
 
 Pass `--host-evidence source_provided_unspecified` to measure the streaming
 path with computationally predicted hosts excluded (see

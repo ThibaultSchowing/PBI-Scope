@@ -75,6 +75,10 @@ def _result(name: str, n: int, nbytes: int, timer: Timer, extra: Optional[dict] 
         "wall_seconds": round(timer.wall, 3),
         "cpu_seconds": round(timer.cpu, 3),
         "records_per_second": round(n / timer.wall, 1) if timer.wall > 0 else None,
+        # The unindexed baseline runs well below 1 record/s, where the rounded
+        # rate above degenerates to 0.0. Seconds per record is the figure that
+        # still means something at both ends of the range.
+        "seconds_per_record": round(timer.wall / n, 4) if n > 0 else None,
         "megabytes_per_second": round(nbytes / 1024 ** 2 / timer.wall, 2) if timer.wall > 0 else None,
         "peak_rss_bytes": _peak_rss_bytes(),
         "peak_rss_gib": round(_peak_rss_bytes() / 1024 ** 3, 3),
@@ -110,7 +114,9 @@ def run_pbi_indexed(args, phage_ids: list[str]) -> dict:
     retriever = SequenceRetriever(
         db_path=args.db,
         phage_fasta_path=args.phage_fasta,
+        protein_fasta_path=args.protein_fasta,
         host_fasta_path=args.host_fasta,
+        host_mapping_path=args.host_mapping,
         preload=False,
     )
     try:
@@ -137,21 +143,30 @@ def run_pbi_streaming(args, _phage_ids: list[str]) -> dict:
         db_path=args.db,
         phage_fasta_path=args.phage_fasta,
         host_fasta_path=args.host_fasta,
+        host_mapping_path=args.host_mapping,
         batch_size=args.batch_size,
         host_evidence=args.host_evidence or None,
     )
     nbytes = 0
+    phage_bytes = 0
     n = 0
     with Timer() as t:
         for item in dataset:
-            seq = item.get("phage_sequence") or ""
-            nbytes += len(seq)
+            # The dataset yields Phage_Sequence / Host_Sequence; a training
+            # sample is both, so both count toward the throughput a DataLoader
+            # actually sees.
+            phage_seq = item.get("Phage_Sequence") or ""
+            host_seq = item.get("Host_Sequence") or ""
+            phage_bytes += len(phage_seq)
+            nbytes += len(phage_seq) + len(host_seq)
             n += 1
             if n >= args.records:
                 break
     return _result("pbi_streaming", n, nbytes, t,
                    {"batch_size": args.batch_size,
-                    "host_evidence": args.host_evidence or None})
+                    "host_evidence": args.host_evidence or None,
+                    "phage_megabytes": round(phage_bytes / 1024 ** 2, 2),
+                    "note": "bytes counted are phage + host sequence per sample"})
 
 
 def run_api(args, phage_ids: list[str]) -> dict:
@@ -209,8 +224,13 @@ def run_naive_scan(args, phage_ids: list[str]) -> dict:
     return _result("naive_scan", n, nbytes, t,
                    {"requested": len(wanted),
                     "bytes_scanned": scanned_bytes,
-                    "note": "no index: one full-file scan per record, "
-                            "run on a smaller sample than the other scenarios"})
+                    "fasta_bytes": path.stat().st_size if path.exists() else None,
+                    "note": f"no index: one full-file scan per record over a "
+                            f"{path.stat().st_size / 1024 ** 3:.1f} GiB FASTA, run on "
+                            f"{len(wanted)} records vs {args.records} for the other "
+                            f"scenarios. Repeated scans benefit from page cache, so "
+                            f"this figure flatters the baseline."
+                            if path.exists() else "no index: full-file scan per record"})
 
 
 RUNNERS: dict[str, Callable] = {
@@ -230,11 +250,20 @@ def main(argv: Optional[list[str]] = None) -> int:
         "phage_database_optimized.duckdb"))
     parser.add_argument("--phage-fasta", default=os.path.join(
         os.environ.get("DATA_PATH", "/data/processed"), "sequences", "all_phages.fasta"))
+    parser.add_argument("--protein-fasta", default=os.path.join(
+        os.environ.get("DATA_PATH", "/data/processed"), "sequences", "all_proteins.fasta"),
+        help="SequenceRetriever requires it even when only genomes are read")
     parser.add_argument("--host-fasta", default=None)
+    parser.add_argument("--host-mapping", default=None,
+                        help="host_fasta_mapping.json — the per-host FASTA index the "
+                             "pipeline writes; needed for host sequences, since there "
+                             "is no single merged hosts FASTA")
     parser.add_argument("--records", type=int, default=2000,
                         help="records per scenario (default 2000)")
-    parser.add_argument("--naive-records", type=int, default=25,
-                        help="records for the unindexed baseline (default 25)")
+    parser.add_argument("--naive-records", type=int, default=3,
+                        help="records for the unindexed baseline (default 3). Each one "
+                             "costs a full pass over the merged FASTA, which is ~50 GB "
+                             "on a real build, so this is deliberately tiny")
     parser.add_argument("--batch-size", type=int, default=1000)
     parser.add_argument("--api-url", default=os.environ.get("PBI_API_URL", "http://localhost:8000"))
     parser.add_argument("--host-evidence", action="append", default=[],

@@ -137,6 +137,33 @@ Finished jobid: 49 (Rule: download_gff3)
         assert rows["download_gff3"]["wall_seconds_max"] == 23.0
         assert rows["download_phage_fasta"]["wall_seconds_sum"] == 15.0
 
+    def test_progress_output_glued_onto_the_completion_line(self, tmp_path):
+        """Snakemake shares stdout with the commands it runs.
+
+        wget's dot progress gets appended to the completion line, exactly as
+        observed in the 2026-12-02 build. Anchoring the pattern to end-of-line
+        dropped 10 of 448 completions there and reported three download rules
+        as "23 of 26 jobs, 3 unfinished", which understated their wall time.
+        """
+        text = """[Wed Dec  2 13:21:00 2026]
+localrule download_gff3:
+    jobid: 48
+[Wed Dec  2 13:21:23 2026]
+Finished jobid: 48 (Rule: download_gff3)...
+[Wed Dec  2 13:22:00 2026]
+rule download_protein_fasta:
+    jobid: 50
+[Wed Dec  2 13:22:30 2026]
+Finished jobid: 50 (Rule: download_protein_fasta) .....
+"""
+        rows = self._parse(tmp_path, text)
+        assert rows["download_gff3"]["jobs"] == 1
+        assert rows["download_gff3"]["unfinished"] == 0
+        assert rows["download_gff3"]["wall_seconds_sum"] == 23.0
+        assert rows["download_protein_fasta"]["jobs"] == 1
+        assert rows["download_protein_fasta"]["unfinished"] == 0
+        assert rows["download_protein_fasta"]["wall_seconds_sum"] == 30.0
+
     def test_unfinished_jobs_are_counted_not_guessed(self, tmp_path):
         text = self.LOG + """[Wed Dec  2 13:23:00 2026]
 rule create_duckdb:
@@ -294,6 +321,28 @@ class TestReports:
         # the distinction between summed work and elapsed time must be stated
         assert "not elapsed time" in text
         assert "## Not measured" in text  # footprint/retrieval still absent
+
+    def test_sub_one_per_second_rates_stay_readable(self, tmp_path):
+        """The unindexed baseline runs at ~0.004 records/s.
+
+        Printed at the same precision as an indexed path it reads "0.0", which
+        would make the comparison the supplement rests on look like a division
+        by zero. The rate must keep its significant digits and seconds per
+        record must be reported alongside it.
+        """
+        retrieval = {"measurements": [
+            {"scenario": "pbi_indexed", "records": 2000, "wall_seconds": 13.257,
+             "records_per_second": 150.9, "megabytes_per_second": 5.81},
+            {"scenario": "naive_scan", "records": 1, "wall_seconds": 240.938,
+             "records_per_second": 0.0, "megabytes_per_second": 0.0},
+        ]}
+        out = tmp_path / "summary.md"
+        agg.write_markdown(out, [], None, retrieval, None, None, top_n=5)
+        text = out.read_text()
+        assert "s/record" in text
+        assert "0.00415" in text      # the naive rate, not "0.0"
+        assert "| 241 |" in text      # seconds per record for the baseline
+        assert "150.9" in text        # the indexed rate is unchanged
 
     def test_csv_is_tidy_and_includes_every_section(self, tmp_path):
         rules = [{"rule": "r", "jobs": 1, "wall_seconds_sum": 1.0,

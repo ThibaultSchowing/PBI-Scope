@@ -149,7 +149,16 @@ _RULE_RE = re.compile(r"^(?:local)?rule (\w+):\s*$")
 _JOBID_RE = re.compile(r"^\s+jobid: (\d+)\s*$")
 _FINISHED_RE = re.compile(
     r"^Finished (?:job|jobid:)\s*(\d+)\.?"
-    r"(?:\s*\((?:Rule|rule):\s*(\w+)\))?\s*$")
+    r"(?:\s*\((?:Rule|rule):\s*(\w+)\))?"
+    # No end anchor on purpose. Snakemake writes this line to the same stream
+    # as the shell commands it runs, so a download's progress output can be
+    # glued onto the end of it:
+    #   "Finished jobid: 422 (Rule: download_gff3)..."
+    # Anchoring to end-of-line dropped 10 of 448 completions in the 2026-12-02
+    # build, leaving three download rules reported as 23 of 26 jobs with the
+    # remainder counted "unfinished". Losing a real completion is worse than
+    # tolerating trailing noise.
+    r".*$")
 _LOG_TIME_FORMAT = "%a %b %d %H:%M:%S %Y"
 
 
@@ -294,6 +303,30 @@ def _md_table(header: list[str], rows: list[list]) -> str:
     return "\n".join(out)
 
 
+def _retrieval_rate(measurement: dict) -> tuple[str, str]:
+    """Readable (records/s, seconds/record) for one retrieval measurement.
+
+    Recomputed from the raw wall time rather than reusing the stored
+    ``records_per_second``, which is rounded to one decimal: the unindexed
+    baseline runs at ~0.004 records/s and would otherwise print as a
+    meaningless "0.0". Seconds per record is the figure that actually
+    communicates the baseline, so it gets its own column.
+    """
+    wall = measurement.get("wall_seconds")
+    n = measurement.get("records")
+    if not wall or not n:
+        stored = measurement.get("records_per_second")
+        return (f"{stored}" if stored is not None else "—", "—")
+    rate = n / wall
+    if rate >= 10:
+        rate_str = f"{rate:,.1f}"
+    elif rate >= 1:
+        rate_str = f"{rate:.2f}"
+    else:
+        rate_str = f"{rate:.3g}"
+    return rate_str, f"{wall / n:,.3g}"
+
+
 def write_markdown(path: Path, rule_rows: list[dict], sampler: Optional[dict],
                    retrieval: Optional[dict], footprint: Optional[dict],
                    environment: Optional[dict], top_n: int,
@@ -410,13 +443,15 @@ def write_markdown(path: Path, rule_rows: list[dict], sampler: Optional[dict],
         rows = []
         for m in retrieval.get("measurements", []):
             if "error" in m:
-                rows.append([m["scenario"], "—", "—", "—", m["error"]])
+                rows.append([m["scenario"], "—", "—", "—", "—", m["error"]])
             else:
+                rate, per_record = _retrieval_rate(m)
                 rows.append([m["scenario"], f"{m['records']:,}",
-                             m["records_per_second"], m["megabytes_per_second"],
+                             rate, per_record, m["megabytes_per_second"],
                              m.get("note", "")])
         parts += ["## Retrieval throughput", "",
-                  _md_table(["Scenario", "Records", "Records/s", "MB/s", "Note"], rows), ""]
+                  _md_table(["Scenario", "Records", "Records/s", "s/record",
+                             "MB/s", "Note"], rows), ""]
     else:
         missing.append("retrieval throughput")
 

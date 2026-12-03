@@ -25,6 +25,14 @@
 #
 set -euo pipefail
 
+# Everything lives in main(), called on the last line. Bash reads a script
+# incrementally as it executes, so editing this file during a 16-hour run makes
+# it resume at a stale byte offset and die with a syntax error -- which is
+# exactly what happened on 2026-12-02, losing the post-run measurements of an
+# otherwise successful build. Defining a function forces bash to parse the whole
+# body before any of it runs, so later edits cannot corrupt a run in flight.
+main() {
+
 CORES=8
 SNAKEFILE="workflow/Snakefile"
 DRY_RUN=0
@@ -38,7 +46,12 @@ while [[ $# -gt 0 ]]; do
         --dry-run) DRY_RUN=1; shift ;;
         --skip-pipeline) SKIP_PIPELINE=1; shift ;;
         --) shift; EXTRA_ARGS=("$@"); break ;;
-        *) echo "Unknown argument: $1" >&2; exit 2 ;;
+        -h|--help)
+            # The usage block is the comment header of this file; print it
+            # rather than maintaining a second copy that can drift.
+            sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//; /^set -euo/d'
+            return 0 ;;
+        *) echo "Unknown argument: $1" >&2; return 2 ;;
     esac
 done
 
@@ -127,13 +140,13 @@ fi
 # ----------------------------------------------------------- 3. disk, inside
 # Measured in the container so the volume paths resolve as the pipeline sees them.
 docker compose run --rm --entrypoint python3 pipeline \
-    workflow/scripts/benchmarking/measure_disk_footprint.py \
+    scripts/benchmarking/measure_disk_footprint.py \
     --output "/pipeline-logs/benchmarks/runs/${RUN_ID}/disk_footprint.json" \
     --path /data/processed --path /data/intermediate --path /data/raw \
     || echo "WARNING: disk footprint failed, continuing"
 
 docker compose run --rm --entrypoint python3 pipeline \
-    workflow/scripts/benchmarking/describe_environment.py \
+    scripts/benchmarking/describe_environment.py \
     --output "/pipeline-logs/benchmarks/runs/${RUN_ID}/container_description.json" \
     --data-path /data --label container \
     || echo "WARNING: container description failed, continuing"
@@ -166,13 +179,29 @@ echo
 echo "=== Artefacts in ${RUN_DIR}"
 ls -1 "${RUN_DIR}"
 echo
-echo "Retrieval throughput is measured separately, against the built database:"
+echo "Retrieval throughput is measured separately, against the built database."
+echo "The analysis image mounts /pipeline-logs read-only, so write to /results"
+echo "(./outputs) and copy the file into the run directory afterwards:"
 echo
-echo "  docker compose run --rm --entrypoint python3 analysis \\"
-echo "      workflow/scripts/benchmarking/benchmark_retrieval.py \\"
-echo "      --output /pipeline-logs/benchmarks/runs/${RUN_ID}/retrieval_throughput.json \\"
-echo "      --records 2000 --repeats 3"
+echo "  docker compose run --rm -v \"\$PWD/workflow/scripts/benchmarking:/bench:ro\" \\"
+echo "      --entrypoint python3 analysis /bench/benchmark_retrieval.py \\"
+echo "      --output /results/retrieval_throughput.json \\"
+echo "      --host-mapping /data/processed/sequences/host_fasta_mapping.json \\"
+echo "      --records 2000 --repeats 2 --scenario pbi_indexed --scenario pbi_streaming"
+echo "  cp outputs/retrieval_throughput.json ${RUN_DIR}/"
+echo
+echo "The unindexed baseline is a separate, much slower run -- one full pass over"
+echo "the ~50 GiB merged FASTA per record, roughly 4 minutes each -- so give it its"
+echo "own output file and merge the two JSONs before aggregating:"
+echo
+echo "  docker compose run --rm -v \"\$PWD/workflow/scripts/benchmarking:/bench:ro\" \\"
+echo "      --entrypoint python3 analysis /bench/benchmark_retrieval.py \\"
+echo "      --output /results/retrieval_naive.json \\"
+echo "      --scenario naive_scan --naive-records 1"
 echo
 echo "then re-run this script with --skip-pipeline to fold it into the summary."
 
-exit "$PIPELINE_STATUS"
+return "$PIPELINE_STATUS"
+}
+
+main "$@"
