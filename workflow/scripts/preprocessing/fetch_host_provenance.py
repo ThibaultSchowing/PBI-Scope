@@ -28,7 +28,10 @@ With ``--profile vendored`` the same command regenerates the snapshot shipped
 in ``workflow/resources/host_provenance/``.
 """
 
-from __future__ import annotations
+# No `from __future__ import annotations` here: Snakemake's `script:` directive
+# prepends a preamble, so a __future__ import is no longer the first statement
+# and Python refuses to compile the file. Annotations therefore use `typing`
+# forms, which also run on the Python 3.8 the pipeline's conda env allows.
 
 import argparse
 import hashlib
@@ -40,6 +43,7 @@ import ssl
 import sys
 import tarfile
 from pathlib import Path, PurePosixPath
+from typing import List, Optional
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
@@ -60,7 +64,7 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _ssl_context() -> ssl.SSLContext | None:
+def _ssl_context() -> Optional[ssl.SSLContext]:
     """Default verified context, unless PBI_INSECURE_SSL opts out.
 
     Same escape hatch as the bulk downloads (``download_public_file.py``). It
@@ -200,7 +204,7 @@ def _run_from_snakemake() -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--url", required=True)
     parser.add_argument("--sha256", required=True)

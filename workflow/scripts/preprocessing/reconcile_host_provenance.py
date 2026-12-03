@@ -34,13 +34,17 @@ Note:
     experiment-only subset cannot be derived. See ``docs/database/host-resolution.md``.
 """
 
-from __future__ import annotations
+# No `from __future__ import annotations` here: Snakemake's `script:` directive
+# prepends a preamble, so a __future__ import is no longer the first statement
+# and Python refuses to compile the file. Annotations therefore use `typing`
+# forms, which also run on the Python 3.8 the pipeline's conda env allows.
 
 import argparse
 import json
 import logging
 import sys
 from pathlib import Path
+from typing import Dict, List, Optional, Set, Tuple
 
 import duckdb
 
@@ -100,7 +104,7 @@ def _sql_str(value: str) -> str:
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def provenance_select(columns: list[str], sidecar: dict) -> tuple[str, bool]:
+def provenance_select(columns: List[str], sidecar: Dict) -> Tuple[str, bool]:
     """SELECT list giving the reconciler its seven columns, whatever the profile.
 
     Returns ``(select_sql, host_check)``. Columns absent from the parquet are
@@ -145,7 +149,7 @@ def provenance_select(columns: list[str], sidecar: dict) -> tuple[str, bool]:
 
 def check_source_coverage(
     conn: duckdb.DuckDBPyConnection,
-    allow_absent: set[str],
+    allow_absent: Set[str],
 ) -> dict:
     """Fail unless every source label in the metadata exists in the snapshot.
 
@@ -190,8 +194,8 @@ def reconcile(
     metadata_csv: Path,
     provenance_parquet: Path,
     output_csv: Path,
-    summary_json: Path | None = None,
-    allow_absent: set[str] | None = None,
+    summary_json: Optional[Path] = None,
+    allow_absent: Optional[Set[str]] = None,
 ) -> dict:
     """Join metadata to provenance and write the reconciliation table."""
     allow_absent = allow_absent or set()
@@ -376,7 +380,7 @@ def _run_from_snakemake() -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--metadata", required=True, type=Path,
                         help="Merged phage metadata CSV (Phage_ID, Source_DB, Host)")

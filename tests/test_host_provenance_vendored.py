@@ -331,3 +331,11 @@ def test_shipped_directory_carries_its_own_licence_and_notice():
     assert "PhageScope" in notice and "Apache" in notice
     # Apache-2.0 s.4(b): modified files must say what was changed.
     assert "derived by PBI-Scope" in notice
+
+
+def test_root_notice_points_at_the_apache_directory():
+    """The repo-level licence is MIT; the exception must be visible from the root."""
+    notice = (REPO / "NOTICE").read_text(encoding="utf-8")
+    assert "workflow/resources/host_provenance/" in notice
+    assert "Apache License, Version 2.0" in notice
+    assert (REPO / "LICENSE").read_text(encoding="utf-8").startswith("MIT License")

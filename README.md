@@ -175,4 +175,4 @@ MIT — see [LICENSE](LICENSE).
 
 Exception: `workflow/resources/host_provenance/` contains a reduced copy of the PhageScope
 host-provenance snapshot (2 December 2026), © the PhageScope authors, redistributed with their
-permission under the Apache License 2.0 — see the `LICENSE` and `NOTICE` files in that directory.
+permission under the Apache License 2.0 — see the `LICENSE` and `NOTICE` files in that directory, and the top-level [NOTICE](NOTICE).

@@ -1,0 +1,13 @@
+PBI-Scope
+Copyright (c) 2026 Thibault Schowing — MIT License (see LICENSE)
+
+This repository also contains third-party material under a different licence:
+
+  workflow/resources/host_provenance/
+      Reduced copy of the PhageScope host-provenance snapshot (2 December 2026).
+      Copyright 2026 The PhageScope authors.
+      Licensed under the Apache License, Version 2.0, and redistributed with the
+      permission of the PhageScope team. See LICENSE and NOTICE in that directory,
+      which also list the changes made to the original work.
+
+The MIT License in LICENSE does not apply to that directory.
