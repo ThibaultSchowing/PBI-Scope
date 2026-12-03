@@ -126,7 +126,74 @@ def require_host_provenance(conn, context: str = "host_evidence filtering") -> N
     if not has_table:
         raise ValueError(
             f"{context} requires a database built with host provenance, but this "
-            "one has no dim_host_provenance table. Rebuild with "
-            "`host_provenance.table` set in workflow/config/config.yaml "
-            "(see docs/database/host-resolution.md), or omit the filter."
+            "one has no dim_host_provenance table. Rebuild it with "
+            "host provenance enabled — `host_provenance.source` is `vendored` by "
+            "default in workflow/config/config.yaml, so re-running `create_duckdb` "
+            "with the current workflow adds it (see "
+            "docs/database/host-resolution.md) — or omit the filter."
         )
+
+
+def add_host_evidence_filter(
+    conn,
+    where_conditions: Optional[str],
+    host_evidence: Optional[Sequence[str]],
+    alias: str = "pha",
+    context: str = "host_evidence filtering",
+) -> Optional[str]:
+    """AND a host-evidence filter onto parsed WHERE conditions.
+
+    The user's own clause is parenthesised, so an ``OR`` in it cannot escape
+    the evidence filter. Returns ``where_conditions`` unchanged when no filter
+    is requested; otherwise checks that the database carries provenance first,
+    because without it the filter would silently match nothing.
+    """
+    condition = host_evidence_condition(host_evidence, alias=alias)
+    if not condition:
+        return where_conditions
+    require_host_provenance(conn, context)
+    return f"({where_conditions}) AND {condition}" if where_conditions else condition
+
+
+def association_evidence_columns(conn, alias: str = "pha") -> str:
+    """SELECT-list fragment for ``Host_Evidence`` and ``Host_Method``.
+
+    Databases built before host provenance existed have no such columns on
+    ``phage_host_associations``; for those the fragment yields NULLs, so the
+    same query works against old and new databases alike.
+    """
+    try:
+        present = {
+            row[0]
+            for row in conn.execute("DESCRIBE phage_host_associations").fetchall()
+        }
+    except Exception:  # pragma: no cover - view missing; the main query will say so
+        present = set()
+    if {"Host_Evidence", "Host_Method"} <= present:
+        return f"{alias}.Host_Evidence, {alias}.Host_Method"
+    return "NULL::VARCHAR AS Host_Evidence, NULL::VARCHAR AS Host_Method"
+
+
+def association_phage_join(conn, pha: str = "pha", p: str = "p") -> str:
+    """ON condition joining ``phage_host_associations`` to ``fact_phages``.
+
+    ``Phage_ID`` is not unique across sources: IMG/VR and MetaVR share 22,720
+    ``IMGVR_UViG_*`` accessions. Joining on ``Phage_ID`` alone pairs each such
+    association with *both* phage records, so it is returned twice, once under
+    the wrong ``Phage_Source`` — 41,849 extra rows on the 2026-12 build — and
+    with the other record's metadata. Since every one of those IMG/VR/MetaVR
+    pairs carries a different host evidence label, the duplicate is not
+    harmless once evidence is in play.
+
+    Databases built before ``Source_DB`` was carried onto the associations
+    cannot tell the two apart; for those the old ``Phage_ID``-only join is the
+    best available and is kept so they still answer.
+    """
+    try:
+        cols = {row[0] for row in conn.execute("DESCRIBE phage_host_associations").fetchall()}
+    except Exception:  # pragma: no cover - view missing; the main query will say so
+        cols = set()
+    condition = f"{pha}.Phage_ID = {p}.Phage_ID"
+    if "Source_DB" in cols:
+        condition += f" AND {pha}.Source_DB = {p}.Source_DB"
+    return condition

@@ -30,7 +30,7 @@ PBI-Scope builds a unified data product from:
 - Optional private datasets from `private_data/` (validated and merged by source)
 - Host genomes resolved from NCBI RefSeq
 
-> **Note**: PBI-Scope is dependent on PhageScope as its primary data source. Regarding data such as Host range or lifestyle, part of the data were predicted using various tools (e.g. DeepHost). Refer to [the publication](https://academic.oup.com/nar/article/52/D1/D756/7334092) for more information.
+> **Note**: PBI-Scope is dependent on PhageScope as its primary data source. Regarding data such as Host range or lifestyle, part of the data were predicted using various tools (e.g. DeepHost). Refer to [the publication](https://academic.oup.com/nar/article/52/D1/D756/7334092) for more information. With the default configuration, each host annotation carries the PhageScope provenance label (`Host_Evidence`: predicted, source-provided or missing), so predictions can be filtered out — see [Host Resolution](https://thibaultschowing.github.io/PBI-Scope/database/host-resolution/#host-evidence-provenance).
 
 Outputs are stored in a shared Docker volume and exposed through:
 
@@ -172,3 +172,7 @@ See also [`CITATION.cff`](CITATION.cff).
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+Exception: `workflow/resources/host_provenance/` contains a reduced copy of the PhageScope
+host-provenance snapshot (2 December 2026), © the PhageScope authors, redistributed with their
+permission under the Apache License 2.0 — see the `LICENSE` and `NOTICE` files in that directory.

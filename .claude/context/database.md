@@ -22,7 +22,8 @@ CSVs are read with `all_varchar=true, ignore_errors=true` and columns are `TRY_C
 - Provenance: `dataset_provenance`, `pipeline_run_provenance`, `dim_host_provenance`
   (optional — (Phage_ID, Source_DB) -> Host_Evidence, Host_Method,
   Experimental_Evidence_Status, Provenance_Match_Status, Provenance_Snapshot_Date; only
-  present when `host_provenance.table` is configured).
+  present unless `host_provenance.source: off`; the default `vendored` uses the Apache-2.0 snapshot in
+  `workflow/resources/host_provenance/`).
 - Private (from `src/pbi/private_data.py::ingest_private_sources_into_db`):
   `private_entity_attributes`, `private_interactions`, `private_phage_host_associations`
   (and private rows merged into `dim_hosts`).

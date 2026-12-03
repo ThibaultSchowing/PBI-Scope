@@ -11,11 +11,16 @@ SequenceRetriever inherits from this mixin to maintain backward compatibility.
 from __future__ import annotations
 
 import logging
-from typing import Dict, Optional
+from typing import Dict, Optional, Sequence
 
 import pandas as pd
 
-from .query_utils import parse_where_clause
+from .query_utils import (
+    add_host_evidence_filter,
+    association_evidence_columns,
+    association_phage_join,
+    parse_where_clause,
+)
 
 
 class MetadataQueriesMixin:
@@ -142,7 +147,7 @@ class MetadataQueriesMixin:
             filters.append("p.Source_DB = ?")
             params.append(source_db)
 
-        query = """
+        query = f"""
         SELECT DISTINCT
             pha.Phage_ID,
             pha.Host_ID,
@@ -152,7 +157,7 @@ class MetadataQueriesMixin:
                 ELSE 'public'
             END as source_type
         FROM phage_host_associations pha
-        JOIN fact_phages p ON p.Phage_ID = pha.Phage_ID
+        JOIN fact_phages p ON {association_phage_join(self.conn)}
         """
         if filters:
             query += " WHERE " + " AND ".join(filters)
@@ -244,12 +249,27 @@ class MetadataQueriesMixin:
         logging.info(f"✅ Retrieved metadata for {len(result):,} hosts")
         return result
 
-    def get_phage_host_metadata(self, where_clause: str = None, limit: Optional[int] = None) -> pd.DataFrame:
-        """Get combined phage-host metadata for interaction pairs."""
+    def get_phage_host_metadata(
+        self,
+        where_clause: str = None,
+        limit: Optional[int] = None,
+        host_evidence: Optional[Sequence[str]] = None,
+    ) -> pd.DataFrame:
+        """Get combined phage-host metadata for interaction pairs.
+
+        Args:
+            where_clause: SQL WHERE fragment (aliases ``pha``, ``p``, ``h``).
+            limit: Maximum rows to return.
+            host_evidence: Keep only pairs whose upstream host evidence is in
+                this list (see :data:`pbi.query_utils.HOST_EVIDENCE_VALUES`),
+                e.g. ``["source_provided_unspecified", "private_user_supplied"]``
+                to exclude BLAST/DeepHost predictions. ``None`` keeps every pair.
+                Requires a database built with host provenance.
+        """
         if not self._has_host_data:
             raise ValueError("Host data not available - run host genome download workflow first")
 
-        query = """
+        query = f"""
         SELECT DISTINCT
             pha.Phage_ID,
             pha.Host_ID,
@@ -272,13 +292,15 @@ class MetadataQueriesMixin:
             h.Genome_Length as Host_Length,
             h.GC_Content as Host_GC,
             h.RefSeq_Category as Host_RefSeq_Category,
-            h.Source as Host_Source
+            h.Source as Host_Source,
+            {association_evidence_columns(self.conn)}
         FROM phage_host_associations pha
-        JOIN fact_phages p ON pha.Phage_ID = p.Phage_ID
+        JOIN fact_phages p ON {association_phage_join(self.conn)}
         JOIN dim_hosts h ON pha.Host_ID = h.Host_ID
         """
 
         where_conditions, limit_offset = parse_where_clause(where_clause)
+        where_conditions = add_host_evidence_filter(self.conn, where_conditions, host_evidence)
 
         if where_conditions:
             query += f" WHERE {where_conditions}"

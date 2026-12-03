@@ -86,7 +86,7 @@ The PBI-Scope database uses a star schema:
 ### Filtering out predicted hosts
 
 Most PhageScope host annotations are computational predictions (BLAST or DeepHost), not observations.
-When the database is built with host provenance, `phage_host_associations` carries `Host_Evidence`
+Databases built with the default configuration carry this provenance, so `phage_host_associations` has `Host_Evidence`
 and the datasets accept a `host_evidence` filter:
 
 ```python
@@ -98,6 +98,13 @@ dataset = PhageHostStreamingDataset(
     host_evidence=["source_provided_unspecified", "private_user_supplied"],
 )
 ```
+
+The same parameter is accepted by `SequenceRetriever.get_phage_host_pairs`,
+`get_phage_host_pairs_iterator` and `get_phage_host_metadata`, by the matching `APIClient` methods,
+and by the REST endpoints `/phage-host-pairs` and `/phage-host-metadata` (repeat the query
+parameter for several values: `?host_evidence=source_provided_unspecified&host_evidence=private_user_supplied`).
+All of them also return `Host_Evidence` and `Host_Method` columns, so you can inspect the mix
+before deciding to filter.
 
 The default is `None` — no evidence filter, every pair kept — so existing code is unaffected.
 
@@ -114,7 +121,7 @@ The default is `None` — no evidence filter, every pair kept — so existing co
 
     If you train on unfiltered data, say so: a classifier fitted on all pairs is partly learning
     DeepHost's and BLAST's decision boundaries rather than biology. See
-    [Host Resolution](../database/host-resolution.md#host-evidence-provenance-optional).
+    [Host Resolution](../database/host-resolution.md#host-evidence-provenance).
 
 ### Key Fields for ML
 

@@ -37,7 +37,11 @@ logger = logging.getLogger(__name__)
 
 
 from .query_utils import parse_where_clause  # noqa: F401 — re-exported for backward compat
-from .query_utils import host_evidence_condition, require_host_provenance
+from .query_utils import (
+    association_phage_join,
+    host_evidence_condition,
+    require_host_provenance,
+)
 
 
 def phage_host_collate_fn(batch):
@@ -400,7 +404,7 @@ class PhageHostStreamingDataset(IterableDataset):
         self._init_worker()
         
         # Build query
-        query = """
+        query = f"""
         SELECT DISTINCT
             pha.Phage_ID,
             pha.Host_ID,
@@ -418,7 +422,7 @@ class PhageHostStreamingDataset(IterableDataset):
             h.GC_Content as Host_GC,
             h.RefSeq_Category as Host_RefSeq_Category
         FROM phage_host_associations pha
-        JOIN fact_phages p ON pha.Phage_ID = p.Phage_ID
+        JOIN fact_phages p ON {association_phage_join(self.conn)}
         JOIN dim_hosts h ON pha.Host_ID = h.Host_ID
         """
         
@@ -510,10 +514,10 @@ class PhageHostStreamingDataset(IterableDataset):
                     logger.warning("   ❌ Database has no phage-host associations!")
                 elif self.where_clause:
                     # Check how many rows the query returns (before sequence filtering)
-                    test_query = """
+                    test_query = f"""
                     SELECT COUNT(*) as count
                     FROM phage_host_associations pha
-                    JOIN fact_phages p ON pha.Phage_ID = p.Phage_ID
+                    JOIN fact_phages p ON {association_phage_join(self.conn)}
                     JOIN dim_hosts h ON pha.Host_ID = h.Host_ID
                     """
                     test_query += f" WHERE {self.where_clause}"
@@ -719,7 +723,7 @@ class PhageHostIndexedDataset(Dataset):
         """Load metadata from database into memory."""
         conn = duckdb.connect(self.db_path, read_only=True)
         
-        query = """
+        query = f"""
         SELECT DISTINCT
             pha.Phage_ID,
             pha.Host_ID,
@@ -737,7 +741,7 @@ class PhageHostIndexedDataset(Dataset):
             h.GC_Content as Host_GC,
             h.RefSeq_Category as Host_RefSeq_Category
         FROM phage_host_associations pha
-        JOIN fact_phages p ON pha.Phage_ID = p.Phage_ID
+        JOIN fact_phages p ON {association_phage_join(conn)}
         JOIN dim_hosts h ON pha.Host_ID = h.Host_ID
         """
         
@@ -784,7 +788,7 @@ class PhageHostIndexedDataset(Dataset):
                 logger.warning("   The database may not be fully populated yet.")
             elif where_clause:
                 # Check without the WHERE clause
-                query_no_where = """
+                query_no_where = f"""
                 SELECT DISTINCT
                     pha.Phage_ID,
                     pha.Host_ID,
@@ -802,7 +806,7 @@ class PhageHostIndexedDataset(Dataset):
                     h.GC_Content as Host_GC,
                     h.RefSeq_Category as Host_RefSeq_Category
                 FROM phage_host_associations pha
-                JOIN fact_phages p ON pha.Phage_ID = p.Phage_ID
+                JOIN fact_phages p ON {association_phage_join(conn)}
                 JOIN dim_hosts h ON pha.Host_ID = h.Host_ID
                 """
                 total_without_filter = conn.execute(query_no_where).fetchdf()

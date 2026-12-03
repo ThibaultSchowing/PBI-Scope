@@ -456,17 +456,48 @@ async def get_host_metadata(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+
+HOST_EVIDENCE_QUERY_DESCRIPTION = (
+    "Keep only pairs whose upstream host evidence is one of these values "
+    "(repeat the parameter for several): predicted, source_provided_unspecified, "
+    "missing, private_user_supplied. There is no 'experimental' category. "
+    "Omit to keep every pair. Requires a database built with host provenance."
+)
+
+
+def _check_host_evidence(host_evidence: Optional[List[str]]) -> Optional[List[str]]:
+    """Validate a host_evidence filter up front, as a 400 rather than a 404.
+
+    An unknown value or a database without provenance is a client error with a
+    clear remedy; letting it surface from the query would report it as
+    'not found', which reads like an empty result.
+    """
+    if not host_evidence:
+        return None
+    from pbi.query_utils import host_evidence_condition, require_host_provenance
+    try:
+        host_evidence_condition(host_evidence)
+        require_host_provenance(retriever.conn, "The host_evidence parameter")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return host_evidence
+
+
 @app.get("/phage-host-metadata")
 async def get_phage_host_metadata(
     where: Optional[str] = Query(None, description="SQL WHERE clause fragment (without WHERE keyword)"),
-    limit: Optional[int] = Query(1000, ge=1, le=100000)
+    limit: Optional[int] = Query(1000, ge=1, le=100000),
+    host_evidence: Optional[List[str]] = Query(None, description=HOST_EVIDENCE_QUERY_DESCRIPTION),
 ):
     """Get combined phage-host metadata with optional filtering."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
     where = _validate_where_clause(where)
+    host_evidence = _check_host_evidence(host_evidence)
     try:
-        df = retriever.get_phage_host_metadata(where_clause=where, limit=limit)
+        df = retriever.get_phage_host_metadata(
+            where_clause=where, limit=limit, host_evidence=host_evidence,
+        )
         return {"success": True, "rows": len(df), "data": _df_to_records(df)}
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -481,17 +512,20 @@ async def get_phage_host_pairs(
     limit: Optional[int] = Query(1000, ge=1, le=100000),
     host_contig_mode: str = Query("concat", description="Host contig mode: first, concat, list, dict"),
     phage_contig_mode: str = Query("first", description="Phage contig mode: first, concat, list, dict"),
+    host_evidence: Optional[List[str]] = Query(None, description=HOST_EVIDENCE_QUERY_DESCRIPTION),
 ):
     """Get phage-host pairs with sequences and metadata."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
     where = _validate_where_clause(where)
+    host_evidence = _check_host_evidence(host_evidence)
     try:
         df = retriever.get_phage_host_pairs(
             where_clause=where,
             limit=limit,
             host_contig_mode=host_contig_mode,
             phage_contig_mode=phage_contig_mode,
+            host_evidence=host_evidence,
         )
         return {"success": True, "rows": len(df), "data": _df_to_records(df)}
     except ValueError as e:

@@ -65,9 +65,15 @@ client.close()
 |--------|----------|-------------|
 | GET | `/phage-metadata` | Phage metadata with optional WHERE clause |
 | GET | `/host-metadata` | Host metadata with optional WHERE clause |
-| GET | `/phage-host-metadata` | Combined phage-host metadata |
-| GET | `/phage-host-pairs` | Phage-host pair IDs |
+| GET | `/phage-host-metadata` | Combined phage-host metadata, with `Host_Evidence` / `Host_Method` |
+| GET | `/phage-host-pairs` | Phage-host pairs with sequences, metadata and `Host_Evidence` / `Host_Method` |
 | GET | `/protein-metadata` | Protein metadata |
+
+Both phage-host endpoints accept `host_evidence` (repeatable) to keep only pairs with that upstream
+host evidence — for example `?host_evidence=source_provided_unspecified&host_evidence=private_user_supplied`
+excludes BLAST and DeepHost predictions. An unknown value, or a database built without host
+provenance, is answered with `400` rather than an empty result. See
+[Host Resolution](../database/host-resolution.md#host-evidence-provenance).
 
 ### Sequence Retrieval
 

@@ -189,13 +189,17 @@ links = resolve_host_token(tokens[0], resolver, phage_id='p1', host_raw='NA;GCA 
    `phage_host_assemblies_output` config keys.
 4. `tests/test_multi_host_parsing.py` – New unit tests.
 
-## Host evidence provenance (optional)
+## Host evidence provenance
 
 PhageScope records a `Host` annotation but the bulk metadata tables say nothing about **how** that
-annotation was obtained. The PhageScope team distributes that information separately, as a dated,
-record-level provenance snapshot. When PBI-Scope is given one, it reconciles it against the phage
-metadata and exposes the result in the database, so that computationally predicted host annotations
-can be filtered out of machine-learning datasets.
+annotation was obtained. The PhageScope team publishes that information separately, as a dated,
+record-level provenance snapshot. PBI-Scope reconciles it against the phage metadata and exposes
+the result in the database, so that computationally predicted host annotations can be filtered out
+of machine-learning datasets.
+
+This is **on by default**: a reduced copy of the 2 December 2026 snapshot ships with the repository
+(see [Where the snapshot comes from](#where-the-snapshot-comes-from)), so a fresh clone builds
+`dim_host_provenance` without any download or configuration.
 
 ### Evidence categories
 
@@ -230,26 +234,44 @@ can be filtered out of machine-learning datasets.
 
     combined with a `Confidence` threshold from `host_status_report.csv` for the parsing axis.
 
-### Enabling it
+### Where the snapshot comes from
 
-The snapshot is distributed separately from the bulk downloads, so a fresh clone does not
-necessarily carry it, and the stage is **off** by default. With a provenance package in hand:
+`host_provenance.source` in `workflow/config/config.yaml` selects one of three modes:
 
-```bash
-# 1. derive the compact table (verifies the package against its own SHA256SUMS)
-python workflow/scripts/preprocessing/build_host_provenance_table.py \
-    --package /path/to/phagescope-host-provenance-YYYY-MM-DD \
-    --output  workflow/data/host_provenance/host_provenance.parquet
+| `source` | What the pipeline uses | Host check |
+|---|---|---|
+| `vendored` (default) | `workflow/resources/host_provenance/phagescope_host_provenance_2026-12-02.parquet`, shipped in the repository | key only |
+| `archive` | the full public package, downloaded from PhageScope and verified against a pinned SHA-256 | key **and** host string |
+| `off` | nothing — `dim_host_provenance` is absent and the evidence columns are `NULL` | — |
 
-# 2. point the config at it
-#    workflow/config/config.yaml:
-#      host_provenance:
-#        table: "/app/workflow/data/host_provenance/host_provenance.parquet"
+The vendored file is a four-column derivation of the public package (`Phage_Accession`,
+`Source_Database`, `Host_Evidence`, `Host_Method`; 1,350,636 records, 6.6 MB). Two of the dropped
+columns are restored exactly from its sidecar — the snapshot date is constant and the
+experimental-evidence status is fully determined by `Host_Evidence` — and the derivation script
+checks both facts before dropping them. What is lost is the host string, so in `vendored` mode
+reconciliation matches on the key alone. Use `archive` when you want each record's host verified
+against the snapshot as well:
+
+```yaml
+host_provenance:
+  source: "archive"   # downloads ~22 MB once, into archive_dir
 ```
 
-The pipeline then runs `reconcile_host_provenance` before building the database, writing
-`host_provenance_reconciliation.csv` and a `.summary.json` to `pipeline_logs/csv/`. Without the
-table, the database is built exactly as before and `dim_host_provenance` is simply absent.
+The vendored snapshot is redistributed with the permission of the PhageScope team under the
+**Apache License 2.0**, not the MIT licence of the rest of PBI-Scope; see `LICENSE`, `NOTICE` and
+`README.md` in `workflow/resources/host_provenance/`, which also give the command that regenerates
+it from the public archive. The public package is at
+<https://phagescope.deepomics.org/public-downloads/host-provenance/phagescope-host-provenance-2026-12-02.tar.gz>
+(SHA-256 `24dfe9afdecff41c4cefe73781adb3f0340ae0fc696ac89f02bfc55ac8614ab0`).
+
+PhageScope's data keep growing, while the snapshot is fixed: the shipped copy pins the evidence
+labels used for a given build, and a newer snapshot is adopted by changing `archive_url` and
+`archive_sha256` together, deliberately.
+
+The pipeline runs `reconcile_host_provenance` before building the database, writing
+`host_provenance_reconciliation.csv` and a `.summary.json` to `pipeline_logs/csv/`. The summary
+records the mode (`provenance_profile`), the upstream checksum, and whether the host check was
+performed (`host_check: performed | not_performed`).
 
 ### Matching rules
 
@@ -275,11 +297,30 @@ dataset names for two sources (`IMGVR` → `IMG_VR`, `TYMEFLIES` → `TYMEFLIES_
 that cannot be mapped **fails the rule** rather than silently reporting every one of its records as
 `not_found`.
 
+### What reconciliation finds on a real build
+
+Against the public metadata of the 2026-12 build (1,350,636 records, data snapshot 2026-07-05):
+
+| | `vendored` (key only) | `archive` (key + host) |
+|---|---:|---:|
+| `matched` | 1,350,635 | 1,350,622 |
+| `host_mismatch` | 0 | 13 |
+| `missing_key` | 1 | 1 |
+| `not_found`, `ambiguous_key` | 0 | 0 |
+
+The 13 mismatches are all IMG/VR records whose host PBI-Scope reads as empty while the snapshot
+stores the literal text `nan`; both are missing values, and key-only matching labels them
+`missing`, which is correct. The `missing_key` row is an upstream Genbank record with an empty
+accession. Evidence counts over matched rows: 820,551 predicted, 512,326 source-provided, 17,758
+missing (17,745 in `archive` mode).
+
 ### Provenance of the provenance
 
-`build_host_provenance_table.py` verifies the upstream file against the package's `SHA256SUMS`,
-cross-checks row and evidence counts against its `manifest.json`, and writes a sidecar
-(`*.parquet.json`) recording the upstream SHA-256, snapshot date, row count, evidence counts and
-which columns were dropped. Report the snapshot date and the match coverage whenever you publish
+In `archive` mode, `fetch_host_provenance.py` verifies the archive against the pinned SHA-256,
+extracts it refusing absolute paths, `..` and links, and checks every file against the package's
+own `SHA256SUMS`. `build_host_provenance_table.py` then cross-checks row and evidence counts against
+its `manifest.json` and writes a sidecar (`*.parquet.json`) recording the upstream SHA-256, snapshot
+date, row count, evidence counts, which columns were dropped and how the restorable ones are
+restored. The vendored file carries the same sidecar. Report the snapshot date and the match coverage whenever you publish
 figures derived from it — the snapshot is dated independently of the data snapshot the database was
 built from, and the two can diverge.

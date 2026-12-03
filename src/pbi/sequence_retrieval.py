@@ -20,7 +20,7 @@ import os
 import threading
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional, Sequence, Union
 
 import duckdb
 import pandas as pd
@@ -34,7 +34,12 @@ from .fasta_index import (
 )
 from .fasta_utils import assemble_genome, get_genome_stats
 from .metadata_queries import MetadataQueriesMixin
-from .query_utils import parse_where_clause
+from .query_utils import (
+    add_host_evidence_filter,
+    association_evidence_columns,
+    association_phage_join,
+    parse_where_clause,
+)
 from .sequence_ops import SequenceOpsMixin
 
 def _normalize_source_type(source_type: Optional[str]) -> str:
@@ -677,8 +682,15 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         limit: Optional[int] = None,
         host_contig_mode: str = "concat",
         phage_contig_mode: str = "first",
+        host_evidence: Optional[Sequence[str]] = None,
     ) -> pd.DataFrame:
-        """Get phage-host interaction pairs with sequences and metadata."""
+        """Get phage-host interaction pairs with sequences and metadata.
+
+        ``host_evidence`` keeps only pairs whose upstream host evidence is in
+        the list (e.g. ``["source_provided_unspecified"]`` to exclude BLAST and
+        DeepHost predictions); ``None`` keeps every pair. Requires a database
+        built with host provenance.
+        """
         if not self._has_host_data:
             raise ValueError("Host data not available - run host genome download workflow first")
 
@@ -693,7 +705,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         if not self._use_host_mapping:
             _ = self.host_fasta
 
-        query = """
+        query = f"""
         SELECT DISTINCT
             pha.Phage_ID,
             pha.Host_ID,
@@ -713,13 +725,15 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             h.Assembly_Level as Host_Assembly_Level,
             h.Genome_Length as Host_Length,
             h.GC_Content as Host_GC,
-            h.RefSeq_Category as Host_RefSeq_Category
+            h.RefSeq_Category as Host_RefSeq_Category,
+            {association_evidence_columns(self.conn)}
         FROM phage_host_associations pha
-        JOIN fact_phages p ON pha.Phage_ID = p.Phage_ID
+        JOIN fact_phages p ON {association_phage_join(self.conn)}
         JOIN dim_hosts h ON pha.Host_ID = h.Host_ID
         """
 
         where_conditions, limit_offset = parse_where_clause(where_clause)
+        where_conditions = add_host_evidence_filter(self.conn, where_conditions, host_evidence)
 
         if where_conditions:
             query += f" WHERE {where_conditions}"
@@ -745,16 +759,17 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         phage_seqs = {}
         host_seqs = {}
 
-        phage_source_db = dict(zip(result['Phage_ID'], result['Phage_Source']))
-        phage_source_type = dict(zip(result['Phage_ID'], result['Phage_Source_Type']))
+        # Key on (Phage_ID, Phage_Source): an IMG/VR and a MetaVR record can
+        # share a Phage_ID, and each must be fetched under its own source.
+        phage_keys = list(zip(result['Phage_ID'], result['Phage_Source']))
+        phage_source_type = dict(zip(phage_keys, result['Phage_Source_Type']))
 
-        for phage_id in phage_ids:
-            seq = self._get_phage_sequence(
+        for phage_id, source_db in dict.fromkeys(phage_keys):
+            phage_seqs[(phage_id, source_db)] = self._get_phage_sequence(
                 phage_id,
-                source_db=phage_source_db.get(phage_id),
-                source_type=phage_source_type.get(phage_id),
+                source_db=source_db,
+                source_type=phage_source_type.get((phage_id, source_db)),
             )
-            phage_seqs[phage_id] = seq
 
         for host_id in set(host_ids):
             try:
@@ -763,7 +778,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             except KeyError:
                 host_seqs[host_id] = None
 
-        result['Phage_Sequence'] = result['Phage_ID'].map(phage_seqs)
+        result['Phage_Sequence'] = [phage_seqs.get(k) for k in phage_keys]
         result['Host_Sequence'] = result['Host_ID'].map(host_seqs)
 
         missing_phage_ids = sorted(
@@ -990,8 +1005,12 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         batch_size: int = 1000,
         host_contig_mode: str = "first",
         phage_contig_mode: str = "first",
+        host_evidence: Optional[Sequence[str]] = None,
     ):
-        """Get an iterator that yields batches of phage-host pairs as DataFrames."""
+        """Get an iterator that yields batches of phage-host pairs as DataFrames.
+
+        ``host_evidence`` filters as in :meth:`get_phage_host_pairs`.
+        """
         if not self._has_host_data:
             raise ValueError("Host data not available - run host genome download workflow first")
 
@@ -1006,7 +1025,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         if not self._use_host_mapping:
             _ = self.host_fasta
 
-        query = """
+        query = f"""
         SELECT DISTINCT
             pha.Phage_ID,
             pha.Host_ID,
@@ -1023,13 +1042,15 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             h.Assembly_Level as Host_Assembly_Level,
             h.Genome_Length as Host_Length,
             h.GC_Content as Host_GC,
-            h.RefSeq_Category as Host_RefSeq_Category
+            h.RefSeq_Category as Host_RefSeq_Category,
+            {association_evidence_columns(self.conn)}
         FROM phage_host_associations pha
-        JOIN fact_phages p ON pha.Phage_ID = p.Phage_ID
+        JOIN fact_phages p ON {association_phage_join(self.conn)}
         JOIN dim_hosts h ON pha.Host_ID = h.Host_ID
         """
 
         where_conditions, limit_offset = parse_where_clause(where_clause)
+        where_conditions = add_host_evidence_filter(self.conn, where_conditions, host_evidence)
 
         if where_conditions:
             query += f" WHERE {where_conditions}"
@@ -1053,14 +1074,15 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             phage_seqs = {}
             host_seqs = {}
 
-            phage_source_db = dict(zip(batch_df['Phage_ID'], batch_df['Phage_Source']))
-            phage_source_type = dict(zip(batch_df['Phage_ID'], batch_df['Phage_Source_Type']))
+            # Key on (Phage_ID, Phage_Source); see get_phage_host_pairs.
+            phage_keys = list(zip(batch_df['Phage_ID'], batch_df['Phage_Source']))
+            phage_source_type = dict(zip(phage_keys, batch_df['Phage_Source_Type']))
 
-            for phage_id in batch_df['Phage_ID'].unique():
-                phage_seqs[phage_id] = self._get_phage_sequence(
+            for phage_id, source_db in dict.fromkeys(phage_keys):
+                phage_seqs[(phage_id, source_db)] = self._get_phage_sequence(
                     phage_id,
-                    source_db=phage_source_db.get(phage_id),
-                    source_type=phage_source_type.get(phage_id),
+                    source_db=source_db,
+                    source_type=phage_source_type.get((phage_id, source_db)),
                 )
 
             for host_id in batch_df['Host_ID'].unique():
@@ -1068,7 +1090,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
                     host_id, 'host', host_contig_mode=host_contig_mode
                 )
 
-            batch_df['Phage_Sequence'] = batch_df['Phage_ID'].map(phage_seqs)
+            batch_df['Phage_Sequence'] = [phage_seqs.get(k) for k in phage_keys]
             batch_df['Host_Sequence'] = batch_df['Host_ID'].map(host_seqs)
 
             missing_phage_ids = sorted(

@@ -26,7 +26,7 @@ Usage::
 from __future__ import annotations
 
 import logging
-from typing import Optional, Dict, List, Any, Union
+from typing import Optional, Dict, List, Any, Sequence, Union
 
 import pandas as pd
 import requests
@@ -162,6 +162,7 @@ class APIClient:
         self,
         where_clause: Optional[str] = None,
         limit: Optional[int] = 1000,
+        host_evidence: Optional[Sequence[str]] = None,
     ) -> pd.DataFrame:
         """Get combined phage-host metadata with optional filtering.
 
@@ -171,10 +172,16 @@ class APIClient:
             SQL WHERE fragment (without the WHERE keyword).
         limit:
             Maximum rows to return.
+        host_evidence:
+            Keep only pairs whose upstream host evidence is in this list, e.g.
+            ``["source_provided_unspecified", "private_user_supplied"]`` to
+            exclude BLAST/DeepHost predictions. ``None`` keeps every pair.
         """
         params: Dict[str, Any] = {"limit": limit}
         if where_clause:
             params["where"] = where_clause
+        if host_evidence:
+            params["host_evidence"] = list(host_evidence)
         result = self._get("/phage-host-metadata", params)
         return self._records_to_df(result.get("data", []))
 
@@ -184,6 +191,7 @@ class APIClient:
         limit: Optional[int] = 1000,
         host_contig_mode: str = "concat",
         phage_contig_mode: str = "first",
+        host_evidence: Optional[Sequence[str]] = None,
     ) -> pd.DataFrame:
         """Get phage-host pairs with sequences and metadata.
 
@@ -197,6 +205,10 @@ class APIClient:
             How to return host sequences: ``"first"``, ``"concat"``, ``"list"``, ``"dict"``.
         phage_contig_mode:
             How to return phage sequences: ``"first"``, ``"concat"``, ``"list"``, ``"dict"``.
+        host_evidence:
+            Keep only pairs whose upstream host evidence is in this list, e.g.
+            ``["source_provided_unspecified", "private_user_supplied"]`` to
+            exclude BLAST/DeepHost predictions. ``None`` keeps every pair.
         """
         params: Dict[str, Any] = {
             "limit": limit,
@@ -205,6 +217,8 @@ class APIClient:
         }
         if where_clause:
             params["where"] = where_clause
+        if host_evidence:
+            params["host_evidence"] = list(host_evidence)
         result = self._get("/phage-host-pairs", params)
         return self._records_to_df(result.get("data", []))
 
@@ -394,6 +408,7 @@ class APIClient:
         batch_size: int = 1000,
         host_contig_mode: str = "first",
         phage_contig_mode: str = "first",
+        host_evidence: Optional[Sequence[str]] = None,
     ):
         """Yield batches of phage-host pairs (mimics SequenceRetriever iterator).
 
@@ -406,6 +421,7 @@ class APIClient:
             limit=None,
             host_contig_mode=host_contig_mode,
             phage_contig_mode=phage_contig_mode,
+            host_evidence=host_evidence,
         )
         for start in range(0, len(df), batch_size):
             yield df.iloc[start:start + batch_size]

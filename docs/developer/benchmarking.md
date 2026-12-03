@@ -118,7 +118,7 @@ seeded (`--seed`, default 42), so repeated runs draw the same records.
 
 Pass `--host-evidence source_provided_unspecified` to measure the streaming
 path with computationally predicted hosts excluded (see
-[Host Resolution](../database/host-resolution.md#host-evidence-provenance-optional)).
+[Host Resolution](../database/host-resolution.md#host-evidence-provenance)).
 
 ## Adding a benchmark to a new rule
 
