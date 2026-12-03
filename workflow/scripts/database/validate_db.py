@@ -916,11 +916,13 @@ def generate_html_report(results, report_path):
         </div>
         """
 
-    html_content += """
+    # f-string: the row counts below are interpolated (they were printed
+    # literally when this block was a plain string).
+    html_content += f"""
         <div class="section">
             <h2>🗂️ Database Schema & Relationships</h2>
             <p style="text-align: center; color: #6c757d; margin-bottom: 20px;">
-                All dimension tables are linked to fact_phages via <strong>Phage_ID</strong>
+                All dimension tables are linked to fact_phages via <strong>(Phage_ID, Source_DB)</strong> &mdash; Phage_ID alone is not unique (IMG/VR and MetaVR share accessions)
             </p>
             <div class="schema-container">
                 <div class="schema-left">
@@ -928,14 +930,14 @@ def generate_html_report(results, report_path):
                         <div class="table-name">dim_proteins</div>
                         <div class="table-info">
                             {results['tables'].get('dim_proteins', {}).get('row_count', 0):,} rows<br>
-                            FK: Phage_ID
+                            FK: (Phage_ID, Source_DB)
                         </div>
                     </div>
                     <div class="table-box">
                         <div class="table-name">dim_terminators</div>
                         <div class="table-info">
                             {results['tables'].get('dim_terminators', {}).get('row_count', 0):,} rows<br>
-                            FK: Phage_ID
+                            FK: (Phage_ID, Source_DB)
                         </div>
                     </div>
                 </div>
@@ -945,7 +947,7 @@ def generate_html_report(results, report_path):
                         <div class="table-name central">fact_phages</div>
                         <div class="table-info">
                             {results['tables'].get('fact_phages', {}).get('row_count', 0):,} rows<br>
-                            PK: Phage_ID
+                            Key: (Phage_ID, Source_DB)
                         </div>
                     </div>
                 </div>
@@ -955,21 +957,21 @@ def generate_html_report(results, report_path):
                         <div class="table-name">dim_anti_crispr</div>
                         <div class="table-info">
                             {results['tables'].get('dim_anti_crispr', {}).get('row_count', 0):,} rows<br>
-                            FK: Phage_ID
+                            FK: (Phage_ID, Source_DB)
                         </div>
                     </div>
                     <div class="table-box">
                         <div class="table-name">dim_virulent_factors</div>
                         <div class="table-info">
                             {results['tables'].get('dim_virulent_factors', {}).get('row_count', 0):,} rows<br>
-                            FK: Phage_ID
+                            FK: (Phage_ID, Source_DB)
                         </div>
                     </div>
                     <div class="table-box">
                         <div class="table-name">dim_crispr_arrays</div>
                         <div class="table-info">
                             {results['tables'].get('dim_crispr_arrays', {}).get('row_count', 0):,} rows<br>
-                            FK: Phage_ID
+                            FK: (Phage_ID, Source_DB)
                         </div>
                     </div>
                 </div>
@@ -979,21 +981,21 @@ def generate_html_report(results, report_path):
                     <div class="table-name">dim_transmembrane_proteins</div>
                     <div class="table-info">
                         {results['tables'].get('dim_transmembrane_proteins', {}).get('row_count', 0):,} rows<br>
-                        FK: Phage_ID
+                        FK: (Phage_ID, Source_DB)
                     </div>
                 </div>
                 <div class="table-box">
                     <div class="table-name">dim_trna_tmrna</div>
                     <div class="table-info">
                         {results['tables'].get('dim_trna_tmrna', {}).get('row_count', 0):,} rows<br>
-                        FK: Phage_ID
+                        FK: (Phage_ID, Source_DB)
                     </div>
                 </div>
                 <div class="table-box">
                     <div class="table-name">dim_antimicrobial_resistance_genes</div>
                     <div class="table-info">
                         {results['tables'].get('dim_antimicrobial_resistance_genes', {}).get('row_count', 0):,} rows<br>
-                        FK: Phage_ID
+                        FK: (Phage_ID, Source_DB)
                     </div>
                 </div>
             </div>

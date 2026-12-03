@@ -222,3 +222,23 @@ def test_status_report_joins_on_the_composite_key(tmp_path, monkeypatch):
     assert len(report) == 2, f"expected one row per source, got {len(report)}"
     got = dict(zip(report["Source_DB"], report["Assembly_Accession"]))
     assert got == {"IMGVR": "GCF_000001", "MetaVR": "GCF_000002"}
+
+
+def test_status_report_summary_counts_records_on_the_composite_key():
+    """The log used to print 'Total phages' on Phage_ID alone, merging the
+    IMGVR and MetaVR records of a shared accession."""
+    merged = pd.DataFrame({
+        "Phage_ID": ["IMGVR_UViG_1", "IMGVR_UViG_1", "NC_1", "NC_1"],
+        "Source_DB": ["IMGVR", "MetaVR", "RefSeq", "RefSeq"],
+        "Resolution_Status": ["resolved", "unresolved", "resolved", "resolved"],
+        "Download_Status": ["success", None, "success", "success"],
+        "Assembly_Accession": ["GCF_1", None, "GCF_2", "GCF_3"],
+        "index_status": ["indexed", None, "indexed", "already_indexed"],
+    })
+    summary = chsr.summarise_report(merged)
+    assert summary["phage_records"] == 3
+    assert summary["phage_records_resolved"] == 2
+    assert summary["distinct_phage_ids"] == 2
+    assert summary["assemblies_downloaded"] == 3
+    assert summary["assemblies_indexed"] == 3
+    assert summary["assemblies_rejected"] == 0
