@@ -1,0 +1,33 @@
+PhageScope host-provenance snapshot, 2 December 2026
+Copyright 2026 The PhageScope authors (https://phagescope.deepomics.org)
+
+Licensed under the Apache License, Version 2.0 (see LICENSE in this directory).
+Redistributed in this reduced form by the PBI-Scope project with the permission
+of the PhageScope team. This directory is NOT covered by the MIT licence of the
+rest of the PBI-Scope repository.
+
+Original work
+    Package:  phagescope-host-provenance-2026-12-02.tar.gz
+    URL:      https://phagescope.deepomics.org/public-downloads/host-provenance/phagescope-host-provenance-2026-12-02.tar.gz
+    SHA-256:  24dfe9afdecff41c4cefe73781adb3f0340ae0fc696ac89f02bfc55ac8614ab0
+
+Files distributed unchanged (upstream/)
+    README.md, manifest.json, data_dictionary.tsv, SHA256SUMS
+
+Modified file (Apache-2.0, section 4(b))
+    phagescope_host_provenance_2026-12-02.parquet was derived by PBI-Scope from
+    phagescope_host_provenance_2026-12-02.tsv.gz (SHA-256
+    7cc56e72192236780c1d5103f7e2ea7b0fb51c2b624368a2849df18751e832e0):
+      - kept four of ten columns (phage_accession, source_database,
+        host_evidence, host_method), renamed to Phage_Accession,
+        Source_Database, Host_Evidence, Host_Method;
+      - dropped phagescope_record_id, host_raw, host, host_source_raw,
+        experimental_evidence_status and snapshot_date. The last two are
+        recoverable without loss and are recorded in the accompanying
+        .parquet.json sidecar;
+      - sorted by (Source_Database, Phage_Accession) and written as
+        zstd-compressed Parquet.
+    No values were altered, added or removed; all 1,350,636 records are kept.
+    The derivation is performed by
+    workflow/scripts/preprocessing/build_host_provenance_table.py (profile
+    "vendored"), which is MIT-licensed as part of PBI-Scope.

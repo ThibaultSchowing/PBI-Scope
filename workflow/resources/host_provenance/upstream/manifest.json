@@ -1,0 +1,62 @@
+{
+  "snapshot_id": "phagescope-host-provenance-2026-12-02",
+  "snapshot_started_at_utc": "2026-12-02T07:57:08.498301+00:00",
+  "snapshot_completed_at_utc": "2026-12-02T07:57:55.526952+00:00",
+  "snapshot_scope": "All records in the phage_hosts table, joined to current phage accession and source database",
+  "snapshot_consistency": "PostgreSQL REPEATABLE READ, READ ONLY",
+  "mapping_file": "phagescope_host_provenance_2026-12-02.tsv.gz",
+  "record_count": 1350636,
+  "unique_phagescope_record_ids": 1350636,
+  "unique_accessions": 1327916,
+  "duplicate_accession_source_database_keys": 0,
+  "evidence_counts": {
+    "source_provided_unspecified": 512327,
+    "predicted": 820551,
+    "missing": 17758
+  },
+  "phages_table_total": 2576926,
+  "phages_table_mapped_rows": 1226289,
+  "phages_table_non_mapped_rows": 1350637,
+  "experimental_validation": "Per-association experimental evidence is not recorded in the exported provenance fields; not_recorded does not mean experimentally disproven or never validated.",
+  "missing_host_tokens": [
+    "",
+    "-",
+    "n/a",
+    "na",
+    "nan",
+    "none",
+    "null",
+    "unidentified",
+    "unknown"
+  ],
+  "unversioned_upstream_methods": "Given annotation does not record the upstream experimental or computational method.",
+  "columns": [
+    "phagescope_record_id",
+    "phage_accession",
+    "source_database",
+    "host_raw",
+    "host",
+    "host_source_raw",
+    "host_evidence",
+    "host_method",
+    "experimental_evidence_status",
+    "snapshot_date"
+  ],
+  "limitations": [
+    "Current snapshot, not a reconstruction of a July 2026 release.",
+    "Counts are database annotation rows, not unique biological host-species pairs.",
+    "Source database and phage accession are both required for reconciliation; ambiguous matches must not be selected arbitrarily.",
+    "Whole-field missing-value screening does not validate taxonomy or split composite host values."
+  ],
+  "validation": {
+    "joined_rows_match_host_table": true,
+    "host_and_accession_match_phage_table": true,
+    "gzip_and_tsv_re_read": true,
+    "unique_ordered_record_ids": true,
+    "evidence_counts_reconciled": true,
+    "full_reconciliation_roundtrip": true,
+    "normalized_accession_source_keys_unique": true
+  },
+  "publication_date": "2026-12-03",
+  "distribution": "Public companion download for PhageScope host annotations"
+}

@@ -135,9 +135,10 @@ include: "rules/benchmarking.smk"
 include: "rules/phagescope.smk"
 include: "rules/gff3.smk"
 # Host-evidence provenance: defines host_provenance_dependency(), which
-# database.smk requires as an (optional, usually empty) input. The CI subset
-# never ships a provenance snapshot, so the stage stays off — but the helper
-# must still be defined or database.smk fails to parse.
+# database.smk requires as an input, and the reconciliation rule. With the
+# default `source: vendored` the CI subset reconciles against the snapshot
+# shipped in workflow/resources/, so the CI database carries evidence too.
+# Snakefile.ci does not inherit Snakefile's includes: keep this line.
 include: "rules/provenance.smk"
 include: "rules/database.smk"
 include: "rules/sequences.smk"

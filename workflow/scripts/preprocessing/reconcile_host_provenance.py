@@ -10,6 +10,14 @@ Replicates the matching semantics documented by the upstream provenance package:
 4. require the host annotation to agree with the snapshot's ``host_raw``;
 5. transfer provenance only for ``matched`` rows.
 
+Step 4 needs the host strings, which only the ``full`` table profile carries
+(built from the public package when ``host_provenance.source: archive``). The
+four-column table vendored in the repository has none, so against it matching
+is on the key alone; the summary says so (``host_check: not_performed``) and
+the database build logs it. Columns that the vendored profile drops because
+they are derivable — the snapshot date and the experimental-evidence status —
+are restored from the table's ``.parquet.json`` sidecar.
+
 Every input row produces exactly one output row carrying a
 ``Provenance_Match_Status``. Unmatched rows keep empty provenance fields and
 **must not** be counted as predicted, source-provided or missing.
@@ -78,6 +86,61 @@ def _alias_case_expr(column: str) -> str:
         for ours, theirs in sorted(SOURCE_ALIASES.items())
     )
     return f"CASE\n                {whens}\n                ELSE trim({column})\n            END"
+
+
+def _sidecar(provenance_parquet: Path) -> dict:
+    """The derivation sidecar written beside the table, or ``{}`` if absent."""
+    path = provenance_parquet.with_suffix(provenance_parquet.suffix + ".json")
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _sql_str(value: str) -> str:
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def provenance_select(columns: list[str], sidecar: dict) -> tuple[str, bool]:
+    """SELECT list giving the reconciler its seven columns, whatever the profile.
+
+    Returns ``(select_sql, host_check)``. Columns absent from the parquet are
+    rebuilt from the sidecar's ``constant_columns`` / ``determined_columns``,
+    which the derivation script only writes after verifying the property holds.
+    A missing column with no recipe is an error: guessing a snapshot date or an
+    experimental status is exactly what this pipeline must never do.
+    """
+    present = set(columns)
+    for required in ("Phage_Accession", "Source_Database", "Host_Evidence", "Host_Method"):
+        if required not in present:
+            raise SystemExit(f"Provenance table lacks required column {required}")
+
+    constants = sidecar.get("constant_columns") or {}
+    determined = sidecar.get("determined_columns") or {}
+    parts = ["Phage_Accession", "Source_Database", "Host_Evidence", "Host_Method"]
+
+    host_check = "Host_Raw" in present
+    parts.append("Host_Raw" if host_check else "NULL::VARCHAR AS Host_Raw")
+
+    for column in ("Experimental_Evidence_Status", "Snapshot_Date"):
+        if column in present:
+            parts.append(column)
+        elif column in constants:
+            parts.append(f"{_sql_str(constants[column])} AS {column}")
+        elif column in determined:
+            recipe = determined[column]
+            whens = " ".join(
+                f"WHEN {recipe['by']} = {_sql_str(k)} THEN {_sql_str(v)}"
+                for k, v in sorted(recipe["map"].items())
+            )
+            # ELSE NULL: an evidence value the snapshot never had gets no status
+            # rather than an invented one.
+            parts.append(f"CASE {whens} ELSE NULL END AS {column}")
+        else:
+            raise SystemExit(
+                f"Provenance table has no {column} column and its sidecar gives no "
+                "way to restore it. Re-derive it with build_host_provenance_table.py."
+            )
+    return ",\n               ".join(parts), host_check
 
 
 def check_source_coverage(
@@ -149,12 +212,24 @@ def reconcile(
                       ignore_errors=true, null_padding=true)
         """
     )
+    columns = duckdb.sql(
+        f"SELECT * FROM read_parquet('{provenance_parquet.as_posix()}') LIMIT 0"
+    ).columns
+    sidecar = _sidecar(provenance_parquet)
+    select_sql, host_check = provenance_select(columns, sidecar)
     conn.execute(
         f"""
         CREATE VIEW provenance AS
-        SELECT * FROM read_parquet('{provenance_parquet.as_posix()}')
+        SELECT {select_sql}
+        FROM read_parquet('{provenance_parquet.as_posix()}')
         """
     )
+    if not host_check:
+        LOGGER.warning(
+            "Provenance table carries no host strings (vendored profile): matching "
+            "on (accession, source) only; host agreement is not checked. Use "
+            "host_provenance.source: archive to verify host strings."
+        )
 
     coverage = check_source_coverage(conn, allow_absent)
 
@@ -201,6 +276,10 @@ def reconcile(
                     WHEN Phage_ID = '' OR Source_DB = ''   THEN 'missing_key'
                     WHEN Phage_Accession IS NULL           THEN 'not_found'
                     WHEN n_records <> 1                    THEN 'ambiguous_key'
+                    -- Host_Raw is NULL for every row of a table without host
+                    -- strings (vendored profile), and for a record whose
+                    -- upstream host was empty; NULL <> x is NULL, so the
+                    -- test is skipped in both cases.
                     WHEN trim(Host) <> trim(Host_Raw)      THEN 'host_mismatch'
                     ELSE 'matched'
                 END AS status
@@ -265,6 +344,9 @@ def reconcile(
         "source_coverage": coverage,
         "aliases_applied": SOURCE_ALIASES,
         "provenance_table": provenance_parquet.name,
+        "provenance_profile": sidecar.get("profile", "full" if host_check else "unknown"),
+        "provenance_upstream_sha256": sidecar.get("upstream_sha256"),
+        "host_check": "performed" if host_check else "not_performed",
     }
 
     LOGGER.info(

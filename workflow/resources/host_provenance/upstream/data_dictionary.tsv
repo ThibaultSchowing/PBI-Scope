@@ -1,0 +1,11 @@
+column	meaning	values_or_notes
+phagescope_record_id	Current PhageScope database record identifier	Unique in this snapshot; not a biological accession
+phage_accession	Phage accession as recorded in PhageScope	Not globally unique; retain as text
+source_database	PhageScope source-database label	Use with accession for reconciliation; not sufficient to infer experimental evidence
+host_raw	Original host annotation	SQL NULL serialized as empty; placeholders retained
+host	Host annotation after whole-field missing-value screening	Empty for missing/placeholder values; otherwise unchanged
+host_source_raw	Recorded source of host annotation	Given annotation; BLAST; DeepHost
+host_evidence	Conservative evidence classification	predicted; source_provided_unspecified; missing
+host_method	Recorded computational method where applicable	BLAST; DeepHost; unspecified for source-provided nonmissing hosts; empty for missing hosts
+experimental_evidence_status	Availability of per-association experimental evidence in these fields	not_recorded for nonmissing hosts; not_applicable for missing hosts; not_recorded does not mean never experimentally validated
+snapshot_date	Date of this provenance snapshot	2026-12-02; not the original annotation date

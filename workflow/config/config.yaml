@@ -62,17 +62,34 @@ all_hosts_fasta: "/data/processed/sequences/all_hosts.fasta"
 intermediate_csv_output: "/data/intermediate/csv"
 merged_csv_output: "/data/intermediate/csv/merged/"
 
-# Host provenance (OPTIONAL — off by default)
-# Record-level host-evidence provenance supplied by the PhageScope team, used to
-# tell computationally predicted host annotations apart from source-provided
-# ones. Set `table` to a derived parquet produced by
-# workflow/scripts/preprocessing/build_host_provenance_table.py; leave it empty
-# to build the database without provenance, exactly as before.
+# Host provenance
+# Record-level host-evidence provenance published by the PhageScope team, used to
+# tell computationally predicted host annotations (BLAST, DeepHost) apart from
+# source-provided ones. Attached to every phage-host association as
+# Host_Evidence / Host_Method; see docs/database/host-resolution.md.
+#
+#   source: vendored  (default) the reduced four-column snapshot shipped in
+#                     workflow/resources/host_provenance/ — no download, fully
+#                     reproducible. Matches on (accession, source) only.
+#   source: archive   download the full public package (pinned by SHA-256) and
+#                     additionally check every host string against the snapshot.
+#   source: off       build without provenance; evidence columns stay NULL.
+#
+# `table` overrides `source` with an explicit path to a table derived by
+# workflow/scripts/preprocessing/build_host_provenance_table.py.
 #
 # IMPORTANT: "source_provided_unspecified" does NOT mean experimentally
 # validated — the snapshot records no per-association experimental evidence.
-# See docs/database/host-resolution.md.
+# The vendored snapshot is (c) the PhageScope authors, Apache-2.0; see
+# workflow/resources/host_provenance/NOTICE.
 host_provenance:
+  source: "vendored"
+  # Relative paths are resolved against the workflow/ directory.
+  vendored_table: "resources/host_provenance/phagescope_host_provenance_2026-12-02.parquet"
+  archive_url: "https://phagescope.deepomics.org/public-downloads/host-provenance/phagescope-host-provenance-2026-12-02.tar.gz"
+  archive_sha256: "24dfe9afdecff41c4cefe73781adb3f0340ae0fc696ac89f02bfc55ac8614ab0"
+  archive_dir: "/data/raw/host_provenance"
+  archive_table_output: "/data/intermediate/host_provenance/host_provenance_full.parquet"
   table: ""
   reconciliation_csv_output: "/pipeline-logs/csv/host_provenance_reconciliation.csv"
   reconciliation_summary_output: "/pipeline-logs/csv/host_provenance_reconciliation.summary.json"
