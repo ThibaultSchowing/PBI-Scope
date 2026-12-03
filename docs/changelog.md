@@ -26,7 +26,13 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- **Notebooks 00, 01 and 06 rewritten.** `00_pipeline_logs` parses and cross-checks the build's logs instead of listing them — merge and index accounting, the IMG/VR / MetaVR sequence collisions, host resolution on the composite key, `host_download.log` grouped by message type, host FASTA QC, the host-evidence reconciliation and the run's resource profile — and tabulates every cross-check as a pass/fail invariant. `01_database_exploration` now opens with the database structure (tables and views by role, keys, join diagram, the cost of joining on `Phage_ID` alone) before a measured exploration that includes host evidence, a coverage funnel and a sequence-versus-metadata spot-check. `06_reproducibility` explains and verifies code identity, input identity (re-hashing the downloaded files against the manifest) and deterministic sampling, and lists what is not reproducible and how it is mitigated.
+- Documentation: [Database Overview](database/overview.md) statistics updated to the 2026-12 build, schema diagram corrected (`dim_hosts`, `dim_host_provenance`, the composite key), and a section on identifiers shared between sources added.
 - Documentation: n8n is presented as an optional example separate from the core services; added the combined `ssh -L 8888:localhost:8886 -L 8000:localhost:8000 -L 5678:localhost:5678` tunnel command; fixed the analysis port in the Docker guide (8886 → 8888).
+
+### Known limitations
+
+- MetaVR protein records of the 22,720 genomes shared with IMG/VR are served IMG/VR's protein sequence: the two sources reuse protein identifiers for different gene calls, and the protein FASTA keeps one sequence per identifier. Phage genome sequences are unaffected (identical in both sources). See [Identifiers shared between sources](database/overview.md#identifiers-shared-between-sources).
 
 ## [0.6.0] - 2026-09-09
 

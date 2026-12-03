@@ -7,22 +7,26 @@ This directory contains Jupyter notebooks for exploring and analyzing the PBI-Sc
 These notebooks form a progressive, user-oriented guide for working with PBI-Scope data.
 Run them in order for a complete introduction, or jump to the notebook that suits your goal.
 
-### 📄 `00_pipeline_logs.ipynb` — Pipeline Logs Exploration
-Verify and understand pipeline execution and provenance:
-- Explains PBI-Scope's **three-layer versioning model** (package version · provider schema profile · run provenance)
-- Surfaces `pbi.__version__` and `pipeline_run_provenance.json` at startup
-- Lists the mounted `/pipeline-logs` directory and verifies expected artefacts
-- Safely previews selected log files when available
-- Handles missing logs gracefully (no crash if pipeline has not run yet)
+### 📄 `00_pipeline_logs.ipynb` — Pipeline logs: what ran, what was checked, what was corrected
+Parses the logs and reports under `/pipeline-logs` and cross-checks numbers that different steps report
+independently; every cross-check is recorded as an invariant and tabulated at the end:
+- Run overview (steps completed, failures) and the download manifest as a source × feature grid
+- Merge and index accounting: *merged = written + duplicates* for phage and protein FASTA
+- **Sequence collisions:** IMG/VR and MetaVR share 22,720 accessions — identical genomes stored once;
+  their protein sets differ and the IMG/VR copy is served (a documented limitation)
+- Host resolution on the `(Phage_ID, Source_DB)` key, confidence × resolution path, the `Ambiguous` flag
+- `host_download.log` grouped by message type, including the "ambiguous" boilerplate trap and an hourly timeline
+- Host FASTA QC, host-evidence reconciliation, database validation report, and the run's resource profile
 
-### 📊 `01_database_exploration.ipynb` — Database Exploration and Quality Control
-Comprehensive guide to understanding the database contents and data quality:
-- Database statistics and overview
-- Phage source database distribution
-- Phage quality metrics (completeness, lifestyle, genome length, GC content)
-- Host genome coverage analysis
-- Phage-host pair statistics
-- Understanding missing sequences (phages without hosts, hosts without genomes)
+### 📊 `01_database_exploration.ipynb` — Database structure and exploration
+The database's structure first, then a measured tour of its contents:
+- Every table and view, grouped by role, with row counts and whether it carries the `(Phage_ID, Source_DB)` key
+- Key diagram and a worked example of why joining on `Phage_ID` alone duplicates rows
+- Phages by source, completeness, lifestyle (incl. MetaVR's `-` / `filtered`), length and GC
+- Host genomes, host concentration, associations and their **host evidence** (`predicted` vs source-provided), the `host_evidence` filter
+- Coverage funnel from all records to source-provided, high-quality pairs
+- Sequence spot-check: served sequences vs. `Length` / `GC_content`, host genomes vs. `Genome_Length`
+- Private data in brief
 
 ### 🔬 `02_sequence_retrieval.ipynb` — Sequence Retrieval with the PBI Package
 Complete guide to retrieving data using the `pbi` Python package:
@@ -59,13 +63,14 @@ Guided, user-oriented journey through the full PBI data path in one notebook —
 - Connects the dots between all other notebooks
 - Outputs saved under `<results>/05_end_to_end_walkthrough/`
 
-### 🔒 `06_reproducibility.ipynb` — Reproducibility & Provenance
-Deep-dive into PBI-Scope's versioning conventions, build metadata, and reproducibility practices:
-- Explains and demonstrates the **three-layer versioning model** in detail
-- Reads `pbi.__version__`, `schema_profile` from config, and `pipeline_run_provenance.json`
-- Inspects the public data manifest (snapshot date, HTTP headers, checksums)
-- Queries the database `dataset_provenance` / `run_provenance` tables
-- Provides a practical **reproducibility checklist** and a ready-to-use citation line
+### 🔒 `06_reproducibility.ipynb` — Reproducibility: how a build is identified, verified and repeated
+Explains and checks the three pillars of a reproducible build:
+- **Code identity:** `pbi_version` and `git_commit` stamped into the database; partial rebuilds made visible
+- **Input identity:** per-file SHA-256 and schema fingerprints, re-hashed against the files on disk;
+  versioned NCBI accessions and the resolution cache; the pinned host-evidence snapshot
+- **Deterministic processing:** seeded negative sampling demonstrated (same seed → same set, fingerprinted)
+- Recorded software and hardware, an explicit table of what is *not* reproducible and how it is mitigated,
+  rebuild commands, and what to report with a result
 
 ### 🧬 `07_gff3_annotations.ipynb` — GFF3 Gene Annotations
 Working with phage gene annotations stored in GFF3 format:

@@ -99,13 +99,13 @@ Explore the [example notebooks](https://github.com/ThibaultSchowing/PBI-Scope/tr
 
 | Notebook | Description |
 |----------|-------------|
-| `00_pipeline_logs.ipynb` | Pipeline execution logs and reports |
-| `01_database_exploration.ipynb` | Database statistics and quality control |
+| `00_pipeline_logs.ipynb` | Pipeline logs analysed and cross-checked: downloads, sequence collisions, host resolution, resources |
+| `01_database_exploration.ipynb` | Database structure (tables, keys, joins) and a measured exploration of its contents |
 | `02_sequence_retrieval.ipynb` | Retrieving phage and protein sequences |
 | `03_ml_streaming.ipynb` | ML dataset preparation with streaming |
 | `04_data_release_exploration.ipynb` | Data release exploration |
 | `05_end_to_end_walkthrough.ipynb` | Verify execution and explore functionalities |
-| `06_reproducibility.ipynb` | Reproducibility and provenance tracking |
+| `06_reproducibility.ipynb` | How a build is identified, verified and repeated (code, inputs, seeds) |
 | `07_gff3_annotations.ipynb` | GFF3 gene annotation retrieval and analysis |
 | `08_api_client.ipynb` | Using the REST API client |
 | `09_blast_search.ipynb` | BLAST sequence similarity search |
