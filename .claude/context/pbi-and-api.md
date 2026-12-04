@@ -20,7 +20,12 @@ Version: `__version__` in `src/pbi/__init__.py` (read by `setup.py`).
   Headers: phage `>Phage_ID Source_DB`, protein `>Phage_ID Protein_ID Source_DB`.
 - `fasta_index.py` — `load_phage_fasta`, `load_protein_fasta`, `HostFastaCache`, `PrivatePhageFastaCache`.
 - `fasta_utils.py` — `assemble_genome`, `get_genome_stats` (60 s timeout).
-- `query_utils.parse_where_clause` — splits user WHERE clauses (SQL injection surface; be careful).
+- `query_utils` — `parse_where_clause` splits a user clause into conditions and the trailing
+  `ORDER BY`/`LIMIT` (SQL injection surface; be careful); `compose_result_clause(trailing, limit)`
+  rebuilds the suffix (an explicit `limit` overrides a clause `LIMIT`, `ORDER BY` is kept);
+  `apply_query_limit(query, limit)` caps a whole SELECT unless it already has a `LIMIT`;
+  `host_evidence_condition` / `add_host_evidence_filter` / `require_host_provenance`;
+  `association_evidence_columns`; `association_phage_join` (the `(Phage_ID, Source_DB)` join).
 - `streaming_dataset.py` — `PhageHostStreamingDataset` (IterableDataset), `PhageHostIndexedDataset`,
   `phage_host_collate_fn`; torch optional (stub base classes if missing).
 - `negative_examples.NegativeExampleGenerator` — random / GC-based / taxonomy-based / balanced negatives.
@@ -39,10 +44,19 @@ Endpoints: `/`, `/health`, `/stats`, `/tables`, `POST /query` (SQL),
 `/phage/{id}/gff3`, `/gff3/stats`, `/gff3/sources`,
 `POST /blast/search`, `POST /blast/jobs` (async, 202), `/blast/jobs/{job_id}`, `/blast/jobs`,
 `/blast/databases`, `/blast/status`.
+The four batch sequence endpoints take **either** `query` (SQL selecting the identifier column) or an
+identifier list (`phage_ids` / `protein_ids`), plus `limit`. `APIClient.get_phage_sequences` /
+`get_protein_sequences` send the `query` form only.
+The `api` service mounts just `pbi-data:/data:ro`, so **private sequences are not served** (private
+metadata are, from the database); the analysis container mounts `./private_data` and serves them.
 When adding an endpoint: add the matching `APIClient` method + test in `tests/test_api.py`
 and `tests/test_api_client.py`, and update `docs/api/overview.md`.
 
 ## Notebooks (`notebooks/`, run in analysis container)
 00 pipeline logs · 01 DB exploration · 02 sequence retrieval · 03 ML streaming ·
 04 data release · 05 end-to-end · 06 reproducibility · 07 GFF3 · 08 API client · 09 BLAST.
+All but 04 were rewritten against the 2026-12 build and are committed with executed outputs; each ends
+in a table of pass/fail checks. 04 explores a release archive and is deferred to the next release
+(`tests/test_notebooks_committed.py` lists it as a known failure). Rebuild them from the builders in
+the session scratchpad, or edit in place — but re-execute, since the committed outputs are evidence.
 Shared helpers: `notebooks/_shared/notebook_utils.py`. Outputs → `/results` (= `./outputs/`).

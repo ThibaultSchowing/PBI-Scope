@@ -80,9 +80,29 @@ provenance, is answered with `400` rather than an empty result. See
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/phage/{id}/sequence` | Single phage DNA sequence |
+| POST | `/phages` | Many phage sequences, as JSON records |
+| POST | `/proteins` | Many protein sequences, as JSON records |
+| POST | `/phages/fasta` | The same, as FASTA text |
+| POST | `/proteins/fasta` | The same, as FASTA text |
 | GET | `/phage/{id}/genome` | Phage genome (concat or list) |
 | GET | `/host/{id}/genome` | Host genome with contig options |
 | GET | `/host/{id}/genome-stats` | Host genome statistics |
+
+The four batch endpoints take **either** a `query` that selects the identifier column **or** a list of
+identifiers, plus an optional `limit` (a `query` that carries its own `LIMIT` is left alone):
+
+```bash
+curl -X POST http://localhost:8000/phages \
+     -H 'Content-Type: application/json' \
+     -d '{"query": "SELECT Phage_ID FROM fact_phages WHERE Source_DB = '"'"'RefSeq'"'"'", "limit": 10}'
+
+curl -X POST http://localhost:8000/phages/fasta \
+     -H 'Content-Type: application/json' \
+     -d '{"phage_ids": ["NC_000866.4", "NC_001416.1"]}'
+```
+
+`APIClient.get_phage_sequences` / `get_protein_sequences` take the query form; for an identifier list,
+post to the endpoint directly as above.
 
 ### GFF3 Annotations
 
@@ -106,6 +126,28 @@ provenance, is answered with `400` rather than an empty result. See
 Available databases: `phages`, `proteins`, `hosts`, `private`, `combined`. Available programs: `blastn`, `blastp`, `blastx`, `tblastn`, `tblastx` (database auto-selected when omitted). Searches return tabular hits as JSON records.
 
 Long searches should use `/blast/jobs` (async) rather than `/blast/search` (sync, 30-minute default timeout) so the caller is not blocked for the full search duration.
+
+### Private data over the API
+
+Private **metadata** are in the database, so private rows answer through `/query` and the metadata
+endpoints like any other. Private **sequences** do not: they stay in the private data directory and
+are never merged into the FASTA files, and the `api` service in `docker-compose.yml` mounts only the
+data volume (`pbi-data:/data:ro`). So `GET /phage/<private id>/sequence` answers `404` even though the
+phage is in the database — the `pbi` package inside the analysis container, which mounts
+`./private_data:/private-data:ro`, is the path that serves them.
+
+To serve private sequences over the API too, add to the `api` service what `analysis` already has:
+
+```yaml
+    volumes:
+      - ./private_data:/private-data:ro
+    environment:
+      - PBI_PRIVATE_DATA_DIR=/private-data
+```
+
+This is a deployment choice about how far private data should travel: the API is the shared surface.
+The BLAST `private` database is built from the same data but lives in the data volume, so searching it
+over HTTP works either way.
 
 ### SQL Queries
 

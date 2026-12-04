@@ -105,6 +105,29 @@ ORDER BY source_type, Source_DB;
 
 If you filter `Source_DB = 'test_private'` and get `0`, first check this query to confirm the exact source name currently present (for example `test_private_2`).
 
+### What private rows do not carry
+
+Ingestion records the identifiers, host names and labels you supply, but it does **not** measure the
+sequences, so for every private row:
+
+| Column | Value |
+|---|---|
+| `fact_phages.Length`, `fact_phages.GC_content` | `NULL` |
+| `dim_hosts.Genome_Length` | `NULL` |
+| `fact_phages.Taxonomy`, `Completeness`, `Cluster`, `Subcluster` | `NULL` (not applicable) |
+
+The sequences themselves are retrieved exactly as public ones are, so length and GC can be computed
+when needed:
+
+```python
+seq = retriever.get_phage_sequence('MY_PHAGE_001')
+length = len(seq)
+gc = 100 * (seq.upper().count('G') + seq.upper().count('C')) / length
+```
+
+Be aware of the consequence: a query that filters or orders on `Length` or `GC_content`, and
+GC-difference-based negative sampling, exclude private records without saying so.
+
 ## Output mappings
 
 - `private_phage_mapping.json` routes private phage retrieval

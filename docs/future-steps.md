@@ -127,6 +127,11 @@ This page outlines planned improvements and future development directions for th
 - API usage examples in multiple languages
 - Best practices guide
 - Troubleshooting knowledge base
+- **Rewrite `notebooks/04_data_release_exploration.ipynb` after the next data release.** The notebook
+  demonstrates exploring a published release archive — the database without the sequence files — and
+  the release layout has changed enough since it was written that it is better redone against the
+  next archive than patched now. It is the one notebook still committed with failed cells
+  (`tests/test_notebooks_committed.py` lists it as a known failure).
 
 ### Community Engagement
 - Contributing guidelines

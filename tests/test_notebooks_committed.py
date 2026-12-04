@@ -16,8 +16,9 @@ NOTEBOOKS = sorted((Path(__file__).resolve().parent.parent / "notebooks").glob("
 # Committed with a failed cell before these checks existed; to be re-executed against a current
 # build. strict=True: once a notebook is fixed the xfail turns into a failure, prompting removal here.
 KNOWN_FAILED = {
+    # Explores a published release archive; deferred to the next release, when the
+    # layout it reads is settled (see docs/future-steps.md).
     "04_data_release_exploration.ipynb": "IOException on the release database path",
-    "09_blast_search.ipynb": "execution interrupted (KeyboardInterrupt) when last saved",
 }
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[A-Za-z]{2,}")
 

@@ -81,6 +81,17 @@ hits = searcher.search_sequence("ATGCGTTTACG...", program="blastn", db="phages")
 print(hits.head())
 ```
 
+Two things to know about the hit table:
+
+- **Subject identifiers come from the first token of the FASTA header.** Phage databases are headed
+  `>Phage_ID Source_DB`, so `sseqid` is the `Phage_ID` — but it is not unique across sources, so
+  resolve a hit by joining `(Phage_ID, Source_DB)`. The protein database is headed
+  `>Phage_ID Protein_ID Source_DB`, so protein hits are labelled with the **phage** identifier;
+  trace a protein hit through `dim_proteins` using the alignment coordinates.
+- `search_and_annotate()` adds a `source_db` column **guessed** from the subject identifier, not
+  looked up: an accession with no source name in it reads `Unknown`, and the accessions IMG/VR and
+  MetaVR share always read `IMGVR`.
+
 See notebook `09_blast_search.ipynb` for a full walkthrough, including protein searches (`blastp` against `proteins`), timeouts, and threading for large databases.
 
 ### GFF3Retriever and APIClient
@@ -196,11 +207,16 @@ phages = retriever.get_phage_sequences(
     limit=100
 )
 
-# Direct ID-based retrieval
-sequences = retriever.get_sequences_by_ids(
-    phage_ids=['NC_000866', 'NC_001416'],
-    sequence_type='phage'
+# Retrieval for a known list of identifiers: still a query, so the
+# metadata come back with the sequences
+ids = ['NC_000866.4', 'NC_001416.1']
+quoted = ', '.join(f"'{i}'" for i in ids)
+sequences = retriever.get_phage_sequences(
+    f"SELECT Phage_ID FROM fact_phages WHERE Phage_ID IN ({quoted})"
 )
+
+# One sequence as a plain string
+sequence = retriever.get_phage_sequence('NC_000866.4')
 ```
 
 ### Protein Sequences
@@ -347,21 +363,20 @@ for batch_df in retriever.get_phage_host_pairs_iterator(
 
 ### Export to FASTA
 
-```python
-# Export phages to FASTA
-retriever.export_fasta(
-    phages_df, 
-    "output_phages.fasta", 
-    id_col='Phage_ID'
-)
+The retriever returns DataFrames, so writing FASTA is a few lines rather than a method:
 
-# Export proteins to FASTA
-retriever.export_fasta(
-    proteins_df, 
-    "output_proteins.fasta",
-    id_col='Protein_ID'
-)
+```python
+def write_fasta(df, path, id_col='Phage_ID', seq_col='Sequence'):
+    with open(path, 'w') as handle:
+        for _, row in df.iterrows():
+            handle.write(f">{row[id_col]}\n{row[seq_col]}\n")
+
+write_fasta(phages_df, "output_phages.fasta")
+write_fasta(proteins_df, "output_proteins.fasta", id_col='Protein_ID')
 ```
+
+The REST API can also return FASTA directly — `POST /phages/fasta` and `POST /proteins/fasta`
+with a `phage_ids` / `protein_ids` list (see [REST API](api/overview.md)).
 
 ## Database Statistics
 
@@ -464,12 +479,17 @@ try:
     
     # Get specific IDs
     phage_ids = meta['Phage_ID'].tolist()
-    
+
     # Retrieve sequences only for needed phages
-    sequences = retriever.get_sequences_by_ids(phage_ids, sequence_type='phage')
-    
+    quoted = ', '.join(f"'{i}'" for i in phage_ids)
+    sequences = retriever.get_phage_sequences(
+        f"SELECT Phage_ID FROM fact_phages WHERE Phage_ID IN ({quoted})"
+    )
+
     # Export results
-    retriever.export_fasta(sequences, "selected_phages.fasta")
+    with open("selected_phages.fasta", "w") as handle:
+        for _, row in sequences.iterrows():
+            handle.write(f">{row['Phage_ID']}\n{row['Sequence']}\n")
     
 finally:
     retriever.close()
