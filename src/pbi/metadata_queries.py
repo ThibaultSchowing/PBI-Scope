@@ -19,6 +19,7 @@ from .query_utils import (
     add_host_evidence_filter,
     association_evidence_columns,
     association_phage_join,
+    compose_result_clause,
     parse_where_clause,
 )
 
@@ -203,10 +204,7 @@ class MetadataQueriesMixin:
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        if limit:
-            query += f" LIMIT {limit}"
-        elif limit_offset:
-            query += f" {limit_offset}"
+        query += compose_result_clause(limit_offset, limit)
 
         logging.info(f"🔍 Querying phage metadata...")
         result = self.conn.execute(query).fetchdf()
@@ -239,10 +237,7 @@ class MetadataQueriesMixin:
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        if limit:
-            query += f" LIMIT {limit}"
-        elif limit_offset:
-            query += f" {limit_offset}"
+        query += compose_result_clause(limit_offset, limit)
 
         logging.info(f"🔍 Querying host metadata...")
         result = self.conn.execute(query).fetchdf()
@@ -305,10 +300,7 @@ class MetadataQueriesMixin:
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        if limit:
-            query += f" LIMIT {limit}"
-        elif limit_offset:
-            query += f" {limit_offset}"
+        query += compose_result_clause(limit_offset, limit)
 
         logging.info(f"🔍 Querying phage-host metadata...")
         result = self.conn.execute(query).fetchdf()
@@ -337,10 +329,7 @@ class MetadataQueriesMixin:
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        if limit:
-            query += f" LIMIT {limit}"
-        elif limit_offset:
-            query += f" {limit_offset}"
+        query += compose_result_clause(limit_offset, limit)
 
         logging.info(f"🔍 Querying protein metadata...")
         result = self.conn.execute(query).fetchdf()

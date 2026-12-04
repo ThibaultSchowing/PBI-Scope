@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 from .query_utils import parse_where_clause  # noqa: F401 — re-exported for backward compat
 from .query_utils import (
     association_phage_join,
+    compose_result_clause,
     host_evidence_condition,
     require_host_provenance,
 )
@@ -441,8 +442,7 @@ class PhageHostStreamingDataset(IterableDataset):
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        if limit_offset:
-            query += f" {limit_offset}"
+        query += compose_result_clause(limit_offset)
 
         # Execute query and fetch in batches
         cursor = self.conn.execute(query)
@@ -759,8 +759,7 @@ class PhageHostIndexedDataset(Dataset):
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        if limit_offset:
-            query += f" {limit_offset}"
+        query += compose_result_clause(limit_offset)
 
         result = conn.execute(query).fetchdf()
         

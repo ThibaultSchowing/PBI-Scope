@@ -425,18 +425,7 @@ class BlastSearcher:
                 f"stdout: {result.stdout}"
             )
 
-        # Parse tabular output
-        if not result.stdout.strip():
-            return pd.DataFrame(columns=columns)
-
-        df = pd.read_csv(
-            io.StringIO(result.stdout.strip()),
-            sep="\t",
-            header=None,
-            names=columns,
-        )
-
-        return df
+        return _parse_blast_output(result.stdout, columns)
 
     def search_and_annotate(
         self,
@@ -449,10 +438,18 @@ class BlastSearcher:
         num_threads: int = 1,
     ) -> pd.DataFrame:
         """
-        Search a sequence and add human-readable annotations from the database.
+        Search a sequence and label each hit with its likely source database.
 
-        This enriches BLAST results with metadata from the PBI database
-        by extracting the subject sequence identifier.
+        The label is guessed from the subject identifier (see
+        :func:`_extract_source_db`); the database is **not** queried, so an
+        accession that carries no source name — ``NC_000866.4``, say — is
+        reported as ``Unknown``, and the 22,720 ``IMGVR_UViG_*`` accessions that
+        IMG/VR and MetaVR share are always reported as ``IMGVR``. Join the
+        result to ``fact_phages`` on ``(Phage_ID, Source_DB)`` if you need the
+        real source and its metadata.
+
+        Hits also come back with the query and subject lengths, since this uses
+        BLAST output format 7.
 
         Args:
             sequence: Query sequence.
@@ -485,6 +482,30 @@ class BlastSearcher:
         """Generate a hash key for caching BLAST queries."""
         key = f"{sequence.strip().upper()}|{program}|{db}|{evalue}"
         return hashlib.sha256(key.encode()).hexdigest()[:16]
+
+
+def _parse_blast_output(stdout: str, columns: list[str]) -> pd.DataFrame:
+    """Parse BLAST tabular output into a DataFrame.
+
+    Output format 7 — which :meth:`BlastSearcher.search_and_annotate` always
+    requests, for the query and subject lengths — surrounds the hits with
+    ``#`` comment lines (``# BLASTN 2.x``, ``# Fields: ...``, ``# 10 hits
+    found``, ``# BLAST processed 1 queries``). Those were read as data, so a
+    10-hit search came back as 16 rows, 6 of them all-NaN, and the identifier
+    column held NaN for them.
+    """
+    if not stdout.strip():
+        return pd.DataFrame(columns=columns)
+
+    df = pd.read_csv(
+        io.StringIO(stdout.strip()),
+        sep="\t",
+        header=None,
+        names=columns,
+        comment="#",
+        skip_blank_lines=True,
+    )
+    return df.dropna(how="all").reset_index(drop=True)
 
 
 def _extract_source_db(subject_id: str) -> str:

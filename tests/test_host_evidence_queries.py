@@ -213,6 +213,22 @@ def test_iterator_applies_the_filter(retriever):
     assert ids == ["PH_PRIV", "PH_SRC"]
 
 
+def test_iterator_honours_batch_size_in_rows(retriever):
+    """``batch_size`` is a row count.
+
+    It used to be handed to DuckDB's ``fetch_df_chunk``, whose argument is a
+    number of 2048-row vectors, so every batch held the whole result and the
+    default ``batch_size=1000`` would have meant up to two million pairs.
+    """
+    batches = list(retriever.get_phage_host_pairs_iterator(batch_size=1))
+    assert [len(b) for b in batches] == [1] * len(PHAGES)
+    assert sorted(i for b in batches for i in b["Phage_ID"]) == sorted(p[0] for p in PHAGES)
+
+    halves = list(retriever.get_phage_host_pairs_iterator(batch_size=3))
+    assert [len(b) for b in halves] == [3, 1]
+    assert list(halves[0].columns) == list(batches[0].columns)
+
+
 def test_unknown_value_raises_instead_of_matching_nothing(retriever):
     with pytest.raises(ValueError, match="no 'experimental' category"):
         retriever.get_phage_host_metadata(host_evidence=["experimental"])
@@ -444,3 +460,55 @@ def test_api_client_iterator_forwards_host_evidence():
     params = client._session.get.call_args.kwargs["params"]
     assert params["host_evidence"] == ["predicted"]
     client.close()
+
+
+@pytest.mark.parametrize("factory, cls", [
+    ("create_streaming_dataset", "PhageHostStreamingDataset"),
+    ("create_indexed_dataset", "PhageHostIndexedDataset"),
+])
+def test_dataset_factories_forward_the_evidence_filter(shared_retriever, monkeypatch, factory, cls):
+    """``retriever.create_*_dataset`` dropped ``host_evidence``, so the filter was only
+    reachable by constructing the dataset classes by hand."""
+    import pbi.streaming_dataset as sd
+
+    captured = {}
+    monkeypatch.setattr(sd, cls, lambda **kwargs: captured.update(kwargs) or "dataset")
+    assert getattr(shared_retriever, factory)(host_evidence=TRUSTED) == "dataset"
+    assert captured["host_evidence"] == TRUSTED
+    getattr(shared_retriever, factory)()
+    assert captured["host_evidence"] is None
+
+
+def test_query_phage_host_pairs_forwards_the_evidence_filter(shared_retriever, monkeypatch):
+    """The structured-filter wrapper dropped ``host_evidence``, so its callers silently got
+    every pair regardless of evidence."""
+    captured = {}
+    monkeypatch.setattr(type(shared_retriever), "get_phage_host_pairs",
+                        lambda self, **kwargs: captured.update(kwargs) or "pairs")
+    assert shared_retriever.query_phage_host_pairs(
+        phage_filters={"Lifestyle": "virulent"}, host_evidence=TRUSTED) == "pairs"
+    assert captured["host_evidence"] == TRUSTED
+    shared_retriever.query_phage_host_pairs(phage_filters={"Lifestyle": "virulent"})
+    assert captured["host_evidence"] is None
+
+
+def test_order_by_combines_with_the_evidence_filter(shared_retriever):
+    """A reproducible subset needs ORDER BY *and* the filter.
+
+    The filter wraps the user's conditions in parentheses, so an ORDER BY left
+    among them produced ``Parser Error: syntax error at or near "ORDER"``.
+    """
+    ordered = shared_retriever.get_phage_host_metadata(
+        where_clause="ORDER BY pha.Phage_ID DESC", host_evidence=TRUSTED)
+    assert list(ordered["Phage_ID"]) == sorted(ordered["Phage_ID"], reverse=True)
+    assert set(ordered["Host_Evidence"]) <= set(TRUSTED)
+
+    # An explicit limit overrides a LIMIT in the clause and keeps the ordering.
+    one = shared_retriever.get_phage_host_metadata(
+        where_clause="ORDER BY pha.Phage_ID LIMIT 99", limit=1, host_evidence=TRUSTED)
+    assert len(one) == 1
+    assert one["Phage_ID"].iat[0] == min(ordered["Phage_ID"])
+
+    pairs = shared_retriever.get_phage_host_pairs(
+        where_clause="p.Source_DB = 'RefSeq' ORDER BY pha.Phage_ID", host_evidence=TRUSTED)
+    assert list(pairs["Phage_ID"]) == sorted(pairs["Phage_ID"])

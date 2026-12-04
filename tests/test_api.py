@@ -601,3 +601,71 @@ class TestBlastJobs:
         assert resp.status_code == 200
         assert isinstance(resp.json()["jobs"], list)
         assert len(resp.json()["jobs"]) >= 1
+
+
+class TestSequenceBatchEndpoints:
+    """``/phages``, ``/proteins`` and their FASTA variants.
+
+    Both id-list branches bound ``?`` placeholders against methods that execute
+    the query without parameters ("Values were not provided for the following
+    prepared statement parameters"), and both FASTA writers read ``row['id']``
+    and ``row['sequence']`` while the frames carry ``Phage_ID``/``Protein_ID``
+    and ``Sequence`` — so every one of the four returned an error.
+    """
+
+    def test_phages_by_id_list(self, retriever):
+        client = _make_test_client(retriever)
+        resp = client.post("/phages", json={"phage_ids": ["phage_001"]})
+        assert resp.status_code == 200, resp.text
+        data = resp.json()
+        assert data["count"] == 1
+        assert data["sequences"][0]["Phage_ID"] == "phage_001"
+        assert len(data["sequences"][0]["Sequence"]) > 0
+
+    def test_phages_fasta_by_id_list(self, retriever):
+        client = _make_test_client(retriever)
+        resp = client.post("/phages/fasta", json={"phage_ids": ["phage_001"]})
+        assert resp.status_code == 200, resp.text
+        assert resp.text.startswith(">phage_001\n")
+        assert len(resp.text.splitlines()) == 2
+
+    # The protein branches use the same two helpers, which are covered directly
+    # below; the shared protein FASTA fixture writes single-token headers, while
+    # the real files key proteins on the second token, so it cannot serve them.
+
+    def test_a_query_with_its_own_limit_is_not_capped_twice(self, retriever):
+        """The default limit=1000 used to be appended to the caller's query,
+        giving "... LIMIT 1 LIMIT 1000" and a parser error."""
+        client = _make_test_client(retriever)
+        resp = client.post("/phages", json={
+            "query": "SELECT Phage_ID FROM fact_phages ORDER BY Phage_ID LIMIT 1"})
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["count"] == 1
+
+    def test_identifier_with_a_quote_is_escaped(self, retriever):
+        client = _make_test_client(retriever)
+        resp = client.post("/phages", json={"phage_ids": ["o'brien"]})
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["count"] == 0
+
+    def test_neither_query_nor_ids_is_a_400(self, retriever):
+        client = _make_test_client(retriever)
+        assert client.post("/phages", json={}).status_code == 400
+        assert client.post("/proteins", json={}).status_code == 400
+
+
+class TestSequenceHelpers:
+    def test_ids_query_inlines_escaped_literals(self):
+        from api.app import _ids_query
+        assert _ids_query('fact_phages', 'Phage_ID', ['a', "o'brien"]) == (
+            "SELECT Phage_ID FROM fact_phages WHERE Phage_ID IN ('a', 'o''brien')")
+        assert '?' not in _ids_query('dim_proteins', 'Protein_ID', ['p1'])
+
+    def test_to_fasta_uses_the_real_column_names(self):
+        from api.app import _to_fasta
+        df = pd.DataFrame({'Protein_ID': ['p1', 'p2'], 'Sequence': ['MKV', 'MMM']})
+        assert _to_fasta(df, 'Protein_ID') == '>p1\nMKV\n>p2\nMMM'
+
+    def test_to_fasta_on_an_empty_frame(self):
+        from api.app import _to_fasta
+        assert _to_fasta(pd.DataFrame(), 'Phage_ID') == ''

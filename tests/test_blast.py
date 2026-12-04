@@ -332,6 +332,50 @@ class TestRunBlast:
 # Lazy import tests
 # ---------------------------------------------------------------------------
 
+class TestParseBlastOutput:
+    """Format 7 wraps the hits in comment lines; they are not data."""
+
+    OUTFMT7 = (
+        "# BLASTN 2.16.0+\n"
+        "# Query: query\n"
+        "# Database: /data/processed/blast_db/phages/phages\n"
+        "# Fields: query id, subject id, % identity, alignment length\n"
+        "# 2 hits found\n"
+        "query\tNC_001271.1\t100.000\t600\t0\t0\t1\t600\t1\t600\t0.0\t1109\t600\t39600\t100\t100\n"
+        "query\tAJ251805.1\t92.127\t597\t22\t17\t1\t582\t1\t587\t0.0\t819\t600\t39600\t97\t97\n"
+        "# BLAST processed 1 queries\n"
+    )
+
+    def test_comment_lines_are_not_rows(self):
+        from pbi.blast_search import BLAST_OUTFMT7_COLUMNS, _parse_blast_output
+
+        df = _parse_blast_output(self.OUTFMT7, BLAST_OUTFMT7_COLUMNS)
+        assert len(df) == 2, df
+        assert list(df["sseqid"]) == ["NC_001271.1", "AJ251805.1"]
+        assert not df["sseqid"].isna().any()
+        assert list(df.index) == [0, 1]
+
+    def test_format_6_output_is_unchanged(self):
+        from pbi.blast_search import BLAST_OUTFMT6_COLUMNS, _parse_blast_output
+
+        line = "query\trefseq_1\t95.5\t6\t0\t0\t1\t6\t100\t105\t1e-10\t120\n"
+        df = _parse_blast_output(line, BLAST_OUTFMT6_COLUMNS)
+        assert len(df) == 1
+        assert df.iloc[0]["sseqid"] == "refseq_1"
+
+    def test_no_hits_gives_an_empty_frame_with_the_columns(self):
+        from pbi.blast_search import BLAST_OUTFMT7_COLUMNS, _parse_blast_output
+
+        header_only = (
+            "# BLASTN 2.16.0+\n# Query: query\n# 0 hits found\n"
+            "# BLAST processed 1 queries\n"
+        )
+        for payload in ("", "   ", header_only):
+            df = _parse_blast_output(payload, BLAST_OUTFMT7_COLUMNS)
+            assert df.empty
+            assert list(df.columns) == BLAST_OUTFMT7_COLUMNS
+
+
 class TestLazyImport:
     def test_import_blast_searcher(self):
         from pbi import BlastSearcher

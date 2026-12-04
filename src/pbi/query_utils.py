@@ -16,45 +16,116 @@ from typing import Optional, Tuple, Sequence
 
 def parse_where_clause(where_clause: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
     """
-    Parse a where_clause that may contain WHERE conditions, LIMIT, and/or OFFSET.
+    Split a where_clause into its WHERE conditions and its trailing clauses.
+
+    The trailing part is everything from the first ``ORDER BY`` or ``LIMIT``
+    onwards. Keeping ``ORDER BY`` out of the conditions matters: callers wrap
+    the conditions in parentheses to add their own filters (see
+    :func:`add_host_evidence_filter`), which is invalid SQL around an
+    ``ORDER BY``. Pass the trailing part to :func:`compose_result_clause` to
+    build the suffix of the query.
 
     Args:
         where_clause: The clause to parse (e.g., "LIMIT 100", "p.Length > 1000 LIMIT 50",
-                     "LIMIT 1000 OFFSET 5000", etc.)
+                     "p.Length > 1000 ORDER BY p.Phage_ID LIMIT 50", etc.)
 
     Returns:
-        Tuple of (where_conditions, limit_offset_clause)
-        - where_conditions: The WHERE conditions only (without LIMIT/OFFSET), or None
-        - limit_offset_clause: The LIMIT/OFFSET clause only, or None
+        Tuple of (where_conditions, trailing_clause)
+        - where_conditions: The WHERE conditions only, or None
+        - trailing_clause: The ORDER BY / LIMIT / OFFSET part, or None
 
     Examples:
         >>> parse_where_clause("LIMIT 100")
-        (None, "LIMIT 100")
+        (None, 'LIMIT 100')
         >>> parse_where_clause("p.Length > 1000 LIMIT 50")
-        ("p.Length > 1000", "LIMIT 50")
+        ('p.Length > 1000', 'LIMIT 50')
+        >>> parse_where_clause("p.Length > 1000 ORDER BY p.Length DESC LIMIT 5")
+        ('p.Length > 1000', 'ORDER BY p.Length DESC LIMIT 5')
         >>> parse_where_clause("LIMIT 1000 OFFSET 5000")
-        (None, "LIMIT 1000 OFFSET 5000")
+        (None, 'LIMIT 1000 OFFSET 5000')
         >>> parse_where_clause("p.GC > 0.5")
-        ("p.GC > 0.5", None)
+        ('p.GC > 0.5', None)
     """
     if not where_clause or not where_clause.strip():
         return None, None
 
     clause = ' '.join(where_clause.split())
     clause_upper = clause.upper()
-    limit_pos = clause_upper.find(' LIMIT ')
 
-    if clause_upper.startswith('LIMIT '):
-        limit_pos = 0
+    positions = [p for p in (clause_upper.find(' ORDER BY '), clause_upper.find(' LIMIT ')) if p != -1]
+    tail_pos = min(positions) if positions else -1
 
-    if limit_pos == -1:
+    if clause_upper.startswith('LIMIT ') or clause_upper.startswith('ORDER BY '):
+        tail_pos = 0
+
+    if tail_pos == -1:
         return clause.strip(), None
-    elif limit_pos == 0:
+    elif tail_pos == 0:
         return None, clause.strip()
     else:
-        where_part = clause[:limit_pos].strip()
-        limit_part = clause[limit_pos:].strip()
-        return where_part if where_part else None, limit_part if limit_part else None
+        where_part = clause[:tail_pos].strip()
+        tail_part = clause[tail_pos:].strip()
+        return where_part if where_part else None, tail_part if tail_part else None
+
+
+def split_trailing_clause(trailing: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
+    """Split a trailing clause into its ORDER BY part and its LIMIT/OFFSET part."""
+    if not trailing:
+        return None, None
+
+    clause = ' '.join(trailing.split())
+    upper = clause.upper()
+    limit_pos = 0 if upper.startswith('LIMIT ') else upper.find(' LIMIT ')
+
+    if limit_pos == -1:
+        return clause or None, None
+    if limit_pos == 0:
+        return None, clause or None
+    return clause[:limit_pos].strip() or None, clause[limit_pos:].strip() or None
+
+
+def compose_result_clause(trailing: Optional[str], limit: Optional[int] = None) -> str:
+    """
+    Build the ``ORDER BY``/``LIMIT`` suffix of a query, ready to append.
+
+    An explicit ``limit`` argument overrides a ``LIMIT`` written in the clause,
+    which is the behaviour the retrieval methods have always had; any
+    ``ORDER BY`` in the clause is kept either way, so a caller can ask for a
+    reproducible subset with ``"... ORDER BY pha.Phage_ID"`` and ``limit=8``.
+
+    Returns the suffix with a leading space, or ``""`` when there is nothing to
+    append.
+    """
+    order_by, clause_limit = split_trailing_clause(trailing)
+
+    parts = []
+    if order_by:
+        parts.append(order_by)
+    if limit:
+        parts.append(f"LIMIT {int(limit)}")
+    elif clause_limit:
+        parts.append(clause_limit)
+
+    return f" {' '.join(parts)}" if parts else ""
+
+
+def apply_query_limit(query: str, limit: Optional[int]) -> str:
+    """
+    Append ``LIMIT`` to a complete SELECT, unless it already has one.
+
+    The sequence methods take a whole query from the caller and cap it with
+    ``limit``. Appending unconditionally produced ``... LIMIT 2 LIMIT 1000`` —
+    a parser error — for any caller whose query ended in its own LIMIT, which
+    is what the REST API sends by default.
+    """
+    if not limit:
+        return query
+
+    tail = ' '.join(query.split()).upper()
+    if ' LIMIT ' in f' {tail} ':
+        return query
+
+    return f"{query} LIMIT {int(limit)}"
 
 
 #: Evidence values the database can carry. ``predicted`` covers BLAST and

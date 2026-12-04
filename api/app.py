@@ -106,6 +106,28 @@ def _df_to_records(df):
     return df.to_dict(orient='records')
 
 
+def _ids_query(table: str, column: str, ids: List[str]) -> str:
+    """Build ``SELECT <column> FROM <table> WHERE <column> IN (...)`` for an id list.
+
+    The sequence methods execute the query they are given without parameters,
+    so a ``?`` placeholder could never be bound: the id-list branches used to
+    fail with "Values were not provided for the following prepared statement
+    parameters". Identifiers are inlined as escaped literals instead.
+    """
+    literals = ', '.join("'" + str(value).replace("'", "''") + "'" for value in ids)
+    return f"SELECT {column} FROM {table} WHERE {column} IN ({literals})"
+
+
+def _to_fasta(df, id_column: str) -> str:
+    """Render a sequence DataFrame as FASTA text."""
+    if df.empty:
+        return ""
+    sequence_column = 'Sequence' if 'Sequence' in df.columns else df.columns[-1]
+    return "\n".join(
+        f">{row[id_column]}\n{row[sequence_column]}" for _, row in df.iterrows()
+    )
+
+
 def get_data_paths():
     """Get paths to database and FASTA files from environment or defaults."""
     base_path = Path(os.getenv('DATA_PATH', 'data/processed'))
@@ -580,9 +602,8 @@ async def get_phages(request: PhageSequenceRequest):
         if request.query:
             result = retriever.get_phage_sequences(request.query, limit=request.limit)
         elif request.phage_ids:
-            placeholders = ', '.join(['?'] * len(request.phage_ids))
-            query = f"SELECT Phage_ID FROM fact_phages WHERE Phage_ID IN ({placeholders})"
-            result = retriever.get_phage_sequences(query, request.phage_ids)
+            result = retriever.get_phage_sequences(
+                _ids_query('fact_phages', 'Phage_ID', request.phage_ids), limit=request.limit)
         else:
             raise HTTPException(status_code=400, detail="Either 'query' or 'phage_ids' must be provided")
         return {"success": True, "count": len(result), "sequences": result.to_dict(orient='records')}
@@ -602,9 +623,8 @@ async def get_proteins(request: ProteinSequenceRequest):
         if request.query:
             result = retriever.get_protein_sequences(request.query, limit=request.limit)
         elif request.protein_ids:
-            placeholders = ', '.join(['?'] * len(request.protein_ids))
-            query = f"SELECT Protein_ID FROM dim_proteins WHERE Protein_ID IN ({placeholders})"
-            result = retriever.get_protein_sequences(query, request.protein_ids)
+            result = retriever.get_protein_sequences(
+                _ids_query('dim_proteins', 'Protein_ID', request.protein_ids), limit=request.limit)
         else:
             raise HTTPException(status_code=400, detail="Either 'query' or 'protein_ids' must be provided")
         return {"success": True, "count": len(result), "sequences": result.to_dict(orient='records')}
@@ -624,16 +644,11 @@ async def get_phages_fasta(request: PhageSequenceRequest):
         if request.query:
             result = retriever.get_phage_sequences(request.query, limit=request.limit)
         elif request.phage_ids:
-            placeholders = ', '.join(['?'] * len(request.phage_ids))
-            query = f"SELECT Phage_ID FROM fact_phages WHERE Phage_ID IN ({placeholders})"
-            result = retriever.get_phage_sequences(query, request.phage_ids)
+            result = retriever.get_phage_sequences(
+                _ids_query('fact_phages', 'Phage_ID', request.phage_ids), limit=request.limit)
         else:
             raise HTTPException(status_code=400, detail="Either 'query' or 'phage_ids' must be provided")
-        fasta_lines = []
-        for _, row in result.iterrows():
-            fasta_lines.append(f">{row['id']}")
-            fasta_lines.append(row['sequence'])
-        return "\n".join(fasta_lines)
+        return _to_fasta(result, 'Phage_ID')
     except HTTPException:
         raise
     except Exception as e:
@@ -650,16 +665,11 @@ async def get_proteins_fasta(request: ProteinSequenceRequest):
         if request.query:
             result = retriever.get_protein_sequences(request.query, limit=request.limit)
         elif request.protein_ids:
-            placeholders = ', '.join(['?'] * len(request.protein_ids))
-            query = f"SELECT Protein_ID FROM dim_proteins WHERE Protein_ID IN ({placeholders})"
-            result = retriever.get_protein_sequences(query, request.protein_ids)
+            result = retriever.get_protein_sequences(
+                _ids_query('dim_proteins', 'Protein_ID', request.protein_ids), limit=request.limit)
         else:
             raise HTTPException(status_code=400, detail="Either 'query' or 'protein_ids' must be provided")
-        fasta_lines = []
-        for _, row in result.iterrows():
-            fasta_lines.append(f">{row['id']}")
-            fasta_lines.append(row['sequence'])
-        return "\n".join(fasta_lines)
+        return _to_fasta(result, 'Protein_ID')
     except HTTPException:
         raise
     except Exception as e:
@@ -759,6 +769,11 @@ async def get_phage_gff3(phage_id: str):
         gff3_content = gff3_retriever.get_gff3(phage_id)
         if not gff3_content:
             raise HTTPException(status_code=404, detail=f"GFF3 not found for phage: {phage_id}")
+        # The index points at one phage's block inside a per-source file, whose
+        # "##gff-version 3" pragma sits once at the top of that file. A block on
+        # its own is therefore not a valid GFF3 document, so put the pragma back.
+        if not gff3_content.lstrip().startswith("##gff-version"):
+            gff3_content = "##gff-version 3\n" + gff3_content
         return gff3_content
     except HTTPException:
         raise

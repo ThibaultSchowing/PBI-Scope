@@ -36,8 +36,10 @@ from .fasta_utils import assemble_genome, get_genome_stats
 from .metadata_queries import MetadataQueriesMixin
 from .query_utils import (
     add_host_evidence_filter,
+    apply_query_limit,
     association_evidence_columns,
     association_phage_join,
+    compose_result_clause,
     parse_where_clause,
 )
 from .sequence_ops import SequenceOpsMixin
@@ -603,8 +605,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
 
         logging.info(f"🔍 Executing query: {query[:100]}...")
 
-        if limit:
-            query = f"{query} LIMIT {limit}"
+        query = apply_query_limit(query, limit)
 
         result = self.conn.execute(query).fetchdf()
 
@@ -622,8 +623,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
 
         logging.info(f"🔍 Executing query: {query[:100]}...")
 
-        if limit:
-            query = f"{query} LIMIT {limit}"
+        query = apply_query_limit(query, limit)
 
         result = self.conn.execute(query).fetchdf()
 
@@ -649,8 +649,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
 
         logging.info(f"🔍 Executing query: {query[:100]}...")
 
-        if limit:
-            query = f"{query} LIMIT {limit}"
+        query = apply_query_limit(query, limit)
 
         result = self.conn.execute(query).fetchdf()
 
@@ -738,10 +737,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        if limit:
-            query += f" LIMIT {limit}"
-        elif limit_offset:
-            query += f" {limit_offset}"
+        query += compose_result_clause(limit_offset, limit)
 
         logging.info(f"🔍 Querying phage-host pairs...")
         result = self.conn.execute(query).fetchdf()
@@ -816,8 +812,14 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         limit: Optional[int] = None,
         host_contig_mode: str = "concat",
         phage_contig_mode: str = "first",
+        host_evidence: Optional[Sequence[str]] = None,
     ) -> pd.DataFrame:
-        """Query phage-host pairs using structured filter dictionaries."""
+        """Query phage-host pairs using structured filter dictionaries.
+
+        ``host_evidence`` is passed through to :meth:`get_phage_host_pairs`,
+        so this convenience wrapper can select positives by upstream host
+        evidence exactly as the SQL path does.
+        """
         _ALLOWED_PHAGE_COLS: frozenset = frozenset({
             "Phage_ID", "Source_DB", "Length", "GC_content", "Taxonomy",
             "Completeness", "Host", "Lifestyle", "Cluster", "Subcluster",
@@ -868,6 +870,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             limit=limit,
             host_contig_mode=host_contig_mode,
             phage_contig_mode=phage_contig_mode,
+            host_evidence=host_evidence,
         )
 
     def get_phage_sequence(self, phage_id: str) -> Optional[str]:
@@ -960,9 +963,14 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         where_clause: Optional[str] = None,
         batch_size: int = 1000,
         transform: Optional[object] = None,
-        missing_hosts_csv: Optional[str] = None
+        missing_hosts_csv: Optional[str] = None,
+        host_evidence: Optional[Sequence[str]] = None,
     ):
-        """Create a PhageHostStreamingDataset for memory-efficient iteration."""
+        """Create a PhageHostStreamingDataset for memory-efficient iteration.
+
+        ``host_evidence`` keeps only pairs whose upstream host evidence is in the
+        list (e.g. ``["source_provided_unspecified"]``); ``None`` keeps all.
+        """
         from .streaming_dataset import PhageHostStreamingDataset
 
         db_path = str(self.conn.execute("PRAGMA database_list").fetchone()[2])
@@ -975,16 +983,21 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             where_clause=where_clause,
             batch_size=batch_size,
             transform=transform,
-            missing_hosts_csv=missing_hosts_csv
+            missing_hosts_csv=missing_hosts_csv,
+            host_evidence=host_evidence,
         )
 
     def create_indexed_dataset(
         self,
         where_clause: Optional[str] = None,
         transform: Optional[object] = None,
-        missing_hosts_csv: Optional[str] = None
+        missing_hosts_csv: Optional[str] = None,
+        host_evidence: Optional[Sequence[str]] = None,
     ):
-        """Create a PhageHostIndexedDataset for random access with caching."""
+        """Create a PhageHostIndexedDataset for random access with caching.
+
+        ``host_evidence`` filters pairs as in :meth:`create_streaming_dataset`.
+        """
         from .streaming_dataset import PhageHostIndexedDataset
 
         db_path = str(self.conn.execute("PRAGMA database_list").fetchone()[2])
@@ -996,7 +1009,8 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             host_mapping_path=self._host_mapping_path,
             where_clause=where_clause,
             transform=transform,
-            missing_hosts_csv=missing_hosts_csv
+            missing_hosts_csv=missing_hosts_csv,
+            host_evidence=host_evidence,
         )
 
     def get_phage_host_pairs_iterator(
@@ -1055,18 +1069,23 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        if limit_offset:
-            query += f" {limit_offset}"
+        query += compose_result_clause(limit_offset)
 
         logging.info(f"🔍 Starting batch iteration with batch_size={batch_size}")
 
         cursor = self.conn.execute(query)
         batch_num = 0
+        columns = [description[0] for description in cursor.description]
 
         while True:
-            batch_df = cursor.fetch_df_chunk(batch_size)
-            if batch_df is None or len(batch_df) == 0:
+            # fetchmany(n) is n *rows*. DuckDB's fetch_df_chunk(n) takes n
+            # *vectors* of 2048 rows, so it used to return batches 2048 times
+            # the requested size — 2 million pairs for the default batch_size
+            # of 1000, which defeats the point of iterating.
+            rows = cursor.fetchmany(batch_size)
+            if not rows:
                 break
+            batch_df = pd.DataFrame(rows, columns=columns)
 
             batch_num += 1
             logging.info(f"📦 Processing batch {batch_num} ({len(batch_df)} pairs)")
