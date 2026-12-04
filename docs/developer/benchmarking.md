@@ -15,6 +15,7 @@ be reproduced on other hardware.
 | `benchmarks/runs/<id>/host_description.json`, `container_description.json` | `describe_environment.py` | CPU model, cores, RAM, storage type, tool versions |
 | `benchmarks/runs/<id>/disk_footprint.json` | `measure_disk_footprint.py` | final size, per directory and per file count |
 | `benchmarks/runs/<id>/retrieval_throughput.json` | `benchmark_retrieval.py` | records/s and MB/s for each access path |
+| `benchmarks/runs/<id>/usage_memory.json` | `measure_usage_memory.py` | memory needed to *read* a finished build, not to make one |
 | `benchmarks/runs/<id>/benchmark_summary.{csv,md}` | `aggregate_benchmarks.py` | one table combining all of the above |
 
 !!! warning "Measure the container, not the client"
@@ -119,6 +120,36 @@ seeded (`--seed`, default 42), so repeated runs draw the same records.
 Pass `--host-evidence source_provided_unspecified` to measure the streaming
 path with computationally predicted hosts excluded (see
 [Host Resolution](../database/host-resolution.md#host-evidence-provenance)).
+
+## What it costs to *use* a build
+
+Everything above measures the build. Users who install a release instead need a
+different number, and quoting the build's peak at them overstates the
+requirement by two orders of magnitude. `measure_usage_memory.py` measures three
+**cumulative** stages against a finished product, read-only:
+
+```bash
+docker compose run --rm -v "$PWD/workflow/scripts/benchmarking:/bench:ro" \
+    --entrypoint python3 analysis /bench/measure_usage_memory.py \
+    --output /results/usage_memory.json
+cp outputs/usage_memory.json pipeline_logs/benchmarks/runs/<id>/
+```
+
+| Stage | What is open | Measured on the December 2026 build |
+|---|---|---|
+| `database` | DuckDB only: a count and a page of `phage_host_associations` | 0.7 GiB, under 2 s |
+| `phage_index` | and the merged phage FASTA's lookup table | 1.4 GiB, one-off 69 s for 1,327,915 entries |
+| `protein_index` | and the merged protein FASTA's lookup table | 42.8 GiB, 17 min for 70,523,353 entries |
+
+The protein lookup table is the outlier and the reason the stages are reported
+separately: metadata work and phage-sequence retrieval fit on a laptop, while
+bulk protein access wants a machine of the same class as the build machine — or
+the REST API, where one server holds the table open and many clients share it.
+
+Peak memory is this process's own high-water mark, which never decreases, so the
+figures are totals and only make sense in this order. Running `--stage
+protein_index` alone gives the protein stage's own cost, which is lower than the
+total but not what a user experiences, since the database is open too.
 
 ## Adding a benchmark to a new rule
 

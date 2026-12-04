@@ -25,6 +25,7 @@ sys.path.insert(0, str(BENCH_SCRIPTS))
 import aggregate_benchmarks as agg  # noqa: E402
 import describe_environment as describe  # noqa: E402
 import measure_disk_footprint as footprint  # noqa: E402
+import measure_usage_memory as usage  # noqa: E402
 import sample_resources as sampler  # noqa: E402
 
 
@@ -678,3 +679,76 @@ class TestBenchHelper:
 
         flat = ns["bench"]("create_duckdb")
         assert flat == str(tmp_path / "bm" / "create_duckdb.tsv")
+
+
+class TestUsageMemory:
+    """`measure_usage_memory.py` — the cost of reading a build, not making one."""
+
+    def _fasta(self, tmp_path):
+        path = tmp_path / "tiny.fasta"
+        path.write_text(">p1 SourceA\nACGTACGTAC\n>p2 SourceB\nTTTTGGGGCC\n")
+        return path
+
+    def test_fasta_stage_reports_record_count_and_peak(self, tmp_path):
+        row = usage.measure_fasta_index("phage_index", str(self._fasta(tmp_path)))
+        assert row["stage"] == "phage_index"
+        assert row["indexed_records"] == 2
+        # it must actually read a record, not just open the file
+        assert row["sample_bases_read"] == 10
+        assert row["peak_gib"] > 0
+
+    def test_database_stage_counts_records_and_reads_associations(self, tmp_path):
+        duckdb = pytest.importorskip("duckdb")
+        db = tmp_path / "tiny.duckdb"
+        con = duckdb.connect(str(db))
+        con.execute("CREATE TABLE fact_phages AS SELECT 'p1' AS Phage_ID")
+        con.execute("CREATE VIEW phage_host_associations AS "
+                    "SELECT 'p1' AS Phage_ID, 'RefSeq' AS Source_DB")
+        con.close()
+
+        row = usage.measure_database(str(db), rows=10)
+        assert row["phage_records"] == 1
+        assert row["association_rows_read"] == 1
+        assert row["peak_gib"] > 0
+
+    def test_report_is_cumulative_and_keeps_stage_order(self, tmp_path):
+        out = tmp_path / "usage.json"
+        fasta = self._fasta(tmp_path)
+        assert usage.main([
+            "--output", str(out),
+            "--db", str(tmp_path / "absent.duckdb"),
+            "--phage-fasta", str(fasta),
+            "--protein-fasta", str(fasta),
+        ]) == 0
+
+        report = json.loads(out.read_text())
+        # the figures only make sense as totals, so the report must say so
+        assert report["cumulative"] is True
+        assert [m["stage"] for m in report["measurements"]] == list(usage.STAGES)
+
+    def test_a_missing_file_does_not_lose_the_other_stages(self, tmp_path):
+        out = tmp_path / "usage.json"
+        assert usage.main([
+            "--output", str(out),
+            "--db", str(tmp_path / "absent.duckdb"),
+            "--phage-fasta", str(self._fasta(tmp_path)),
+            "--protein-fasta", str(tmp_path / "absent.fasta"),
+        ]) == 0
+
+        rows = {m["stage"]: m for m in json.loads(out.read_text())["measurements"]}
+        assert "error" in rows["database"]
+        assert "error" in rows["protein_index"]
+        assert rows["phage_index"]["indexed_records"] == 2
+
+    def test_stage_selection_runs_in_declared_order_not_argument_order(self, tmp_path):
+        out = tmp_path / "usage.json"
+        fasta = self._fasta(tmp_path)
+        assert usage.main([
+            "--output", str(out),
+            "--stage", "protein_index", "--stage", "phage_index",
+            "--phage-fasta", str(fasta), "--protein-fasta", str(fasta),
+        ]) == 0
+
+        report = json.loads(out.read_text())
+        assert [m["stage"] for m in report["measurements"]] == [
+            "phage_index", "protein_index"]
