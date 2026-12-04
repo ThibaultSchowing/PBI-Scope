@@ -108,6 +108,33 @@ This page outlines planned improvements and future development directions for th
 - Query optimization
 - Materialized views for common queries
 
+### Private Data: Enrichment and Ingestion Experience
+
+Private sources are ingested with only the identifiers, host names and labels the user supplies, so
+private rows carry no sequence statistics at all (`fact_phages.Length` and `GC_content`, and
+`dim_hosts.Genome_Length`, are `NULL`) and none of the annotation that public records inherit from
+PhageScope. The sequences are present and retrievable, but anything that filters, sorts or samples on
+those fields — GC-difference-based negative sampling included — silently leaves private records out.
+
+- **Compute basic metrics at ingestion.** Genome length, GC content, contig count: cheap, already
+  derivable from the files being validated, and enough to make private rows comparable with public
+  ones.
+- **A pleasant way to add features on the fly.** A declarative, opt-in enrichment step — "annotate
+  these private sources with X" — rather than a hand-written script per dataset.
+- **Default to the tools PhageScope uses**, so private and public annotations are comparable rather
+  than merely co-located (gene calling, protein function, lifestyle, completeness, terminators, tRNAs;
+  see the PhageScope papers for the current set). Each enrichment should record which tool and version
+  produced it, in the same spirit as the host-evidence provenance.
+- **Clearer ingestion documentation**, with worked examples of the directory layout, a minimal
+  `metadata.csv`, the phage-only case, and what each column does to the resulting rows.
+- **Invalidate the manifest automatically when private data change.** `private_manifest.json`
+  currently persists after files are edited, so a stale fingerprint can describe data that no longer
+  matches; it should be detected and refreshed (or removed) as part of ingestion.
+- **A machine-readable guide for AI agents** (a descriptive Markdown file shipped with the private-data
+  documentation) describing the expected layout, column semantics and validation rules, so an agent
+  asked to clean or reformat someone's dataset for ingestion has the contract in front of it instead
+  of inferring it from the code.
+
 ### User Interface
 - Web-based interface for database exploration
 - Interactive query builder
