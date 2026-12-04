@@ -1,6 +1,6 @@
 # Welcome to PBI-Scope Documentation
 
-**PBI-Scope — Phage Bacteria Interactions (v0.6.0)**
+**PBI-Scope — Phage Bacteria Interactions (v0.8.0)**
 
 ## What is PBI-Scope?
 
@@ -179,7 +179,7 @@ ssh -L 8888:localhost:8886 -L 8000:localhost:8000 -L 5678:localhost:5678 user@yo
 | Analysis workflow | ✅ Stable | Analysis container is the main interface |
 | REST API | ✅ Supported | Metadata queries, sequence retrieval, GFF3 annotations, BLAST search, SQL exploration; see [API Reference](api/overview.md) |
 | n8n compatibility | 🧪 Example | API is usable from n8n for custom workflows; an optional example container ships BLAST screening and health-alert workflows; see [n8n Workflows](guides/n8n-integration.md) |
-| Documentation | 🔄 Updated for v0.6.0 | Structure simplified and aligned with current infrastructure |
+| Documentation | 🔄 Updated for v0.8.0 | Structure simplified and aligned with current infrastructure |
 
 ## Work in Progress
 

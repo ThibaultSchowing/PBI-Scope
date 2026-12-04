@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## [Unreleased]
+## [0.8.0] - unreleased
 
 ### Added
 
@@ -12,6 +12,7 @@ All notable changes to this project are documented here.
 - API key authentication (`X-API-Key`, `PBI_API_KEY`) and async BLAST jobs (`POST /blast/jobs`).
 
 - **Benchmarking harness** (`scripts/run_pipeline_benchmark.sh`, `workflow/scripts/benchmarking/`). Every substantive rule now carries a Snakemake `benchmark:` directive writing per-job wall time, peak RSS and I/O under `pipeline_logs/benchmarks/`; a whole-run sampler records peak *concurrent* memory and CPU from the container's cgroup (which per-job peaks cannot give, and which the host-side process tree does not see at all), separating true working set from page cache, and separate scripts capture the machine description, the final disk footprint and sequence-retrieval throughput (`pbi` indexed access, streaming dataset, REST API, and an unindexed baseline). `aggregate_benchmarks.py` combines them into one CSV and Markdown table, recovering the timings of the three cached download rules (which Snakemake forbids from carrying a `benchmark:` directive) by parsing the run log, and reporting seconds per record alongside records per second so the unindexed baseline — four orders of magnitude slower, and therefore `0.0` records/s when rounded — stays legible. See [Benchmarking](developer/benchmarking.md).
+
 
 - **`database_build_provenance` table.** `pipeline_run_provenance` records the last *full* run, so a database-only rebuild by newer code still carried the old run's commit and the database could not be tied to the code that wrote it. `create_duckdb` now stamps a one-row `database_build_provenance` table (build timestamp, `pbi_version`, `git_commit`, the parent run's timestamp, host-provenance profile/snapshot/checksum, DuckDB and Python versions); the validation report shows it and flags a partial rebuild.
 
