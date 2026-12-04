@@ -53,9 +53,16 @@ def test_column_ordering_consistency():
     assert list(df2_validated.columns) == expected_columns, \
         f"df2 columns not in expected order: {list(df2_validated.columns)}"
     
-    # Check that Source_DB was added to df2 with NaN values
+    # Source_DB was added to df2. With no input filename there is nothing to
+    # derive it from, so it stays empty rather than becoming a plausible-looking
+    # source name — see validate_columns.
     assert 'Source_DB' in df2_validated.columns, "Source_DB not added to df2"
     assert pd.isna(df2_validated['Source_DB'].iloc[0]), "Source_DB should be NaN for df2"
+
+    # Given a filename, it is derived from the leading token, which is how the
+    # mergers label every per-source file.
+    named = utils.validate_columns(df2, expected_columns, infile="/tmp/GPD_phage_metadata.csv")
+    assert list(named['Source_DB']) == ['GPD', 'GPD'], list(named['Source_DB'])
     
     print("✅ Column ordering consistency test PASSED")
 
@@ -198,18 +205,21 @@ def test_phage_source_and_source_db_columns():
         'Source': ['AcR3']
     })
     
-    expected_columns = ['Phage_ID', 'Protein_ID', 'Source', 'Phage_source', 'Source_DB']
-    
+    # The canonical name is Phage_Source; validate_columns renames the lowercase
+    # upstream spelling before validating, so that is what the expected list uses.
+    expected_columns = ['Phage_ID', 'Protein_ID', 'Source', 'Phage_Source', 'Source_DB']
+
     # Validate both dataframes
     df1_validated = utils.validate_columns(df1, expected_columns)
     df2_validated = utils.validate_columns(df2, expected_columns)
-    
-    # Both should have all columns in the same order
+
+    # Both should have all columns in the same order, under the canonical name
     assert list(df1_validated.columns) == expected_columns
     assert list(df2_validated.columns) == expected_columns
-    
+    assert 'Phage_source' not in df1_validated.columns
+
     # df2 should have NaN for missing columns
-    assert pd.isna(df2_validated['Phage_source'].iloc[0])
+    assert pd.isna(df2_validated['Phage_Source'].iloc[0])
     assert pd.isna(df2_validated['Source_DB'].iloc[0])
     
     # Now merge them
@@ -228,9 +238,9 @@ def test_phage_source_and_source_db_columns():
         assert list(result_df.columns) == expected_columns
         
         # Verify that values are preserved correctly
-        assert result_df.iloc[0]['Phage_source'] == 'RefSeq'
-        assert result_df.iloc[1]['Phage_source'] == 'GenBank'
-        assert pd.isna(result_df.iloc[2]['Phage_source'])
+        assert result_df.iloc[0]['Phage_Source'] == 'RefSeq'
+        assert result_df.iloc[1]['Phage_Source'] == 'GenBank'
+        assert pd.isna(result_df.iloc[2]['Phage_Source'])
         
         print("✅ Phage_source and Source_DB columns test PASSED")
     finally:

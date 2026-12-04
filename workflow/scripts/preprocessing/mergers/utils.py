@@ -54,9 +54,18 @@ def validate_columns(df, expected_columns, infile=""):
             logging.info(f"Renamed '{old_name}' to '{new_name}'")
     
     if 'Source_DB' not in df.columns:
-        source_name = os.path.basename(infile).split("_")[0]
-        df['Source_DB'] = source_name
-        logging.info(f"Added 'Source_DB' column to {infile} with value '{source_name}'")
+        source_name = os.path.basename(infile).split("_")[0] if infile else ""
+        if source_name:
+            df['Source_DB'] = source_name
+            logging.info(f"Added 'Source_DB' column to {infile} with value '{source_name}'")
+        else:
+            # Source_DB is half the composite key, so an empty string here would
+            # look downstream like a real source. Leave it missing and say so.
+            df['Source_DB'] = np.nan
+            logging.warning(
+                "No 'Source_DB' column and no input filename to derive one from; "
+                "left empty — set it before merging"
+            )
     
     missing_cols = [col for col in expected_columns if col not in df.columns]
     
@@ -110,9 +119,18 @@ def rename_columns(df, infile):
         logging.info(f"Renamed 'Protein_id' to 'Protein_ID' in {infile}")
 
     if 'Source_DB' not in df.columns:
-        source_name = os.path.basename(infile).split("_")[0]
-        df['Source_DB'] = source_name
-        logging.info(f"Added 'Source_DB' column to {infile} with value '{source_name}'")
+        source_name = os.path.basename(infile).split("_")[0] if infile else ""
+        if source_name:
+            df['Source_DB'] = source_name
+            logging.info(f"Added 'Source_DB' column to {infile} with value '{source_name}'")
+        else:
+            # Source_DB is half the composite key, so an empty string here would
+            # look downstream like a real source. Leave it missing and say so.
+            df['Source_DB'] = np.nan
+            logging.warning(
+                "No 'Source_DB' column and no input filename to derive one from; "
+                "left empty — set it before merging"
+            )
 
     return df
 
