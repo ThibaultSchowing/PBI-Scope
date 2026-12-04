@@ -383,6 +383,16 @@ Run-level provenance snapshot that captures pinned provider metadata for the pip
     time, `pbi_version` falls back to parsing `src/pbi/__init__.py` and `git_commit` is written
     empty, with a warning in the `build_public_data_provenance_manifest` log.
 
+!!! note "Partial rebuilds: `database_build_provenance`"
+
+    `pipeline_run_provenance` describes the last **full** run. Snakemake reruns only what changed,
+    so a database-only rebuild by newer code keeps that run's record. `create_duckdb` therefore
+    also writes a one-row `database_build_provenance` table: `database_build_timestamp`,
+    `pbi_version`, `git_commit` (resolved exactly as above), the `pipeline_run_timestamp` of the run
+    whose inputs it used, the host-provenance profile, snapshot date and upstream checksum, and the
+    DuckDB and Python versions. The validation report shows both records and flags a partial
+    rebuild when their commits differ.
+
     To re-stamp a run without rebuilding, pass the variable **explicitly** on the run:
 
     ```bash

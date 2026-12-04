@@ -15,7 +15,7 @@ PBI-Scope orchestrates a full phage-host data pipeline using Snakemake and Docke
 - `public_data_provider.*` (`name`, `release`, `snapshot_date`, `schema_profile`, `api_base_url`, `provenance_mode`)
 - `public_data_provenance.*` controls (`require_release_or_snapshot`, checksum/header capture, schema-mismatch behavior, and manifest output paths)
 
-This keeps current `*_urls` maps intact while adding a provider/version foundation for future `phagescope_v1`/`phagescope_v2` transitions.
+The current profile is `phagescope_v2` (PhageScope 2.0, 26 sources; in use since the 2026-07-05 snapshot). The profile is a label recorded with every downloaded file and the run, so a build states which upstream schema generation it was made from; changes of layout within a profile are caught by the per-file `schema_fingerprint`.
 
 ## Data provenance
 
@@ -32,11 +32,12 @@ Sidecars are consolidated into:
 - `pipeline_logs/csv/public_data_manifest.json/.csv`
 - `pipeline_logs/csv/pipeline_run_provenance.json/.csv`
 
-These are loaded into DuckDB tables `dataset_provenance` and `pipeline_run_provenance`. Quick checks:
+These are loaded into DuckDB tables `dataset_provenance` and `pipeline_run_provenance`. The database also carries `database_build_provenance`, one row describing the build that wrote the database file itself (its `git_commit`, `pbi_version`, timestamp and host-provenance snapshot) — which differs from `pipeline_run_provenance` after a partial rebuild. Quick checks:
 
 ```sql
 SELECT status, COUNT(*) FROM dataset_provenance GROUP BY status;
 SELECT provider_release, provider_snapshot_date FROM pipeline_run_provenance;
+SELECT database_build_timestamp, git_commit, pipeline_run_timestamp FROM database_build_provenance;
 ```
 
 **Private-data diagnostics**: private datasets are validated source-by-source. Only `is_valid: true` sources are ingested. Check `private_data/private_manifest.json` for skipped sources and validation errors.

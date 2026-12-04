@@ -621,6 +621,16 @@ def validate_database():
                     for idx, key in enumerate(run_columns)
                 }
 
+        if 'database_build_provenance' in table_names:
+            # One row describing the build that wrote this database file, which
+            # can be newer than the full run above (partial rebuilds).
+            build_cur = conn.execute("SELECT * FROM database_build_provenance LIMIT 1")
+            build_row = build_cur.fetchone()
+            if build_row:
+                provenance['database_build'] = {
+                    col[0]: build_row[idx] for idx, col in enumerate(build_cur.description)
+                }
+
         if 'dataset_provenance' in table_names:
             dataset_count = conn.execute("SELECT COUNT(*) FROM dataset_provenance").fetchone()[0]
             status_distribution = conn.execute(
@@ -1074,6 +1084,20 @@ def generate_html_report(results, report_path):
             """
             for status_label, count in sorted(status_distribution.items(), key=lambda x: -x[1]):
                 html_content += f"<tr><td>{html.escape(str(status_label))}</td><td>{count:,}</td></tr>"
+            html_content += "</table>"
+
+        database_build = provenance.get('database_build', {}) or {}
+        if database_build:
+            same_code = (database_build.get('git_commit') or '') == (run_provenance.get('git_commit') or '')
+            html_content += f"""
+            <h3 style="margin-top: 20px;">Database build</h3>
+            <p>The full pipeline run above produced the inputs; this database file was written by the build
+            below{'' if same_code else ' — <strong>with different code than the full run</strong> (a partial rebuild)'}.</p>
+            <table>
+                <tr><th>Field</th><th>Value</th></tr>
+            """
+            for key, value in database_build.items():
+                html_content += f"<tr><td>{html.escape(str(key))}</td><td>{html.escape(str(value or ''))}</td></tr>"
             html_content += "</table>"
 
         html_content += "</div>"

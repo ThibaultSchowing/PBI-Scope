@@ -35,6 +35,9 @@ Fewer sequences than records is expected: sequences are stored once per identifi
 ## Schema (DuckDB)
 
 Every table that describes a phage is keyed on **`(Phage_ID, Source_DB)`** — never `Phage_ID` alone.
+Every table with a `source_type` column uses exactly two values, `public` and `private` (databases built
+before 2026-12-04 label public dimension rows and hosts `phagescope`; `pbi` treats anything other than
+`private` as public).
 
 ```text
                      dim_proteins -------------------+
@@ -51,7 +54,8 @@ dim_antimicrobial_resistance_genes ------------------+
 VIEW phage_host_associations (Phage_ID, Source_DB, Host_ID, Host_Evidence, Host_Method)
         └── Host_ID ──> dim_hosts ── Assembly_Accession ──> dim_assembly_metadata
 
-dataset_provenance, pipeline_run_provenance      (build identity; see notebook 06)
+dataset_provenance, pipeline_run_provenance,     (build identity; see notebook 06)
+database_build_provenance
 private_interactions, private_phage_host_associations, private_entity_attributes
 ```
 

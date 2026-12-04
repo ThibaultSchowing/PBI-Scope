@@ -40,19 +40,22 @@ CMD_ARGS=(
 
 if [ -n "${JUPYTER_TOKEN}" ]; then
     CMD_ARGS+=("--IdentityProvider.token=${JUPYTER_TOKEN}")
-    echo "=== Jupyter Lab: token authentication enabled ==="
-    echo "=== Open http://localhost:8888/lab?token=${JUPYTER_TOKEN} ==="
+    BANNER=$'=== Jupyter Lab: token authentication enabled ===\n=== Open http://localhost:8888/lab?token='"${JUPYTER_TOKEN}"' ==='
 else
     CMD_ARGS+=("--IdentityProvider.token=")
     CMD_ARGS+=("--IdentityProvider.password=")
     CMD_ARGS+=("--ServerApp.allow_remote_access=True")
-    echo "=== Jupyter Lab: running without authentication ==="
+    BANNER="=== Jupyter Lab: running without authentication ==="
 fi
 
-# The image CMD starts with "jupyter" and must be replaced by the flagged
+# The image CMD is "jupyter lab ..." and must be replaced by the flagged
 # command above — otherwise Jupyter would run WITHOUT auth flags and generate
-# a random token. Any other explicit command (bash, python, ...) runs as-is.
-if [ $# -gt 0 ] && [ "$1" != "jupyter" ]; then
-    exec "$@"
+# a random token. Only "jupyter lab" (or no command) is replaced: any other
+# explicit command — bash, python, or another jupyter subcommand such as
+# "jupyter nbconvert --execute" — runs as-is, and prints no Lab banner (it
+# would otherwise land in the output of every scripted notebook execution).
+if [ $# -eq 0 ] || { [ "$1" = "jupyter" ] && [ "${2:-}" = "lab" ]; }; then
+    echo "${BANNER}"
+    exec jupyter lab "${CMD_ARGS[@]}"
 fi
-exec jupyter lab "${CMD_ARGS[@]}"
+exec "$@"

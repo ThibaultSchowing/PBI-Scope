@@ -274,6 +274,120 @@ def _create_pipeline_run_provenance_table(conn, run_csv_path: str):
         )
         """)
 
+def _normalize_source_type_labels(conn) -> dict:
+    """Restrict every ``source_type`` column to ``'public'`` or ``'private'``.
+
+    Older builds labelled public dimension rows ``'phagescope'`` while
+    ``fact_phages`` used ``'public'``, so a filter written against one table
+    silently matched nothing in another. Anything that is not ``'private'`` is
+    public. Returns ``{table: rows_changed}`` for tables that needed changes.
+    """
+    tables = [
+        row[0]
+        for row in conn.execute(
+            """
+            SELECT c.table_name
+            FROM information_schema.columns c
+            JOIN information_schema.tables t USING (table_schema, table_name)
+            WHERE c.column_name = 'source_type' AND t.table_type = 'BASE TABLE'
+            ORDER BY c.table_name
+            """
+        ).fetchall()
+    ]
+    changed = {}
+    for table in tables:
+        n = conn.execute(
+            f"""
+            SELECT COUNT(*) FROM "{table}"
+            WHERE source_type IS NULL OR source_type NOT IN ('public', 'private')
+            """
+        ).fetchone()[0]
+        if n:
+            conn.execute(
+                f"""
+                UPDATE "{table}"
+                SET source_type = CASE
+                    WHEN lower(trim(COALESCE(source_type, ''))) = 'private' THEN 'private'
+                    ELSE 'public'
+                END
+                WHERE source_type IS NULL OR source_type NOT IN ('public', 'private')
+                """
+            )
+            changed[table] = n
+    return changed
+
+
+def _code_identity() -> tuple:
+    """``(pbi_version, git_commit)`` of the code building the database.
+
+    Resolved by the same functions that stamp ``pipeline_run_provenance``
+    (environment / build argument first, then package metadata or git), so the
+    two records can only differ when the code actually differs.
+    """
+    try:
+        import importlib.util
+
+        path = REPO_ROOT / "workflow" / "scripts" / "preprocessing" / "build_public_data_provenance_manifest.py"
+        spec = importlib.util.spec_from_file_location("_pbi_run_provenance", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module._safe_pbi_version(), module._safe_git_commit()
+    except Exception as exc:  # pragma: no cover - defensive
+        logging.warning("⚠️  Could not load the code-identity resolver (%s); using the environment only", exc)
+        return (os.environ.get("PBI_VERSION") or "").strip(), (os.environ.get("PBI_GIT_COMMIT") or "").strip()
+
+
+def _create_database_build_provenance_table(conn, host_provenance_summary_json: str = "", built_at=None) -> dict:
+    """Stamp the database with the identity of the build that wrote it.
+
+    ``pipeline_run_provenance`` describes the last *full* run (downloads,
+    host resolution, sequences). Snakemake reruns only what changed, so a
+    database-only rebuild by newer code would otherwise carry the old run's
+    commit. This one-row table records the database build itself and the run
+    whose inputs it used.
+    """
+    from datetime import datetime, timezone
+
+    pbi_version, git_commit = _code_identity()
+    built_at = built_at or datetime.now(timezone.utc)
+    run_ts = ""
+    if _table_exists(conn, "pipeline_run_provenance"):
+        row = conn.execute("SELECT max(pipeline_run_timestamp) FROM pipeline_run_provenance").fetchone()
+        run_ts = (row[0] or "") if row else ""
+    summary = {}
+    if host_provenance_summary_json and os.path.exists(host_provenance_summary_json):
+        try:
+            with open(host_provenance_summary_json, encoding="utf-8") as handle:
+                summary = json.load(handle)
+        except Exception as exc:
+            logging.warning("⚠️  Could not read host-provenance summary %s: %s", host_provenance_summary_json, exc)
+    record = {
+        "database_build_timestamp": built_at.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+        "pbi_version": pbi_version,
+        "git_commit": git_commit,
+        "pipeline_run_timestamp": run_ts,
+        "host_provenance_profile": str(summary.get("provenance_profile") or ("off" if not summary else "")),
+        "host_provenance_snapshot_date": ",".join(summary.get("snapshot_dates") or []),
+        "host_provenance_upstream_sha256": str(summary.get("provenance_upstream_sha256") or ""),
+        "duckdb_version": duckdb.__version__,
+        "python_version": sys.version.split()[0],
+    }
+    for key in ("pbi_version", "git_commit"):
+        if not record[key]:
+            logging.warning("⚠️  database_build_provenance.%s is empty: the database cannot be tied to a code revision", key)
+    conn.execute("DROP TABLE IF EXISTS database_build_provenance")
+    conn.execute(
+        "CREATE TABLE database_build_provenance ("
+        + ", ".join(f"{name} VARCHAR" for name in record)
+        + ")"
+    )
+    conn.execute(
+        f"INSERT INTO database_build_provenance VALUES ({', '.join('?' for _ in record)})",
+        list(record.values()),
+    )
+    return record
+
+
 def create_star_schema_duckdb():
     """Create DuckDB with star schema from PhageScope data"""
     
@@ -398,7 +512,7 @@ def create_star_schema_duckdb():
         TRY_CAST(NULLIF(Reduced_coefficient, '-') AS DOUBLE) as Reduced_coefficient,
         TRY_CAST(NULLIF(Oxidized_coefficient, '-') AS DOUBLE) as Oxidized_coefficient,
         Source_DB,
-        'phagescope' as source_type
+        'public' as source_type
     FROM read_csv('{protein_data}', 
                   header=true, 
                   all_varchar=true, 
@@ -423,7 +537,7 @@ def create_star_schema_duckdb():
         Sense,
         Loc,
         Source_DB,
-        'phagescope' as source_type
+        'public' as source_type
     FROM read_csv('{terminator_data}', 
                   header=true, 
                   all_varchar=true, 
@@ -444,7 +558,7 @@ def create_star_schema_duckdb():
         Protein_ID,
         Source,
         Source_DB,
-        'phagescope' as source_type
+        'public' as source_type
     FROM read_csv_auto('{anti_crispr_data}')
     WHERE Phage_ID IS NOT NULL
     """)
@@ -462,7 +576,7 @@ def create_star_schema_duckdb():
         Protein_ID,
         Aligned_Protein_in_VFDB as aligned_protein_vfdb,
         Source_DB,
-        'phagescope' as source_type
+        'public' as source_type
     FROM read_csv_auto('{virulent_factor_data}')
     WHERE Phage_ID IS NOT NULL
     """)
@@ -497,7 +611,7 @@ def create_star_schema_duckdb():
         TRY_CAST(NULLIF(Outsidestart, '-') AS INTEGER) as outside_start,
         TRY_CAST(NULLIF(Outsideend, '-') AS INTEGER) as outside_end,
         Source_DB,
-        'phagescope' as source_type
+        'public' as source_type
     FROM read_csv('{transmembrane_data}',
                   header=true,
                   all_varchar=true,
@@ -527,7 +641,7 @@ def create_star_schema_duckdb():
         Permuted as permuted,
         Sequence as sequence,
         Source_DB,
-        'phagescope' as source_type
+        'public' as source_type
     FROM read_csv('{trna_tmrna_data}',
                   header=true,
                   all_varchar=true,
@@ -549,7 +663,7 @@ def create_star_schema_duckdb():
         Protein_ID,
         Aligned_Protein_in_CARD as aligned_protein_card,
         Source_DB,
-        'phagescope' as source_type
+        'public' as source_type
     FROM read_csv_auto('{antimicrobial_resistance_data}')
     WHERE Phage_ID IS NOT NULL
     """)
@@ -587,7 +701,7 @@ def create_star_schema_duckdb():
         "CRISPR_found_in_DB (if sequence IDs are similar)" as crispr_found_in_db,
         TRY_CAST(NULLIF(Evidence_Level, '-') AS INTEGER) as evidence_level,
         Source_DB,
-        'phagescope' as source_type
+        'public' as source_type
     FROM read_csv('{crispr_array_data}',
                   header=true,
                   all_varchar=true,
@@ -620,7 +734,7 @@ def create_star_schema_duckdb():
                 RefSeq_Category,
                 Download_Date,
                 Source,
-                'phagescope' as source_type
+                'public' as source_type
             FROM read_csv('{host_metadata_path}',
                           header=true,
                           all_varchar=true,
@@ -1130,6 +1244,22 @@ def create_star_schema_duckdb():
         )
 
     _create_phage_host_associations_view(conn)
+
+    relabelled = _normalize_source_type_labels(conn)
+    for table, n in relabelled.items():
+        logging.info(f"   source_type normalised to public/private in {table}: {n:,} rows")
+
+    # Only describe the host-provenance snapshot when this build loaded one: a summary left on disk by an
+    # earlier build must not be credited to a build that ran with provenance off.
+    build_record = _create_database_build_provenance_table(
+        conn,
+        str(host_provenance_cfg.get("reconciliation_summary_output", "") or "") if host_provenance_count else "",
+    )
+    logging.info(
+        "✅ Stamped database_build_provenance: pbi %s, commit %s",
+        build_record["pbi_version"] or "?",
+        (build_record["git_commit"] or "?")[:12],
+    )
 
     conn.close()
     

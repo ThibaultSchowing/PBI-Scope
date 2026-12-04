@@ -19,7 +19,8 @@ CSVs are read with `all_varchar=true, ignore_errors=true` and columns are `TRY_C
 - Host side: `dim_hosts`, `dim_assembly_metadata`, `dim_phage_host_links` (Phage_ID,
   **Source_DB**, Host_Species, Host_Full_Name, Assembly_Accession, Assembly_Level,
   RefSeq_Category, Link_Quality).
-- Provenance: `dataset_provenance`, `pipeline_run_provenance`, `dim_host_provenance`
+- Provenance: `dataset_provenance`, `pipeline_run_provenance` (last full run), `database_build_provenance`
+  (one row: the build that wrote this DB file — differs after a partial rebuild), `dim_host_provenance`
   (optional — (Phage_ID, Source_DB) -> Host_Evidence, Host_Method,
   Experimental_Evidence_Status, Provenance_Match_Status, Provenance_Snapshot_Date; only
   present unless `host_provenance.source: off`; the default `vendored` uses the Apache-2.0 snapshot in
