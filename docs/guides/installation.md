@@ -4,10 +4,65 @@ PBI-Scope is designed to run with Docker.
 
 ## Requirements
 
+Everything but Docker itself is installed inside the containers. The figures
+below are derived from a measured full build of all 26 source datasets (see
+[Benchmarking](../developer/benchmarking.md)); they are not guesses, but nor were
+they each re-tested on a smaller machine. "Our server" below means an Intel Xeon
+E5-2650 @ 2.00 GHz (16 physical / 32 logical cores), 377.8 GiB of RAM, ext4 on a
+mechanical hard disk — so the figures that depend on storage speed are a floor,
+and solid-state storage does better.
+
+**Software**
+
 - Docker 20.10+
 - Docker Compose 2+
-- 225+ GB free disk
-- 16 GB RAM minimum (32 GB recommended)
+- An NCBI e-mail address in `.env`; an NCBI API key is optional, free, and
+  raises the permitted request rate about tenfold
+
+### To build the database yourself
+
+| Resource | Minimum | Measured on our server | Notes |
+|---|---|---|---|
+| Processor cores (CPU) | 2 | 8 | Host-genome download runs alone and spends its time waiting for NCBI (12.9 h of a 16.7 h build), so extra cores do not shorten a first build much. |
+| RAM (memory) | **64 GB** | 82 GiB peak | The peak is several tasks running at once. The two largest single stages are the per-source data-profiling reports (52 GiB each) and building the protein sequence lookup table (37 GiB). Skipping the profiling reports brings the requirement to about 48 GB, but there is no configuration flag for that today — see the note below. |
+| Free disk space during the build | **420 GB** | 413 GiB peak | Downloads, per-source extracts and finished products coexist. Giving only the retained size makes the build fail late, after hours of downloading. |
+| Disk space kept afterwards | **280 GB** for everything; 146 GB without the local BLAST databases; 37 GB for the database and annotations only | 278 GiB | BLAST databases 132 GiB, merged sequence files and lookup tables 73 GiB, host genomes 36 GiB, GFF3 annotations 21 GiB, DuckDB database 16 GiB. |
+| Network | ~55 GB downloaded | 18.8 GB of source archives + 5,515 host genomes | A first build is mostly a bulk download. |
+| Time | ~17 h unattended | 16 h 43 min | Rebuilds that reuse the download cache and the 120-day host-resolution cache are far shorter; the database stages alone take minutes. |
+
+!!! warning "Disk space is the one that bites"
+    Host reference genomes live under `/data/intermediate/fasta/hosts` and are
+    **part of the product**, not scratch space. `/data/raw` and the per-source
+    extracts under `/data/intermediate` *other than* `fasta/hosts` can be
+    deleted after a successful build; deleting all of `/data/intermediate` would
+    remove every host genome and break phage-plus-host retrieval.
+
+!!! note "There is no switch for the profiling reports yet"
+    The per-source data-profiling reports (`reports/<feature>_report.html`) are
+    the single heaviest stage at 52 GiB of RAM, and they are listed in
+    `rule all`, where they also *trigger* the download and merge of the metadata
+    tables. Dropping them from `rule all` without also requesting the merged
+    files (`<feature>_merged_output`) would skip the metadata entirely, so this
+    is not a one-line change today. Making them opt-out through
+    `workflow/config/config.yaml` is recorded in
+    [Future Steps](../future-steps.md).
+
+### To use a database somebody else built
+
+Reading a finished build is far cheaper than making one — measured on the same
+server:
+
+| What you open | RAM (memory) | First-use cost |
+|---|---|---|
+| The DuckDB database only (metadata: filtering, counting, pair lists) | 0.7 GiB | under 2 s |
+| …plus phage sequences, via the lookup table | 1.4 GiB | one-off 69 s to read 1,327,915 entries |
+| …plus protein sequences, via the lookup table | 42.8 GiB | 17 min to read 70,523,353 entries |
+
+So metadata work and phage-sequence retrieval are comfortable on a laptop, and
+streamed training keeps RAM use flat however many pairs you iterate over. Bulk
+access to the 70.5 million protein sequences is the one demanding case: it wants
+a machine of the same class as the build machine, or the REST API, where one
+server holds the lookup table open and many clients share it.
 
 ## 1) Clone and configure
 
@@ -102,9 +157,15 @@ API is available at `http://localhost:8000`. See [API Reference](../api/overview
 - **Stable fallback**: Jupyter Lab on `http://localhost:8888` locally (`http://localhost:8886` on the server host via `docker-compose.yml:69` `8886:8888` → `ssh -L 8888:localhost:8886 user@server`). If you remapped the host port to `8887`, use `http://localhost:8887` / `ssh -L 8887:localhost:8887`.
 - **API**: Quick exploration and metadata lookups without loading the full package.
 
-## OOM caution
+## Running out of RAM
 
-For large joins/sequence retrieval, use chunked queries and avoid loading very large tables into memory in a single cell.
+If a notebook cell dies without a message, the operating system most likely
+stopped it for using too much RAM. For large joins and bulk sequence retrieval,
+query in chunks (`get_phage_host_pairs_iterator`, or the streaming dataset
+classes, both of which keep RAM use flat) rather than loading a very large table
+into a single variable. The one operation that genuinely needs a large machine
+is bulk access to the 70.5 million protein sequences, which holds a 42.8 GiB
+lookup table in RAM — see [Requirements](#requirements).
 
 ## Private data note
 

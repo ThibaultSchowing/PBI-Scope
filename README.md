@@ -64,7 +64,15 @@ Direct entry points:
 
 ## 🚀 Quick Start
 
-**It is as simple as this!** Only these few commands can get you started provided you have docker and docker compose installed and ~12 hours of building time. 
+**It is as simple as this!** Only these few commands can get you started provided you have docker and docker compose installed and ~12 hours of building time.
+
+**What you need to build it yourself** (measured on a full build — see
+[Requirements](https://thibaultschowing.github.io/PBI-Scope/guides/installation/#requirements)):
+2 processor cores, **64 GB of RAM**, **420 GB of free disk space** during the build and **280 GB
+kept** afterwards (146 GB without the local BLAST databases), ~55 GB downloaded, and about 17
+unattended hours — most of it waiting on NCBI, so a free NCBI API key helps far more than extra
+cores. **Using** a finished database is much lighter: 0.7 GB of RAM for metadata queries, 1.4 GB
+with phage sequences.
 
 ```bash
 git clone https://github.com/ThibaultSchowing/PBI-Scope.git

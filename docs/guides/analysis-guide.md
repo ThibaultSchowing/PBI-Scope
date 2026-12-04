@@ -146,10 +146,14 @@ Then open `http://localhost:8888` in your local browser.
 
 ---
 
-## OOM warning
+## Running out of RAM
 
-Large joins and sequence materialization can trigger out-of-memory errors.
-Use filtering, limits, and batch/iterator patterns.
+Large joins, and pulling many sequences into one variable, can exhaust the
+machine's RAM — the operating system then stops the process, usually without an
+error message in the notebook. Filter in SQL, pass `limit`, and use the
+iterator and streaming-dataset patterns, which keep RAM use flat however many
+records you read. For how much RAM each access path actually needs, see
+[Requirements](installation.md#requirements).
 
 ## Quick Python start
 

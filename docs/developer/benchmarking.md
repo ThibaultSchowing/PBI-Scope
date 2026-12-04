@@ -27,15 +27,15 @@ be reproduced on other hardware.
     sampler by hand, don't omit it, or the memory figure will be the Docker
     client's.
 
-!!! important "Three memory figures, and which one to quote"
+!!! important "Three RAM figures, and which one to quote"
     The sampler records all three because they differ by orders of magnitude
     and answer different questions. Measured on a real build of this project:
 
     | Figure | Source | Example | Means |
     |---|---|---|---|
     | Anonymous pages | `memory.stat` `anon` | 0.4 GiB | what the processes actually allocated |
-    | **Working set** | `memory.current` − `inactive_file` | **16.6 GiB** | the machine requirement — what `docker stats` shows |
-    | Charged | `memory.peak` | 106 GiB | includes page cache from writing hundreds of GB |
+    | **Working set** | `memory.current` − `inactive_file` | **16.6 GiB** | the machine's RAM requirement — what `docker stats` shows |
+    | Charged | `memory.peak` | 106 GiB | includes cached copies of the hundreds of GB written to disk |
 
     **Quote the working set.** The charged figure approaches the machine's RAM
     on any large build without the pipeline ever needing that much — it is only
@@ -43,9 +43,9 @@ be reproduced on other hardware.
     requirement by nearly an order of magnitude; quoting anonymous pages alone
     would understate what the host must have free.
 
-!!! important "Per-job peaks are not the machine's requirement"
+!!! important "Per-job peaks are not the machine's RAM requirement"
     A rule's `max_rss` is what one job used. With `--cores N` several jobs run
-    at once, so the memory a machine actually needs is the peak of the *sum* —
+    at once, so the RAM a machine actually needs is the peak of the *sum* —
     which only the sampler measures. Likewise, summing a rule's wall times
     gives the *work* it represents, not the elapsed time it occupied. The
     summary report states both and labels them.
@@ -124,7 +124,7 @@ path with computationally predicted hosts excluded (see
 ## What it costs to *use* a build
 
 Everything above measures the build. Users who install a release instead need a
-different number, and quoting the build's peak at them overstates the
+different number, and quoting the build's peak RAM at them overstates the
 requirement by two orders of magnitude. `measure_usage_memory.py` measures three
 **cumulative** stages against a finished product, read-only:
 
@@ -135,7 +135,7 @@ docker compose run --rm -v "$PWD/workflow/scripts/benchmarking:/bench:ro" \
 cp outputs/usage_memory.json pipeline_logs/benchmarks/runs/<id>/
 ```
 
-| Stage | What is open | Measured on the December 2026 build |
+| Stage | What is open | Peak RAM on the December 2026 build |
 |---|---|---|
 | `database` | DuckDB only: a count and a page of `phage_host_associations` | 0.7 GiB, under 2 s |
 | `phage_index` | and the merged phage FASTA's lookup table | 1.4 GiB, one-off 69 s for 1,327,915 entries |
@@ -146,8 +146,8 @@ separately: metadata work and phage-sequence retrieval fit on a laptop, while
 bulk protein access wants a machine of the same class as the build machine — or
 the REST API, where one server holds the table open and many clients share it.
 
-Peak memory is this process's own high-water mark, which never decreases, so the
-figures are totals and only make sense in this order. Running `--stage
+Peak RAM use is this process's own high-water mark, which never decreases, so
+the figures are totals and only make sense in this order. Running `--stage
 protein_index` alone gives the protein stage's own cost, which is lower than the
 total but not what a user experiences, since the database is open too.
 

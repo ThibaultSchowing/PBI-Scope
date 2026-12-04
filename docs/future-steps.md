@@ -108,6 +108,17 @@ This page outlines planned improvements and future development directions for th
 - Query optimization
 - Materialized views for common queries
 
+### Build Configuration
+
+- **Make the per-source data-profiling reports opt-out.** `reports/<feature>_report.html` is the
+  heaviest stage of the whole build at 52 GiB of RAM per task, and a user who only wants the
+  database and sequences does not need it — but the reports are listed in `rule all`, where they
+  also *trigger* the download and merge of the metadata tables, so removing them means also
+  requesting the `<feature>_merged_output` files. A `reports.enabled: true|false` key in
+  `workflow/config/config.yaml`, with `rule all` requesting the merged metadata either way, would
+  turn a 64 GB RAM requirement into a 48 GB one with a single setting. See
+  [Requirements](guides/installation.md#requirements).
+
 ### Private Data: Enrichment and Ingestion Experience
 
 Private sources are ingested with only the identifiers, host names and labels the user supplies, so
