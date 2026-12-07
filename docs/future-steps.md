@@ -5,9 +5,15 @@ This page outlines planned improvements and future development directions for th
 ## Docker Security Improvements
 
 ### User Management
-- Implement non-root user execution within containers
-- Add proper user permission management for data volumes
-- Configure read-only file systems where appropriate
+
+Compose already runs the pipeline and analysis services as the host user
+(`user: "${UID:-1000}:${GID:-1000}"`), which is what keeps the data volumes owned correctly. Still
+wanted:
+
+- A `USER` directive in the images themselves, so they are non-root by default even when run
+  directly with `docker run` rather than through compose
+- Configure read-only file systems where appropriate (the `api` service already mounts its data
+  read-only)
 
 ### Container Security
 - Integrate Docker Scout for vulnerability scanning
@@ -29,10 +35,13 @@ This page outlines planned improvements and future development directions for th
 ## CI/CD Pipeline Preparation
 
 ### Continuous Integration
-- Automated testing on pull requests
-- Code quality checks and linting
-- Documentation build verification
-- Container image build validation
+
+Already in place: the unit suite, the CI pipeline subset, the pipeline and API image builds and the
+`mkdocs --strict` build all run on every pull request to `main` (`.github/workflows/ci.yml` and
+`deploy-mkdocs.yml`). Still wanted:
+
+- Code quality checks and linting (ruff / black, currently run by hand)
+- Documentation link validation
 
 ### Continuous Deployment
 - Automated deployment to staging environment
@@ -41,9 +50,12 @@ This page outlines planned improvements and future development directions for th
 - Documentation deployment automation
 
 ### Quality Assurance
-- Integration tests for API endpoints
-- Database integrity tests
-- Performance regression testing
+
+The API endpoints and the database contract are both covered — `tests/test_api.py`,
+`scripts/ci_api_smoke.py` and the data-contract tests run against a real CI build, and
+`validate_db.py` reports on every build. Still wanted:
+
+- Performance regression testing — the benchmark harness measures a run but nothing compares runs
 - Documentation link validation
 
 ## Specialized Container Development
@@ -94,7 +106,15 @@ This page outlines planned improvements and future development directions for th
 ## Additional Features
 
 ### API Enhancements
-- Authentication and authorization (JWT, OAuth)
+
+API-key authentication exists (`PBI_API_KEY`, enforced on every non-exempt route) and long BLAST
+searches already run as asynchronous jobs. Still wanted:
+
+- Richer authentication and authorization (JWT, OAuth) for multi-user deployments
+- Serving private sequences: the `api` service mounts only `pbi-data:/data:ro`, so private phage and
+  host sequences are invisible over HTTP even when the database rows are there. Two lines of
+  `docker-compose.yml` fix it; it is left as a deployment decision because it widens what the API
+  exposes.
 - Rate limiting and quota management
 - Advanced query builder interface
 - GraphQL endpoint
@@ -110,26 +130,47 @@ This page outlines planned improvements and future development directions for th
 
 ### Build Configuration
 
-- **Make the per-source data-profiling reports opt-out.** `reports/<feature>_report.html` is the
-  heaviest stage of the whole build at 52 GiB of RAM per task, and a user who only wants the
-  database and sequences does not need it — but the reports are listed in `rule all`, where they
-  also *trigger* the download and merge of the metadata tables, so removing them means also
-  requesting the `<feature>_merged_output` files. A `reports.enabled: true|false` key in
-  `workflow/config/config.yaml`, with `rule all` requesting the merged metadata either way, would
-  turn a 64 GB RAM requirement into a 48 GB one with a single setting. See
-  [Requirements](guides/installation.md#requirements).
+The three items below are all about the same thing: a build currently costs 82 GiB of RAM and
+413 GiB of disk at peak because it always does everything. Most users want a subset, and each
+switch below removes a large, well-understood chunk of that cost.
+
+- **Replace the per-source data-profiling reports with a marker file.** `reports/<feature>_report.html`
+  is the heaviest stage of the whole build at 52 GiB of RAM per task — the profiling of ~50,000
+  sampled phages is what drives the peak — and the reports were only ever a convenient intermediate
+  check. They cannot simply be dropped, because they are listed in `rule all` where they also
+  *trigger* the download and merge of the metadata tables. The fix is to invert that: have `rule all`
+  request the `<feature>_merged_output` files directly and let the profiling stage write a cheap
+  `.done` marker (or a small summary, JSON or a few lines of text) instead of a full HTML profile.
+  A `reports.enabled: true|false` key in `workflow/config/config.yaml` would then make the HTML
+  opt-in rather than mandatory. This alone takes the build's memory requirement from 64 GB to 48 GB.
+  See [Requirements](guides/installation.md#requirements).
+
+- **A switch for building the BLAST databases.** The BLAST databases are **132.2 GiB of the 278 GiB
+  retained product** — by far the largest single item, and useless to anyone who only wants
+  metadata, sequences or machine-learning datasets. A `blast.enabled` key (default `true`, so
+  current behaviour is unchanged), with per-database granularity if it is cheap —
+  `blast.phages` / `blast.proteins` / `blast.hosts` — would let a build finish at 146 GiB. The local
+  host-range screening features must then fail with a clear message naming the switch, rather than
+  a missing-file error.
+
+- **A switch for the protein sequences, so a build can be DNA-only.** The protein side is the other
+  large cost: 70.5 million records, a 26.8 GiB BLAST database, and a protein lookup table that needs
+  **42.8 GiB of RAM and 17 minutes** to build when it is first used. A user studying genomes does not
+  need any of it. A `proteins.enabled` key (default `true`) should skip the protein downloads, the
+  protein merge, the protein index and the protein BLAST database, and the `pbi` package should
+  avoid materialising the protein lookup table unless a protein method is actually called —
+  reporting a clear "this build has no protein data" error otherwise. Worth measuring separately:
+  how much of the 82 GiB peak is protein handling, so the DNA-only requirement can be stated rather
+  than estimated.
 
 ### Private Data: Enrichment and Ingestion Experience
 
-Private sources are ingested with only the identifiers, host names and labels the user supplies, so
-private rows carry no sequence statistics at all (`fact_phages.Length` and `GC_content`, and
-`dim_hosts.Genome_Length`, are `NULL`) and none of the annotation that public records inherit from
-PhageScope. The sequences are present and retrievable, but anything that filters, sorts or samples on
-those fields — GC-difference-based negative sampling included — silently leaves private records out.
+Private sources are ingested with the identifiers, host names, labels and basic sequence statistics
+(length, GC content, contig count, measured at ingestion since v0.8.0), but none of the annotation
+that public records inherit from PhageScope: no gene calls, protein functions, lifestyle,
+completeness, terminators or tRNAs. Anything that filters or groups on those fields therefore
+leaves private records out.
 
-- **Compute basic metrics at ingestion.** Genome length, GC content, contig count: cheap, already
-  derivable from the files being validated, and enough to make private rows comparable with public
-  ones.
 - **A pleasant way to add features on the fly.** A declarative, opt-in enrichment step — "annotate
   these private sources with X" — rather than a hand-written script per dataset.
 - **Default to the tools PhageScope uses**, so private and public annotations are comparable rather

@@ -6,8 +6,9 @@ PBI-Scope builds one reproducible, queryable resource of phage–host data. It d
 data from [PhageScope](https://phagescope.deepomics.org/) (26 source databases, about 1.35 million
 phage records), adds your own private datasets if you have any, fetches a reference genome from NCBI
 RefSeq for each host, and stores the result as a DuckDB database plus indexed sequence files,
-gene annotations and BLAST databases. You query it from Python with the `pbi` package, or over a
-REST API. Everything runs in Docker on your own machine.
+gene annotations and BLAST databases. You query it from Python with the `pbi` package — which also
+streams datasets straight into model training at high throughput — or over a REST API, where one
+container holds the database and serves many clients. Everything runs in Docker on your own machine.
 
 ## Start here
 
@@ -27,7 +28,13 @@ REST API. Everything runs in Docker on your own machine.
 
 - **[`pbi` package](guides/pbi-package.md)**
 
-  Metadata, sequences, phage–host pairs, BLAST and annotations from Python.
+  Metadata, sequences, phage–host pairs, BLAST and annotations from Python — including
+  **high-performance dataset streaming** for machine learning.
+
+- **[REST API](api/overview.md)**
+
+  One container holds the database and serves **many clients** over HTTP, in any language.
+  Not the path for streaming machine-learning datasets — use the `pbi` package for that.
 
 </div>
 
