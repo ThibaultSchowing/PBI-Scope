@@ -22,10 +22,15 @@ from pbi import quick_connect
 # Connect to database (automatically uses correct paths in Docker)
 retriever = quick_connect()
 
-# Get database statistics
-stats = retriever.get_stats()
-print(f"Total phages: {stats['database']['phages']:,}")
+# Metadata queries only touch DuckDB: fast, and little memory
+refseq = retriever.get_phage_metadata("Source_DB = 'RefSeq'", limit=100)
 ```
+
+Nothing heavy happens until you ask for sequences: the phage index (~1.4 GB of RAM, about a minute)
+and the protein index (~43 GB, about 17 minutes) are loaded the first time a method needs them, and
+then kept. Measured costs are in [Installation → Requirements](installation.md#to-use-a-database-somebody-else-built).
+See notebook [`02_sequence_retrieval`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/02_sequence_retrieval.ipynb)
+for every method below run on a real build.
 
 ## Core Classes
 
@@ -65,7 +70,7 @@ dataset = neg_gen.generate_balanced_dataset(
 
 ### BlastSearcher
 
-For sequence similarity search against the pre-built BLAST databases (`phages`, `proteins`, `hosts`, `private`, `combined`). Databases are built by the pipeline (see [How It Works](how-it-works.md#pipeline-stages)) — searches fail if they have not been built yet.
+For sequence similarity search against the pre-built BLAST databases (`phages`, `proteins`, `hosts`, `private`, `combined`). Databases are built by the pipeline (see [How It Works](how-it-works.md#what-the-pipeline-does)) — searches fail if they have not been built yet.
 
 ```python
 from pbi import BlastSearcher
@@ -106,33 +111,33 @@ See notebook `09_blast_search.ipynb` for a full walkthrough, including protein s
 Get metadata for phages without retrieving sequences:
 
 ```python
-# Get all phage metadata
+# All phage metadata (about 1.35 million rows)
 metadata = retriever.get_phage_metadata()
 
 # Filter by source database
 phagesdb = retriever.get_phage_metadata("Source_DB = 'PhagesDB'", limit=1000)
 
 # Filter by lifestyle
-lytic_phages = retriever.get_phage_metadata("Lifestyle = 'Lytic'")
+virulent = retriever.get_phage_metadata("Lifestyle = 'virulent'", limit=1000)
 
 # Filter by completeness
-complete = retriever.get_phage_metadata("Completeness = 'Complete'")
+complete = retriever.get_phage_metadata("Completeness = 'Complete'", limit=1000)
 
 # Combine filters
-large_lytic = retriever.get_phage_metadata(
-    "Lifestyle = 'Lytic' AND Length > 100000"
+large_virulent = retriever.get_phage_metadata(
+    "Lifestyle = 'virulent' AND Length > 100000"
 )
 ```
 
 **Available Metadata Fields:**
-- `Phage_ID` - Unique identifier
-- `Source_DB` - Source database (RefSeq, GenBank, PhagesDB, etc.)
+- `Phage_ID` - Identifier — unique only together with `Source_DB`
+- `Source_DB` - Source database (`RefSeq`, `Genbank`, `PhagesDB`, `IMGVR`, `MetaVR`, …)
 - `Length` - Genome length in base pairs
 - `GC_content` - GC content percentage
 - `Taxonomy` - Taxonomic classification
-- `Completeness` - Genome completeness status
-- `Host` - Host organism name
-- `Lifestyle` - Temperate/Lytic/Unknown
+- `Completeness` - `Complete`, `High-quality`, `Medium-quality`, `Low-quality`, `Not-determined`
+- `Host` - Host name as given upstream (free text)
+- `Lifestyle` - `virulent` or `temperate`; some MetaVR records have `-` (no call) or `filtered`
 - `Cluster` - Cluster assignment
 - `Subcluster` - Subcluster assignment
 
@@ -184,17 +189,34 @@ phagesdb_pairs = retriever.get_phage_host_metadata(
 )
 
 # Filter by lifestyle
-lytic_pairs = retriever.get_phage_host_metadata("p.Lifestyle = 'Lytic'")
+virulent_pairs = retriever.get_phage_host_metadata("p.Lifestyle = 'virulent'", limit=1000)
 
 # Complex filters
 quality_pairs = retriever.get_phage_host_metadata(
     "p.Completeness = 'Complete' AND h.Assembly_Level = 'Complete Genome'"
 )
+
+# Only hosts given by the source database, not predicted by BLAST/DeepHost
+reported = retriever.get_phage_host_metadata(
+    host_evidence=["source_provided_unspecified"], limit=1000
+)
 ```
 
-**Available Fields:**
-- All phage metadata fields (prefixed with `Phage_`)
-- All host metadata fields (prefixed with `Host_`)
+In `where_clause`, `pha` is the association, `p` the phage and `h` the host.
+
+**Returned columns:** `Phage_ID`, `Host_ID`, `Phage_Source` (the phage's `Source_DB`),
+`Phage_Source_Type`, phage fields prefixed `Phage_` (`Length`, `GC`, `Taxonomy`, `Completeness`,
+`Lifestyle`, `Cluster`, `Subcluster`), host fields prefixed `Host_` (`Species`, `Strain`, `Assembly`,
+`Assembly_Level`, `Length`, `GC`, `RefSeq_Category`, `Source`), and `Host_Evidence` / `Host_Method`.
+
+### Filtering by host evidence
+
+About two thirds of the associations were predicted upstream (BLAST or DeepHost) rather than
+reported by the source. `host_evidence=` keeps only the kinds you list — `predicted`,
+`source_provided_unspecified`, `private_user_supplied`, `missing` — on `get_phage_host_metadata`,
+`get_phage_host_pairs`, `get_phage_host_pairs_iterator` and both dataset classes. `None` (the
+default) keeps everything. Read [Machine-learning datasets](machine-learning.md#1-choose-positives-by-evidence)
+before relying on it.
 
 ## Retrieving Sequences
 
@@ -228,9 +250,17 @@ proteins = retriever.get_protein_sequences(
     limit=100
 )
 
-# Get proteins for a specific phage
-proteins = retriever.get_protein_sequences_by_phage('NC_000866')
+# Get the proteins of one phage record
+proteins = retriever.get_protein_sequences(
+    "SELECT Protein_ID FROM dim_proteins "
+    "WHERE Phage_ID = 'NC_000866.4' AND Source_DB = 'RefSeq'"
+)
 ```
+
+!!! note
+    The first protein call loads the 70-million-record protein index (~43 GB of RAM, ~17 minutes).
+    `Protein_ID` values shared by IMG/VR and MetaVR are served from the IMG/VR copy; see
+    [Identifiers shared between sources](../database/overview.md#identifiers-shared-between-sources).
 
 ### Host Sequences
 
@@ -308,8 +338,9 @@ seq = retriever.get_host_sequence("GCF_000005845", contig_mode="concat")
 Get interaction pairs with both sequences and metadata:
 
 ```python
-# Get all pairs (default – returns full host genomes via contig concatenation)
-pairs = retriever.get_phage_host_pairs()
+# Always set a limit or a filter: each pair carries a whole host genome,
+# and there are over a million pairs
+pairs = retriever.get_phage_host_pairs(limit=100)   # full host genomes (contigs concatenated)
 
 # Full host genome even for fragmented (scaffold-level) assemblies
 pairs = retriever.get_phage_host_pairs(host_contig_mode="concat")
@@ -320,19 +351,11 @@ pairs = retriever.get_phage_host_pairs(
     limit=1000
 )
 
-# Filter by lifestyle
-pairs = retriever.get_phage_host_pairs("p.Lifestyle = 'Lytic'")
-
-# Filter by host assembly quality
+# Several filters, source-provided hosts only
 pairs = retriever.get_phage_host_pairs(
-    "h.Assembly_Level = 'Complete Genome'"
-)
-
-# Multiple filters + concatenated host genome
-pairs = retriever.get_phage_host_pairs(
-    "p.Lifestyle = 'Lytic' AND p.Length > 50000 AND h.Assembly_Level = 'Complete Genome'",
-    limit=5000,
-    host_contig_mode="concat",
+    "p.Lifestyle = 'virulent' AND p.Length > 50000 AND h.Assembly_Level = 'Complete Genome'",
+    limit=500,
+    host_evidence=["source_provided_unspecified"],
 )
 ```
 
@@ -354,10 +377,16 @@ for batch_df in retriever.get_phage_host_pairs_iterator(
 
 **Returned DataFrame includes:**
 - Sequences: `Phage_Sequence`, `Host_Sequence`
-- Metadata: `Phage_Source`, `Phage_Taxonomy`, `Phage_Completeness`, `Phage_Lifestyle`, 
-  `Phage_Cluster`, `Phage_Subcluster`, `Species_Name`, `Host_Assembly_Level`, 
-  `Host_RefSeq_Category`
+- Metadata: `Phage_Source`, `Phage_Source_Type`, `Phage_Taxonomy`, `Phage_Completeness`,
+  `Phage_Lifestyle`, `Phage_Cluster`, `Phage_Subcluster`, `Species_Name`, `Host_Assembly_Level`,
+  `Host_RefSeq_Category`, `Host_Evidence`, `Host_Method`
 - Metrics: `Phage_Length`, `Phage_GC`, `Host_Length`, `Host_GC`
+
+Pairs whose phage or host sequence cannot be found are dropped with a warning. Note that the
+species column is `Species_Name` here but `Host_Species` in `get_phage_host_metadata`.
+
+For more pairs than fit in memory, or to feed PyTorch, use the streaming datasets — see
+[Machine-learning datasets](machine-learning.md#4-feed-sequences-to-a-model).
 
 ## Exporting Data
 
@@ -376,9 +405,20 @@ write_fasta(proteins_df, "output_proteins.fasta", id_col='Protein_ID')
 ```
 
 The REST API can also return FASTA directly — `POST /phages/fasta` and `POST /proteins/fasta`
-with a `phage_ids` / `protein_ids` list (see [REST API](api/overview.md)).
+with a `phage_ids` / `protein_ids` list (see [REST API](../api/overview.md)).
 
 ## Database Statistics
+
+Counts are one SQL query away and cost nothing:
+
+```python
+retriever.conn.execute("""
+    SELECT Source_DB, COUNT(*) AS phages FROM fact_phages GROUP BY 1 ORDER BY 2 DESC
+""").fetchdf()
+```
+
+`get_stats()` also reports how many records each FASTA index holds, and to do so it **loads both
+indexes — including the ~43 GB protein index**. Call it only when you need those numbers:
 
 ```python
 stats = retriever.get_stats()
@@ -405,7 +445,7 @@ SELECT Phage_ID
 FROM fact_phages 
 WHERE Length > 50000 
   AND GC_content BETWEEN 40 AND 60
-  AND Lifestyle = 'Lytic'
+  AND Lifestyle = 'virulent'
   AND Source_DB IN ('PhagesDB', 'RefSeq')
 """
 phages = retriever.get_phage_sequences(query)
@@ -414,12 +454,15 @@ phages = retriever.get_phage_sequences(query)
 query = """
 SELECT p.Protein_ID
 FROM dim_proteins p
-JOIN fact_phages ph ON p.Phage_ID = ph.Phage_ID
+JOIN fact_phages ph ON p.Phage_ID = ph.Phage_ID AND p.Source_DB = ph.Source_DB
 WHERE p.Molecular_weight > 50000
   AND ph.Source_DB = 'PhagesDB'
 """
 proteins = retriever.get_protein_sequences(query)
 ```
+
+Join on `(Phage_ID, Source_DB)` whenever a query crosses tables: joining on `Phage_ID` alone pairs
+the IMG/VR and MetaVR copies of 22,720 shared identifiers with each other.
 
 ## Working with DataFrames
 
@@ -432,8 +475,8 @@ import pandas as pd
 phages = retriever.get_phage_metadata()
 
 # Filter and analyze
-lytic = phages[phages['Lifestyle'] == 'Lytic']
-print(f"Average length of lytic phages: {lytic['Length'].mean():.0f} bp")
+virulent = phages[phages['Lifestyle'] == 'virulent']
+print(f"Average length of virulent phages: {virulent['Length'].mean():.0f} bp")
 
 # Group by source
 by_source = phages.groupby('Source_DB').agg({
@@ -506,25 +549,19 @@ import pandas as pd
 # Connect
 retriever = quick_connect()
 
-# Get statistics
-stats = retriever.get_stats()
-print(f"Database contains {stats['database']['phages']:,} phages")
+# Explore phage metadata: let DuckDB count
+print(retriever.conn.execute(
+    "SELECT Source_DB, Lifestyle, COUNT(*) AS n FROM fact_phages GROUP BY ALL ORDER BY n DESC"
+).fetchdf())
 
-# Explore phage metadata
-phages = retriever.get_phage_metadata()
-print(f"\nSource distribution:")
-print(phages['Source_DB'].value_counts())
-
-print(f"\nLifestyle distribution:")
-print(phages['Lifestyle'].value_counts())
-
-# Get high-quality phage-host pairs
+# Get high-quality phage-host pairs with source-provided hosts
 pairs = retriever.get_phage_host_pairs(
     where_clause="""
-        p.Completeness = 'Complete' 
-        AND p.Lifestyle = 'Lytic'
+        p.Completeness = 'Complete'
+        AND p.Lifestyle = 'virulent'
         AND h.Assembly_Level = 'Complete Genome'
     """,
+    host_evidence=["source_provided_unspecified"],
     limit=1000
 )
 
@@ -554,5 +591,5 @@ retriever.help()
 
 - See [Machine Learning Guide](machine-learning.md) for ML dataset preparation
 - See [Analysis Guide](analysis-guide.md) for Jupyter notebook usage
-- Check example notebooks in the `notebooks/` directory
+- Find a worked example on the [Notebooks](../notebooks.md) page
 - Refer to the [Database Schema](../database/overview.md) for available tables and fields

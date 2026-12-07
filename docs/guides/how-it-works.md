@@ -1,83 +1,91 @@
-# How PBI-Scope Works
+# How PBI-Scope works
 
-PBI-Scope orchestrates a full phage-host data pipeline using Snakemake and Docker.
+PBI-Scope downloads public phage data from [PhageScope](https://phagescope.deepomics.org/), adds
+any private datasets you supply, fetches a reference genome from NCBI RefSeq for each host, and
+builds one queryable product from all of it: a DuckDB database for metadata, indexed FASTA files
+for sequences, GFF3 annotations and BLAST databases. Everything runs in Docker, and every build
+records what went into it.
 
-## Data inputs
+## Three containers, one data volume
 
-- **Public phage input**: PhageScope exports
-- **Optional private input**: `private_data/<Source_DB>/`
-- **Host genome source**: NCBI RefSeq
+| Service | Does | You use it for |
+|---|---|---|
+| `pipeline` | builds the data product (Snakemake) | running a build — once, then after upstream updates |
+| `analysis` | Jupyter Lab / VS Code with the `pbi` package | notebooks, scripts, model training — **the main interface** |
+| `api` | REST API over the same data | quick lookups, other languages, several users sharing one machine |
 
-## Public-data pinning configuration
+All three mount the named volume `pbi-data`, so the build is written once and read by everyone.
+Pipeline logs and reports go to `./pipeline_logs`, analysis outputs to `./outputs`. An optional
+`n8n` container shows the API driving automated workflows ([n8n](n8n-integration.md)). You can
+also add containers of your own, in R or anything else that reads DuckDB
+([Custom Containers](custom-containers.md)).
 
-`workflow/config/config.yaml` includes:
+## What the pipeline does
 
-- `public_data_provider.*` (`name`, `release`, `snapshot_date`, `schema_profile`, `api_base_url`, `provenance_mode`)
-- `public_data_provenance.*` controls (`require_release_or_snapshot`, checksum/header capture, schema-mismatch behavior, and manifest output paths)
+`workflow/Snakefile` includes one module per stage:
 
-The current profile is `phagescope_v2` (PhageScope 2.0, 26 sources; in use since the 2026-07-05 snapshot). The profile is a label recorded with every downloaded file and the run, so a build states which upstream schema generation it was made from; changes of layout within a profile are caught by the per-file `schema_fingerprint`.
+| Stage | Module | What happens |
+|---|---|---|
+| 1. Public data | `phagescope.smk` | download metadata, genomes, proteins and feature tables for 26 PhageScope sources; record a provenance sidecar for every file |
+| 2. Annotations | `gff3.smk` | download and index the GFF3 gene annotations |
+| 3. Host evidence | `provenance.smk` | reconcile each phage's host with PhageScope's host-provenance snapshot: predicted (BLAST / DeepHost) or source-provided |
+| 4. Sequences | `sequences.smk` | merge per-source FASTA into one phage and one protein file, and index them |
+| 5. Hosts | `hosts.smk` | parse the free-text `Host` field, resolve each host to an NCBI assembly, download the genomes |
+| 6. Database | `database.smk` | merge metadata under the schema contracts, build and optimise DuckDB, write the validation report |
+| 7. BLAST | `blast.smk` | build five BLAST databases: phages, proteins, hosts, private, combined |
 
-## Data provenance
+**Private data** in `private_data/<Source_DB>/` are validated source by source and ingested
+alongside the public data when valid; see [Private Data Ingestion](private-data-ingestion.md).
+`benchmarking.smk` only names where per-step resource measurements are written
+([Benchmarking](../developer/benchmarking.md)).
 
-During each public file download, PBI-Scope writes a sidecar record with:
+!!! warning "The first build takes about 17 hours — it is not stalled"
+    The measured build took 16 h 43 min, 13 h of it downloading host genomes from NCBI one by one,
+    and needed up to 420 GB of free disk space. BLAST database building also runs for a long time
+    with little output. Later runs reuse what is already downloaded. Full figures in
+    [Installation → Requirements](installation.md#requirements).
 
-- source URL and local path
-- retrieval timestamp, file size
-- optional checksum (`sha256`) and HTTP headers (`ETag`, `Last-Modified`)
-- detected tabular columns + schema fingerprint
-- status/error message
+## What you get
 
-Sidecars are consolidated into:
+| Output | Holds |
+|---|---|
+| `phage_database_optimized.duckdb` | all metadata: phages, proteins, hosts, associations, annotations, provenance — [Database](../database/overview.md) |
+| `all_phages.fasta`, `all_proteins.fasta` (+ indexes) | every public sequence, one random-access file each |
+| `host_fasta_mapping.json` | host ID → host genome FASTA |
+| `private_phage_mapping.json` | private phage sequences, when private data are present |
+| `gff3/`, `gff3_index.json` | gene annotations, one seek per phage |
+| `blast_db/` | the five BLAST databases |
+| `pipeline_logs/` | logs, HTML reports and provenance manifests — [Pipeline Logs](logging.md) |
 
-- `pipeline_logs/csv/public_data_manifest.json/.csv`
-- `pipeline_logs/csv/pipeline_run_provenance.json/.csv`
+Host genomes are kept as individual FASTA files rather than in DuckDB: they are large and only ever
+read whole, so a mapping file is enough.
 
-These are loaded into DuckDB tables `dataset_provenance` and `pipeline_run_provenance`. The database also carries `database_build_provenance`, one row describing the build that wrote the database file itself (its `git_commit`, `pbi_version`, timestamp and host-provenance snapshot) — which differs from `pipeline_run_provenance` after a partial rebuild. Quick checks:
+## What a build records about itself
+
+Every public file downloaded gets a sidecar with its URL, retrieval time, size, SHA-256, HTTP
+`ETag` / `Last-Modified`, detected columns and a schema fingerprint. These are consolidated into
+`pipeline_logs/csv/public_data_manifest.csv` and loaded into the database with the run's own record:
+
+| Table | One row per | Answers |
+|---|---|---|
+| `dataset_provenance` | downloaded file | was this input complete, and is it the same as last time? |
+| `pipeline_run_provenance` | pipeline run | which provider release and snapshot date, which `pbi_version` and `git_commit` |
+| `database_build_provenance` | database file | which code wrote *this* database (differs after a partial rebuild) |
+| `dim_host_provenance` | public phage record | the upstream evidence behind its host |
 
 ```sql
 SELECT status, COUNT(*) FROM dataset_provenance GROUP BY status;
-SELECT provider_release, provider_snapshot_date FROM pipeline_run_provenance;
-SELECT database_build_timestamp, git_commit, pipeline_run_timestamp FROM database_build_provenance;
+SELECT provider_release, provider_snapshot_date, pbi_version, git_commit FROM pipeline_run_provenance;
+SELECT database_build_timestamp, git_commit FROM database_build_provenance;
 ```
 
-**Private-data diagnostics**: private datasets are validated source-by-source. Only `is_valid: true` sources are ingested. Check `private_data/private_manifest.json` for skipped sources and validation errors.
+The upstream snapshot is pinned in `workflow/config/config.yaml` under `public_data_provider`
+(currently profile `phagescope_v2`, snapshot 2026-07-05). Notebook
+[`06_reproducibility`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/06_reproducibility.ipynb)
+walks through all of it and re-hashes the inputs.
 
-## Pipeline stages
+## Next
 
-```text
-workflow/Snakefile
-   |
-   +-- phagescope.smk  -> download public phage metadata/FASTA + provenance manifests
-   +-- database.smk    -> merge metadata + build/optimize DuckDB
-   +-- sequences.smk   -> build/index phage & protein FASTA
-   +-- hosts.smk       -> parse host fields, resolve assemblies, download host FASTA
-   +-- gff3.smk        -> download/index phage GFF3 annotations
-   +-- blast.smk       -> build BLAST databases (phages, proteins, hosts, private, combined)
-```
-
-When private source folders are present, validation and private mapping preparation run automatically before final outputs are finalized.
-
-!!! warning "First run is slow — this is expected"
-    Downloading, host resolution, file merging, and BLAST database building are **time-consuming tasks** on the first execution (often 10+ hours). The pipeline may seem stalled — in particular, the `makeblastdb` / BLAST database building step is just long — but it is processing large genomic files. Monitor progress via the Snakemake logs. Subsequent runs reuse cached data and complete significantly faster.
-
-## Main outputs
-
-- `phage_database_optimized.duckdb`
-- `all_phages.fasta(.fai)`
-- `all_proteins.fasta(.fai)`
-- `host_fasta_mapping.json`
-- `private_phage_mapping.json` (if private sources exist)
-- GFF3 annotations + index (`gff3/`, `gff3_index.json`)
-- `blast_db/` — BLAST databases (phages, proteins, hosts, private, combined)
-- `public_data_manifest.json/.csv` (public-source provenance)
-- `pipeline_run_provenance.json/.csv` (run-level provider pinning)
-- reports and logs
-
-## Access model
-
-- **Primary**: `pbi` package in the analysis container
-- **REST API**: metadata queries, sequence retrieval, SQL exploration, and BLAST search/jobs; it can be used by custom HTTP workflows such as n8n (see [API Reference](../api/overview.md) and the [optional n8n example](n8n-integration.md))
-
-## Why host data is handled outside DuckDB
-
-Host genomes are large and variable; they are stored as individual FASTA files and mapped through JSON/CSV link files for efficient retrieval.
+- [Installation](installation.md) — requirements and the first build
+- [Notebooks](../notebooks.md) — find the worked example for your question
+- [`pbi` package](pbi-package.md) or [REST API](../api/overview.md) — the two ways in

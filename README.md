@@ -56,7 +56,8 @@ Direct entry points:
 
 - **Home**: https://thibaultschowing.github.io/PBI-Scope/
 - **Installation**: https://thibaultschowing.github.io/PBI-Scope/guides/installation/
-- **Story (one-read walkthrough)**: https://thibaultschowing.github.io/PBI-Scope/guides/storytelling/
+- **How it works**: https://thibaultschowing.github.io/PBI-Scope/guides/how-it-works/
+- **Notebooks (which one answers your question)**: https://thibaultschowing.github.io/PBI-Scope/notebooks/
 - **Private data handling**: https://thibaultschowing.github.io/PBI-Scope/guides/private-data-ingestion/
 - **Analysis container**: https://thibaultschowing.github.io/PBI-Scope/guides/analysis-guide/
 

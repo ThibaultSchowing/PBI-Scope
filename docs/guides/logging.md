@@ -1,4 +1,4 @@
-# Pipeline Logs Reference
+# Pipeline logs
 
 All files produced by the PBI-Scope pipeline that are useful for monitoring and post-run analysis are written under **`pipeline_logs/`** (bind-mounted from `./pipeline_logs` in the repository root to `/pipeline-logs` inside the container).
 
@@ -9,6 +9,16 @@ The directory is organised into three sub-directories:
 | `logs/` | Plain-text and CSV logs emitted during rule execution |
 | `reports/` | HTML validation reports and the host-status summary CSV |
 | `csv/` | Intermediate CSV/JSON data files useful for log analysis |
+
+!!! tip "Let notebook 00 read them for you"
+    [`00_pipeline_logs`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/00_pipeline_logs.ipynb)
+    parses these files, cross-checks the numbers different steps report, and flags disagreements.
+    The [quick-reference table](#quick-reference-table) at the end lists every file and the rule
+    that writes it.
+
+!!! warning "Back up `pipeline_logs/` before re-running the pipeline"
+    Snakemake deletes a rule's outputs before running it again, so a rebuild replaces the previous
+    run's logs, reports and CSVs.
 
 > **Local runs (without Docker)** — the `PBI_LOGS_DIR` environment variable controls where these files land.  When unset, the Snakefile falls back to the value of `PBI_DATA_DIR` (default: `data/`), so the same relative paths appear under `data/` instead of `pipeline_logs/`.
 
@@ -309,7 +319,7 @@ Key columns:
 | `Resolution_Source` | `accession_in_host_field` / `species_to_taxid_to_assembly` / `fallback` |
 | `Confidence` | Float 0–1 |
 | `Assembly_Level` | `Complete Genome` / `Chromosome` / `Scaffold` / `Contig` |
-| `Ambiguous` | `True` when multiple equally-plausible hits exist |
+| `Ambiguous` | reserved; currently always `False` — see the note below |
 
 ```python
 import pandas as pd
@@ -317,10 +327,15 @@ assemblies = pd.read_csv("pipeline_logs/csv/phage_host_assemblies.csv")
 
 # Resolution source distribution
 print(assemblies["Resolution_Source"].value_counts())
-
-# Ambiguous resolutions
-print(assemblies[assemblies["Ambiguous"] == True][["Phage_ID", "Host_Token", "Ambiguity_Reason"]])
 ```
+
+!!! note "Ambiguity is not detected yet"
+    Each host token is resolved to its single best-ranked assembly, so `Ambiguous` is never set and
+    discarded alternatives are not kept. The "Name is ambiguous (multiple taxa)" lines in
+    `host_download.log` are part of a generic list of possible causes printed when *no* assembly is
+    found — they do not report a detected ambiguity. `Confidence` measures how the host string was
+    parsed, not how good the evidence for the host is; for that, use `Host_Evidence`
+    ([Host Resolution](../database/host-resolution.md#host-evidence-provenance)).
 
 ---
 
@@ -330,13 +345,8 @@ print(assemblies[assemblies["Ambiguous"] == True][["Phage_ID", "Host_Token", "Am
 
 Persistent JSON cache mapping host tokens to their resolved NCBI assembly accessions.  Reused across reruns when `reuse_host_resolution_cache: true` (the default), so expensive NCBI taxonomy/assembly lookups are not repeated for tokens that have already been resolved.
 
-To force a full re-resolution pass (ignoring this cache):
-
-```bash
-snakemake --cores 4 --use-conda \
-  --forcerun download_host_genomes \
-  --config reuse_host_resolution_cache=false
-```
+A cache file older than 120 days is ignored and every token is resolved again. To force that
+sooner, delete the file or see [Command reference](../reference/commands.md#running-the-pipeline).
 
 The cache is a plain JSON object and can be inspected or edited manually if needed.
 

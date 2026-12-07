@@ -1,6 +1,6 @@
 # API Reference
 
-**Version: 0.6.0**
+The API reports the same version as the `pbi` package (`GET /` or `/openapi.json`).
 
 The PBI-Scope REST API provides a lightweight interface for querying the phage-host database without loading the full `pbi` package locally. It runs as a separate Docker service (`api`) and communicates with the same data volume as the analysis container.
 

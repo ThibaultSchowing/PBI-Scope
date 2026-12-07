@@ -9,7 +9,7 @@ PBI-Scope can ingest private sources from `private_data/` in addition to public 
     After adding, removing, or modifying private data sources, you **must** delete the manifest file to force the pipeline to re-scan your data:
 
     ```bash
-    docker exec <container_name> rm /private-data/private_manifest.json
+    rm private_data/private_manifest.json      # on the host; /private-data/… inside the containers
     ```
 
     Without this step, the pipeline will reuse the cached manifest and your changes will be ignored.
@@ -50,7 +50,7 @@ When you do not have host genomes, use **phage-only mode**. Set `Host_ID` and `H
 | `Host_ID` | Host identifier (`unknown` when no host is available) |
 | `Host_name` | Host species name (`unknown` when no host is available) |
 | `Source_DB` | Must match the source directory name exactly |
-| `interaction` | Either `temperate` or `virulent` |
+| `interaction` | Interaction label, free text (lower-cased on ingestion). Use `virulent` / `temperate` to match the public `Lifestyle` values, or your own labels — including explicit negatives such as `no_infection` |
 
 Any additional columns are stored as entity attributes.
 
@@ -128,10 +128,30 @@ gc = 100 * (seq.upper().count('G') + seq.upper().count('C')) / length
 Be aware of the consequence: a query that filters or orders on `Length` or `GC_content`, and
 GC-difference-based negative sampling, exclude private records without saying so.
 
+The label is stored as the phage's `Lifestyle` in `fact_phages` and as `interaction` in
+`private_interactions`. Every private association has `Host_Evidence = 'private_user_supplied'`, so
+`host_evidence=["private_user_supplied"]` selects exactly your pairs.
+
+!!! warning "Every private row becomes an association, whatever its label"
+    `phage_host_associations` lists each private `(Phage_ID, Host_ID)` pair as a recorded
+    interaction, without looking at `interaction`. A pair you labelled as a negative therefore
+    appears among the positives of `get_phage_host_pairs`, and the negative generators will never
+    propose it. To use private negatives, read the label from `private_interactions.interaction` (or
+    `Phage_Lifestyle` in the returned pairs) and split on it yourself.
+
 ## Output mappings
 
 - `private_phage_mapping.json` routes private phage retrieval
 - `host_fasta_mapping.json` includes host paths (public + private)
+
+Private sequences are read from `private_data/` itself, which is mounted into the `pipeline` and
+`analysis` containers only. The REST API therefore answers metadata queries about private phages but
+returns `404` for their sequences; notebook
+[`08_api_client`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/08_api_client.ipynb)
+shows the compose change that enables it. Notebooks
+[`02_sequence_retrieval`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/02_sequence_retrieval.ipynb)
+and [`09_blast_search`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/09_blast_search.ipynb)
+use the bundled `test_private` source.
 
 ## Logs
 
@@ -150,4 +170,4 @@ This manifest explicitly lists:
 
 For provenance/version-pinning details and public-source diagnostics, see:
 
-- [How It Works](how-it-works.md#data-provenance)
+- [How It Works](how-it-works.md#what-a-build-records-about-itself)

@@ -54,6 +54,9 @@ Dataset construction for machine learning, with the methodological traps measure
   reappearing as negatives
 
 ### 📦 `04_data_release_exploration.ipynb` — Data Release Exploration
+> ⚠️ **Out of date.** The release layout changed after this notebook was written; it will be updated
+> with the next data release and is the one notebook committed with failing cells.
+
 Standalone release-consumer notebook distributed alongside the Zenodo data release (no PBI package required — only `duckdb` and `pandas`):
 - Structured introduction: purpose, expected inputs, requirements
 - Connect to the DuckDB database in read-only mode and verify all tables

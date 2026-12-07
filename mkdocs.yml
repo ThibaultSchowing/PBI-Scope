@@ -35,13 +35,13 @@ nav:
   - Home: index.md
   - Getting Started:
       - Installation: guides/installation.md
-      - Story (One Read): guides/storytelling.md
       - How It Works: guides/how-it-works.md
+      - Notebooks: notebooks.md
   - Guides:
+      - PBI Package: guides/pbi-package.md
+      - Machine-Learning Datasets: guides/machine-learning.md
       - Analysis Container: guides/analysis-guide.md
       - Building Custom Containers: guides/custom-containers.md
-      - PBI Package: guides/pbi-package.md
-      - Machine Learning: guides/machine-learning.md
       - Private Data Ingestion: guides/private-data-ingestion.md
       - Pipeline Logs: guides/logging.md
       - Docker Guide: guides/docker-guide.md

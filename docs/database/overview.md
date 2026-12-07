@@ -21,8 +21,10 @@ Figures from the 2026-12 build (public sources plus the five-record synthetic `t
 
 Fewer sequences than records is expected: sequences are stored once per identifier, see
 [Identifiers shared between sources](#identifiers-shared-between-sources). Notebook
-`00_pipeline_logs.ipynb` reconciles every count on this page from the build's logs, and
-`01_database_exploration.ipynb` walks through the structure below.
+[`00_pipeline_logs`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/00_pipeline_logs.ipynb)
+reconciles every count on this page from the build's logs, and
+[`01_database_exploration`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/01_database_exploration.ipynb)
+walks through the structure below.
 
 ## Core structure
 
@@ -54,7 +56,7 @@ dim_antimicrobial_resistance_genes ------------------+
 VIEW phage_host_associations (Phage_ID, Source_DB, Host_ID, Host_Evidence, Host_Method)
         └── Host_ID ──> dim_hosts ── Assembly_Accession ──> dim_assembly_metadata
 
-dataset_provenance, pipeline_run_provenance,     (build identity; see notebook 06)
+dataset_provenance, pipeline_run_provenance,     (build identity; see notebook 06_reproducibility)
 database_build_provenance
 private_interactions, private_phage_host_associations, private_entity_attributes
 ```
