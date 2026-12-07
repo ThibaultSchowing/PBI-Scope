@@ -298,7 +298,12 @@ class TestPhageGenomeEndpoint:
     def test_nonexistent_phage(self, retriever):
         client = _make_test_client(retriever)
         resp = client.get("/phage/NONEXISTENT/genome")
-        assert resp.status_code == 404 or resp.status_code == 500
+        assert resp.status_code == 404
+
+    def test_invalid_order_is_400(self, retriever):
+        client = _make_test_client(retriever)
+        resp = client.get("/phage/phage_001/genome?order=bogus")
+        assert resp.status_code == 400
 
 
 class TestHostGenomeEndpoint:
@@ -678,3 +683,108 @@ class TestSequenceHelpers:
     def test_to_fasta_on_an_empty_frame(self):
         from api.app import _to_fasta
         assert _to_fasta(pd.DataFrame(), 'Phage_ID') == ''
+
+
+class TestStartupAndPagingContract:
+    """Behaviour added after the REST API was checked against the 2026-12 build."""
+
+    def test_health_reports_sequence_readiness(self, retriever):
+        client = _make_test_client(retriever)
+        data = client.get("/health").json()
+        assert data["sequences_ready"] is True
+
+    def test_health_without_database(self):
+        import api.app as app_module
+        from fastapi.testclient import TestClient
+        saved = app_module.retriever
+        try:
+            app_module.retriever = None
+            data = TestClient(app_module.app).get("/health").json()
+        finally:
+            app_module.retriever = saved
+        assert data["sequences_ready"] is False
+
+    @pytest.mark.parametrize("param", ["host_contig_mode", "phage_contig_mode"])
+    def test_pairs_reject_unsupported_contig_modes(self, retriever, param):
+        client = _make_test_client(retriever)
+        resp = client.get(f"/phage-host-pairs?{param}=list")
+        assert resp.status_code == 400
+        assert param in resp.json()["detail"]
+
+    def test_pairs_report_requested_and_skipped(self, retriever):
+        client = _make_test_client(retriever)
+        resp = client.get("/phage-host-pairs?limit=10")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["requested"] >= data["rows"]
+        assert data["skipped"] == data["requested"] - data["rows"]
+
+    def test_metadata_offset_pages_differ(self, retriever):
+        client = _make_test_client(retriever)
+        page = lambda off: client.get(
+            "/phage-metadata",
+            params={"where": f"1=1 ORDER BY Phage_ID LIMIT 1 OFFSET {off}", "limit": 1},
+        ).json()["data"]
+        first, second = page(0), page(1)
+        assert len(first) == len(second) == 1
+        assert first[0]["Phage_ID"] != second[0]["Phage_ID"]
+
+    def test_limit_in_where_is_honoured_without_a_limit_param(self, retriever):
+        client = _make_test_client(retriever)
+        resp = client.get("/phage-metadata", params={"where": "1=1 ORDER BY Phage_ID LIMIT 1"})
+        assert resp.status_code == 200
+        assert resp.json()["rows"] == 1
+
+    def test_explicit_limit_overrides_where_limit(self, retriever):
+        client = _make_test_client(retriever)
+        resp = client.get("/phage-metadata", params={"where": "1=1 ORDER BY Phage_ID LIMIT 1", "limit": 2})
+        assert resp.json()["rows"] == 2
+
+    def test_where_limit_above_the_cap_is_400(self, retriever):
+        client = _make_test_client(retriever)
+        resp = client.get("/phage-metadata", params={"where": "1=1 LIMIT 100000000"})
+        assert resp.status_code == 400
+
+    def test_unknown_host_genome_is_404(self, retriever):
+        client = _make_test_client(retriever)
+        resp = client.get("/host/NOT_A_HOST/genome")
+        assert resp.status_code in (404, 503)
+
+
+class TestIndexStillLoading:
+    """While the background thread reads an index, requests needing it must
+    answer 503 at once: waiting inside an async handler froze the whole API."""
+
+    @staticmethod
+    def _loading(retriever, phage=True, protein=False):
+        import threading
+        retriever._load_thread = threading.Thread(target=lambda: None)
+        retriever._loading_complete.clear()
+        retriever.index_status = lambda: {"phage": phage, "protein": protein}
+        return retriever
+
+    def test_protein_request_gets_503_with_retry_after(self, retriever):
+        client = _make_test_client(self._loading(retriever))
+        resp = client.post("/proteins", json={"protein_ids": ["x"]})
+        assert resp.status_code == 503
+        assert resp.headers.get("retry-after") == "60"
+        assert "protein" in resp.json()["detail"]
+
+    def test_stats_waits_for_no_index(self, retriever):
+        client = _make_test_client(self._loading(retriever))
+        assert client.get("/stats").status_code == 503
+
+    def test_phage_requests_served_once_phage_index_is_open(self, retriever):
+        client = _make_test_client(self._loading(retriever, phage=True, protein=False))
+        assert client.get("/phage/phage_001/sequence").status_code == 200
+
+    def test_phage_request_503_while_phage_index_loads(self, retriever):
+        client = _make_test_client(self._loading(retriever, phage=False, protein=False))
+        assert client.get("/phage/phage_001/sequence").status_code == 503
+
+    def test_metadata_and_health_still_answer(self, retriever):
+        client = _make_test_client(self._loading(retriever))
+        assert client.get("/phage-metadata?limit=1").status_code == 200
+        health = client.get("/health").json()
+        assert health["sequences_ready"] is False
+        assert health["indexes_loaded"] == {"phage": True, "protein": False}

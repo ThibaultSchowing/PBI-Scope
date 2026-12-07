@@ -55,9 +55,17 @@ client.close()
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/health` | Health check |
-| GET | `/stats` | Database statistics (row counts for all tables) |
+| GET | `/health` | Health check; `sequences_ready` and `indexes_loaded` say whether the sequence indexes have finished loading |
+| GET | `/stats` | Row counts (phages, proteins, hosts, associations) and indexed-sequence counts; `503` until the indexes are loaded |
 | GET | `/tables` | List all tables and views |
+
+!!! note "Startup"
+    The API answers within seconds of starting, but the sequence indexes load in the background —
+    on a full build the phage index takes about 15 seconds, the protein index about 17 minutes and
+    43 GB of RAM. Metadata, SQL, GFF3 and BLAST requests are served from the start. A request that
+    needs an index still loading (protein sequences, `/stats`) answers **`503` with a `Retry-After`
+    header** instead of waiting; `/health` reports `sequences_ready` and, per index,
+    `indexes_loaded`.
 
 ### Metadata Queries
 
@@ -344,16 +352,36 @@ client.close()
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `where` | string | — | SQL WHERE clause (validated for safety) |
-| `limit` | int | 100 | Maximum rows returned |
+| `where` | string | — | SQL WHERE conditions, optionally followed by `ORDER BY … LIMIT … OFFSET …` (validated for safety) |
+| `limit` | int | 1000 | Maximum rows returned (1–100,000). It replaces a `LIMIT` written in `where` but keeps its `OFFSET`; when omitted, a `LIMIT` in `where` applies instead of the default |
+| `host_evidence` | string, repeatable | — | Phage–host endpoints only: keep pairs with these evidence values |
+
+**Paging.** Put a deterministic order and the offset in `where` and the page size in `limit`:
+`where=Source_DB = 'RefSeq' ORDER BY Phage_ID LIMIT 500 OFFSET 1000` (adding `limit=500` changes nothing). Without an
+`ORDER BY`, pages are not guaranteed to be disjoint.
+
+### `/phage-host-pairs`
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `host_contig_mode` | string | `concat` | `concat` (all contigs joined) or `first`; anything else is `400` |
+| `phage_contig_mode` | string | `first` | `first` or `concat` |
+
+The response carries `rows` (pairs returned), `requested` (pairs the query selected) and `skipped`
+(pairs left out because a sequence was missing). When paging, stop when `requested` is below the
+page size — a page can be short only because pairs were skipped.
+`APIClient.get_phage_host_pairs_iterator(batch_size=…)` does this for you, one request per batch.
 
 ### Genome Endpoints
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `mode` | string | `concat` | `concat` (single string), `list` (array), `dict` (contig→seq) |
-| `gap` | int | 100 | Ns between contigs in `concat` mode |
-| `order` | string | `length` | Contig sort: `length`, `name`, or `file` |
+| `mode` | string | `concat` | `concat` (single string), `first` (first contig), `list` (array), `dict` (contig→seq) |
+| `gap` | int | 0 | Number of `N` characters between contigs in `concat` mode |
+| `order` | string | `length_desc` | Contig order: `length_desc` (longest first, deterministic) or `file` (as stored) |
+
+An unknown identifier answers `404`, an invalid `mode` or `order` `400`, and a build without host
+genomes answers `503` on the host endpoints.
 
 ---
 

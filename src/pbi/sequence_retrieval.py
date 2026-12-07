@@ -596,8 +596,28 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         return result
 
     def is_ready(self) -> bool:
-        """Check if FASTA files are loaded."""
+        """True once no background FASTA loading is pending.
+
+        Without ``preload`` there is no background load — indexes open on first
+        use — so the retriever counts as ready straight away, matching
+        :meth:`wait_until_ready`.
+        """
+        if not hasattr(self, "_load_thread"):
+            return True
         return self._loading_complete.is_set()
+
+    def index_status(self) -> Dict[str, bool]:
+        """Which sequence indexes are open, without triggering a load.
+
+        ``{"phage": True, "protein": False}`` while the background thread is
+        still reading the protein index. Accessing :attr:`protein_fasta` at that
+        point would block until it finishes — on a full build about 17 minutes —
+        so a server should check this first and ask the client to retry.
+        """
+        return {
+            "phage": self._phage_fasta is not None,
+            "protein": self._protein_fasta is not None,
+        }
 
     def get_phage_sequences(self, query: str, limit: Optional[int] = None) -> pd.DataFrame:
         """Get phage sequences based on SQL query."""
@@ -802,6 +822,12 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
                 logging.warning("   Missing host IDs (sample): %s", ", ".join(missing_host_ids[:5]))
 
         logging.info(f"✅ Retrieved {len(result):,} complete phage-host pairs with sequences")
+
+        # How many pairs the query selected before incomplete ones were dropped.
+        # A caller paging with LIMIT/OFFSET must stop on this count, not on
+        # len(result): a page can come back short only because pairs were skipped.
+        result.attrs["requested_pairs"] = before_count
+        result.attrs["skipped_pairs"] = before_count - after_count
 
         return result
 

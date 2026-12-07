@@ -11,6 +11,7 @@ contain LIMIT and/or OFFSET.
 
 from __future__ import annotations
 
+import re
 from typing import Optional, Tuple, Sequence
 
 
@@ -103,6 +104,12 @@ def compose_result_clause(trailing: Optional[str], limit: Optional[int] = None) 
         parts.append(order_by)
     if limit:
         parts.append(f"LIMIT {int(limit)}")
+        # The explicit limit replaces the clause's LIMIT, not its OFFSET: the REST
+        # API always passes a limit, so dropping the OFFSET made paging impossible
+        # (every page came back as the first one).
+        offset = re.search(r"\bOFFSET\s+(\d+)\b", clause_limit or "", re.IGNORECASE)
+        if offset:
+            parts.append(f"OFFSET {int(offset.group(1))}")
     elif clause_limit:
         parts.append(clause_limit)
 

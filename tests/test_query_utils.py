@@ -107,6 +107,13 @@ class TestComposeResultClause:
         suffix = compose_result_clause("ORDER BY a, b DESC LIMIT 2 OFFSET 4")
         assert suffix == " ORDER BY a, b DESC LIMIT 2 OFFSET 4"
 
+    def test_explicit_limit_keeps_the_clause_offset(self):
+        # The REST API always passes a limit; dropping OFFSET made every page
+        # come back as the first one.
+        assert (compose_result_clause("ORDER BY p.Phage_ID LIMIT 3 OFFSET 6", 3)
+                == " ORDER BY p.Phage_ID LIMIT 3 OFFSET 6")
+        assert compose_result_clause("LIMIT 50 offset 100", 10) == " LIMIT 10 OFFSET 100"
+
 
 class TestApplyQueryLimit:
     """``limit`` caps a caller's complete query, so it must not collide with a
