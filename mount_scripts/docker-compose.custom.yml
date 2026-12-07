@@ -124,14 +124,20 @@ services:
     restart: unless-stopped
 
 # --- Named Volume -------------------------------------------------------------
-# This references the existing pbi-data volume created by the main pipeline.
-# The `external: true` flag means Docker Compose won't try to create it.
+# This references the existing data volume created by the main pipeline.
+# `external: true` means Docker Compose won't try to create it. Compose prefixes the
+# main stack's volumes and networks with its project name (the repository folder,
+# lower-cased: `pbi-scope`), so the real names are `pbi-scope_pbi-data` and
+# `pbi-scope_pbi-network`. Check with `docker volume ls` / `docker network ls` and set
+# PBI_PROJECT if yours differ.
 volumes:
   pbi-data:
     external: true
+    name: ${PBI_PROJECT:-pbi-scope}_pbi-data
 
 # --- Network ------------------------------------------------------------------
-# This references the existing pbi-network created by the main pipeline.
+# This references the existing network created by the main pipeline.
 networks:
   pbi-network:
     external: true
+    name: ${PBI_PROJECT:-pbi-scope}_pbi-network

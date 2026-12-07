@@ -141,6 +141,15 @@ class TestRootEndpoint:
         assert "gff3_sources" in data["endpoints"]
 
 
+class TestApiVersion:
+    def test_api_version_is_the_package_version(self, retriever):
+        """The API must report the pbi version, not a hard-coded one that lags releases."""
+        import pbi
+        client = _make_test_client(retriever)
+        assert client.get("/openapi.json").json()["info"]["version"] == pbi.__version__
+        assert client.get("/").json()["version"] == pbi.__version__
+
+
 class TestHealthEndpoint:
     def test_healthy(self, retriever):
         client = _make_test_client(retriever)

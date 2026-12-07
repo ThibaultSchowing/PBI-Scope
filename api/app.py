@@ -22,6 +22,7 @@ from fastapi.responses import PlainTextResponse, JSONResponse
 from pydantic import BaseModel, Field
 import duckdb
 
+from pbi import __version__ as PBI_VERSION
 from pbi.sequence_retrieval import SequenceRetriever
 from pbi.gff3_retrieval import GFF3Retriever
 from pbi.blast_search import BlastSearcher
@@ -228,7 +229,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="PBI Database API",
     description="API for querying the Phage Bacteria Interactions database",
-    version="0.6.0",
+    version=PBI_VERSION,  # one version for package and API; never hard-code it
     lifespan=lifespan
 )
 
@@ -325,7 +326,7 @@ async def root():
     """Root endpoint with API information."""
     return {
         "name": "PBI Database API",
-        "version": "0.6.0",
+        "version": PBI_VERSION,
         "status": "running",
         "endpoints": {
             "health": "/health",
