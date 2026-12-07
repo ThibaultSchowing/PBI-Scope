@@ -59,6 +59,8 @@ VIEW phage_host_associations (Phage_ID, Source_DB, Host_ID, Host_Evidence, Host_
 dataset_provenance, pipeline_run_provenance,     (build identity; see notebook 06_reproducibility)
 database_build_provenance
 private_interactions, private_phage_host_associations, private_entity_attributes
+  (private_phage_host_associations.asserts_interaction = false keeps a tested
+   non-interaction out of phage_host_associations; the row is still recorded)
 ```
 
 Host genome **metadata** is in `dim_hosts`; host **sequences** stay in indexed FASTA files, located through

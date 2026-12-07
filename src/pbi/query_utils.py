@@ -233,6 +233,33 @@ def add_host_evidence_filter(
     return f"({where_conditions}) AND {condition}" if where_conditions else condition
 
 
+def table_exists(conn, table_name: str) -> bool:
+    """True when the database holds a table or view of that name."""
+    try:
+        return bool(
+            conn.execute(
+                "SELECT 1 FROM information_schema.tables WHERE table_name = ? LIMIT 1",
+                [table_name],
+            ).fetchone()
+        )
+    except Exception:  # pragma: no cover - connection closed or catalogue unreadable
+        return False
+
+
+def column_exists(conn, table_name: str, column_name: str) -> bool:
+    """True when that table or view has that column."""
+    try:
+        return bool(
+            conn.execute(
+                "SELECT 1 FROM information_schema.columns "
+                "WHERE table_name = ? AND column_name = ? LIMIT 1",
+                [table_name, column_name],
+            ).fetchone()
+        )
+    except Exception:  # pragma: no cover - as above
+        return False
+
+
 def association_evidence_columns(conn, alias: str = "pha") -> str:
     """SELECT-list fragment for ``Host_Evidence`` and ``Host_Method``.
 

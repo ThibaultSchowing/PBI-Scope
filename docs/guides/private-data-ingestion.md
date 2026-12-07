@@ -132,12 +132,40 @@ The label is stored as the phage's `Lifestyle` in `fact_phages` and as `interact
 `private_interactions`. Every private association has `Host_Evidence = 'private_user_supplied'`, so
 `host_evidence=["private_user_supplied"]` selects exactly your pairs.
 
-!!! warning "Every private row becomes an association, whatever its label"
-    `phage_host_associations` lists each private `(Phage_ID, Host_ID)` pair as a recorded
-    interaction, without looking at `interaction`. A pair you labelled as a negative therefore
-    appears among the positives of `get_phage_host_pairs`, and the negative generators will never
-    propose it. To use private negatives, read the label from `private_interactions.interaction` (or
-    `Phage_Lifestyle` in the returned pairs) and split on it yourself.
+### Labels that deny an interaction
+
+A label that *denies* an interaction is not served as one. These labels are read as a denial
+(case, spaces, hyphens and slashes are ignored):
+
+```
+no_infection   no_interaction   non_host   not_host   no_lysis   no_plaque
+no_growth      negative         resistant  not_infective  not_susceptible  no  false  0
+```
+
+Such a pair is **kept** — in `private_interactions`, and in
+`private_phage_host_associations` with `asserts_interaction = false` — but it is left out of the
+`phage_host_associations` view, so it is not returned as a positive by `get_phage_host_pairs` and
+*is* available to the negative generators. A pair tested more than once counts as an interaction if
+any of its rows asserts one.
+
+Anything else, including an empty label, is read as an asserted interaction, so a dataset ingested
+before this existed keeps the meaning it had.
+
+Read your own labels back with `get_private_interactions()`:
+
+```python
+import pbi
+r = pbi.quick_connect()
+
+all_rows  = r.get_private_interactions(source_db="MyLab")                      # both outcomes
+positives = r.get_private_interactions(source_db="MyLab", asserts_interaction=True)
+negatives = r.get_private_interactions(source_db="MyLab", asserts_interaction=False)
+```
+
+Laboratory-tested negatives are worth more than sampled ones: they say a phage was *tried* on a
+strain and failed, which no public phage database records. Train on them in preference to generated
+negatives where you have them — see
+[Machine Learning](machine-learning.md).
 
 ## Output mappings
 

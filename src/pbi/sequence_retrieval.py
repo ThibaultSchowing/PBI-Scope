@@ -149,6 +149,8 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         self._host_count = None
         self._has_host_data = False
         self._use_host_mapping = False
+        # Hosts already warned about contig_mode="first" truncation.
+        self._truncation_warned: set = set()
 
         if host_mapping_path:
             if Path(host_mapping_path).exists():
@@ -491,6 +493,35 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             path_resolver=self._resolve_private_phage_fasta_path,
         )
 
+    def _warn_if_truncated(self, host_id: str, fasta_obj) -> None:
+        """Say so when ``contig_mode="first"`` returns a fraction of a genome.
+
+        ``"first"`` yields the longest contig, which is the whole genome for a
+        complete assembly — most public host genomes — and so was silent. On a
+        draft assembly it is not: over the 200 draft assemblies of an external
+        laboratory dataset the longest contig is a median 10.6% of the genome.
+        Warned once per host per process, because the streaming dataset asks
+        for the same host thousands of times.
+        """
+        try:
+            keys = list(fasta_obj.keys())
+            if len(keys) < 2:
+                return
+            if host_id in self._truncation_warned:
+                return
+            self._truncation_warned.add(host_id)
+            longest = max(len(fasta_obj[key]) for key in keys)
+            total = sum(len(fasta_obj[key]) for key in keys)
+            logging.warning(
+                "⚠️  Host %s is a %s-contig assembly; contig_mode='first' returns its "
+                "longest contig only (%s of %s bp, %.1f%%). Use contig_mode='concat' "
+                "for the whole assembly.",
+                host_id, f"{len(keys):,}", f"{longest:,}", f"{total:,}",
+                100.0 * longest / total if total else 0.0,
+            )
+        except Exception:  # pragma: no cover - a warning must never break retrieval
+            pass
+
     def get_host_sequence(self, host_id: str, contig_mode: str = "first") -> str:
         """Get sequence for a specific host ID."""
         if not self._has_host_data:
@@ -503,6 +534,8 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             fasta_obj = self._get_host_fasta_for_id(host_id)
             if not fasta_obj.keys():
                 raise KeyError(f"No sequences found in host file for {host_id}")
+            if contig_mode == "first":
+                self._warn_if_truncated(host_id, fasta_obj)
             return assemble_genome(fasta_obj, mode=contig_mode)
         else:
             return str(self.host_fasta[host_id][:].seq)

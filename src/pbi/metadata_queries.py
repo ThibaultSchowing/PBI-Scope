@@ -19,8 +19,10 @@ from .query_utils import (
     add_host_evidence_filter,
     association_evidence_columns,
     association_phage_join,
+    column_exists,
     compose_result_clause,
     parse_where_clause,
+    table_exists,
 )
 
 
@@ -167,6 +169,78 @@ class MetadataQueriesMixin:
             query += f" LIMIT {int(limit)}"
 
         return self.conn.execute(query, params).fetchdf()
+
+    def get_private_interactions(
+        self,
+        source_db: Optional[str] = None,
+        interaction: Optional[str] = None,
+        asserts_interaction: Optional[bool] = None,
+        limit: Optional[int] = None,
+    ) -> pd.DataFrame:
+        """Return private interaction rows with their own labels.
+
+        ``phage_host_associations`` holds asserted interactions only, so a pair
+        a user labelled as a tested non-infection is not there. This is where
+        those rows live: one per ``(Phage_ID, Host_ID, Source_DB)`` as supplied,
+        with the free-form ``interaction`` label and ``asserts_interaction``
+        (False for the labels in ``pbi.private_data.NON_INTERACTION_LABELS``).
+        It is the accessor to use for training sets that need laboratory-tested
+        negatives rather than sampled ones.
+
+        Args:
+            source_db: Keep one private source only.
+            interaction: Keep one label only (compared case-insensitively).
+            asserts_interaction: True for asserted interactions, False for
+                tested non-interactions, None for both.
+            limit: Maximum rows.
+
+        Returns:
+            DataFrame with ``Phage_ID``, ``Host_ID``, ``Host_name``,
+            ``Source_DB``, ``interaction`` and ``asserts_interaction``. Empty
+            with those columns when the database holds no private data.
+        """
+        columns = ["Phage_ID", "Host_ID", "Host_name", "Source_DB", "interaction", "asserts_interaction"]
+        if not table_exists(self.conn, "private_interactions"):
+            return pd.DataFrame(columns=columns)
+
+        has_flag = table_exists(self.conn, "private_phage_host_associations") and column_exists(
+            self.conn, "private_phage_host_associations", "asserts_interaction"
+        )
+        if has_flag:
+            query = """
+            SELECT DISTINCT i.Phage_ID, i.Host_ID, i.Host_name, i.Source_DB, i.interaction,
+                   COALESCE(a.asserts_interaction, TRUE) AS asserts_interaction
+            FROM private_interactions i
+            LEFT JOIN private_phage_host_associations a
+                   ON a.Phage_ID = i.Phage_ID AND a.Host_ID = i.Host_ID
+                  AND a.Source_DB = i.Source_DB
+                  AND a.interaction IS NOT DISTINCT FROM i.interaction
+            """
+        else:
+            # Older database: no flag was stored, so every row was an assertion.
+            query = """
+            SELECT DISTINCT Phage_ID, Host_ID, Host_name, Source_DB, interaction,
+                   TRUE AS asserts_interaction
+            FROM private_interactions i
+            """
+
+        filters, params = [], []
+        if source_db:
+            filters.append("i.Source_DB = ?")
+            params.append(source_db)
+        if interaction is not None:
+            filters.append("LOWER(TRIM(COALESCE(i.interaction, ''))) = LOWER(TRIM(?))")
+            params.append(interaction)
+        if filters:
+            query += " WHERE " + " AND ".join(filters)
+        query += " ORDER BY i.Phage_ID, i.Host_ID"
+
+        df = self.conn.execute(query, params).fetchdf()
+        if asserts_interaction is not None and not df.empty:
+            df = df[df["asserts_interaction"].astype(bool) == asserts_interaction]
+        if limit:
+            df = df.head(int(limit))
+        return df.reset_index(drop=True)
 
     def get_pair_ids_only(
         self,

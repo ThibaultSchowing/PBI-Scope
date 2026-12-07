@@ -28,6 +28,16 @@ def _table_exists(conn, table_name: str) -> bool:
     )
 
 
+def _column_exists(conn, table_name: str, column_name: str) -> bool:
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM information_schema.columns "
+            "WHERE table_name = ? AND column_name = ? LIMIT 1",
+            [table_name, column_name],
+        ).fetchone()
+    )
+
+
 def _csv_header_columns(path: str) -> set[str]:
     if not path or not os.path.exists(path) or os.path.getsize(path) == 0:
         return set()
@@ -135,13 +145,28 @@ def _create_phage_host_associations_view(conn) -> None:
         JOIN dim_hosts h ON phl.Assembly_Accession = h.Assembly_Accession
         WHERE phl.Phage_ID IS NOT NULL AND h.Host_ID IS NOT NULL
     """
-    private_sql = """
+    # A private row whose ``interaction`` denies an interaction (``no_infection``
+    # and friends, see pbi.private_data.NON_INTERACTION_LABELS) is a tested
+    # non-interaction, not an association: serving it here would hand it to
+    # every consumer as a positive pair and would also hide it from sampled
+    # negatives as a "known interaction". The pair stays in
+    # ``private_interactions`` with its label. A pair tested more than once
+    # survives if any of its rows asserts an interaction. Databases ingested
+    # before the flag existed have no such column and keep the old behaviour.
+    if _table_exists(conn, "private_phage_host_associations") and _column_exists(
+        conn, "private_phage_host_associations", "asserts_interaction"
+    ):
+        private_where = "WHERE asserts_interaction"
+    else:
+        private_where = ""
+    private_sql = f"""
         SELECT DISTINCT
             Phage_ID,
             Source_DB,
             Host_ID,
             TRUE AS is_private
         FROM private_phage_host_associations
+        {private_where}
     """
 
     if has_public_links and has_private_links:

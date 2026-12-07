@@ -15,6 +15,35 @@ if TYPE_CHECKING:
 
 
 MANDATORY_COLUMNS = ["Phage_ID", "Host_ID", "Host_name", "Source_DB", "interaction"]
+
+# ``interaction`` is free-form on purpose: users label pairs in their own
+# vocabulary (``virulent``, ``lysogenic``, ``plaque_assay`` ...). But a label
+# that *denies* an interaction must not be served as one, or a laboratory-tested
+# non-infection would arrive in training data as a positive pair and would also
+# be excluded from sampled negatives as a "known interaction".
+#
+# Only these labels are read as a denial. Anything else — including an empty
+# label — is read as an asserted interaction, so an existing dataset's rows keep
+# the meaning they had before this set existed. Compared after
+# ``lower()``/``strip()`` and with ``-``/spaces folded to ``_``.
+NON_INTERACTION_LABELS = frozenset(
+    {
+        "no_infection",
+        "no_interaction",
+        "non_host",
+        "not_host",
+        "no_lysis",
+        "no_plaque",
+        "no_growth",
+        "negative",
+        "resistant",
+        "not_infective",
+        "not_susceptible",
+        "no",
+        "false",
+        "0",
+    }
+)
 MAX_ERROR_EXAMPLES = 20
 # Extension precedence for per-host files. ``.fna`` comes first because it is
 # the canonical extension emitted by the host-download workflow; when multiple
@@ -37,6 +66,25 @@ class PrivateSourceValidation:
     @property
     def is_valid(self) -> bool:
         return len(self.errors) == 0
+
+
+def normalize_interaction_label(label: object) -> str:
+    """Fold an ``interaction`` label to the form compared against the label sets."""
+    if label is None:
+        return ""
+    text = str(label).strip().lower()
+    if text in {"nan", "none"}:
+        return ""
+    for char in (" ", "-", "/"):
+        text = text.replace(char, "_")
+    while "__" in text:
+        text = text.replace("__", "_")
+    return text.strip("_")
+
+
+def is_non_interaction_label(label: object) -> bool:
+    """True when the label denies an interaction (see ``NON_INTERACTION_LABELS``)."""
+    return normalize_interaction_label(label) in NON_INTERACTION_LABELS
 
 
 def _extract_fasta_identifier(header_line: str) -> str:
@@ -426,7 +474,9 @@ def ingest_private_sources_into_db(
             Phage_ID VARCHAR,
             Host_ID VARCHAR,
             Source_DB VARCHAR,
-            source_type VARCHAR
+            source_type VARCHAR,
+            interaction VARCHAR,
+            asserts_interaction BOOLEAN
         )
         """
     )
@@ -569,14 +619,56 @@ def ingest_private_sources_into_db(
 
     # Recompute the association table from canonical private_interactions to keep
     # link rows exactly in sync after source additions/removals/updates.
+    #
+    # One row per distinct (pair, label): a pair tested twice with different
+    # outcomes keeps both, and ``phage_host_associations`` counts it as an
+    # interaction because at least one of its rows asserts one. The flag is
+    # computed in Python so it cannot drift from
+    # ``normalize_interaction_label``.
+    labels = [
+        row[0]
+        for row in conn.execute(
+            "SELECT DISTINCT interaction FROM private_interactions WHERE source_type = 'private'"
+        ).fetchall()
+    ]
+    label_map = pd.DataFrame(
+        {
+            "interaction": labels,
+            "asserts_interaction": [not is_non_interaction_label(label) for label in labels],
+        }
+    )
+    conn.register("private_interaction_labels_df", label_map)
     conn.execute(
         """
         INSERT INTO private_phage_host_associations
-        SELECT DISTINCT Phage_ID, Host_ID, Source_DB, source_type
-        FROM private_interactions
-        WHERE source_type = 'private'
+        SELECT DISTINCT i.Phage_ID, i.Host_ID, i.Source_DB, i.source_type,
+                        i.interaction, l.asserts_interaction
+        FROM private_interactions i
+        LEFT JOIN private_interaction_labels_df l
+               ON i.interaction IS NOT DISTINCT FROM l.interaction
+        WHERE i.source_type = 'private'
         """
     )
+    conn.unregister("private_interaction_labels_df")
+    denied = conn.execute(
+        """
+        SELECT COUNT(*) FROM (
+            SELECT DISTINCT Phage_ID, Host_ID, Source_DB
+            FROM private_phage_host_associations a
+            WHERE NOT EXISTS (
+                SELECT 1 FROM private_phage_host_associations b
+                WHERE b.Phage_ID = a.Phage_ID AND b.Host_ID = a.Host_ID
+                  AND b.Source_DB = a.Source_DB AND b.asserts_interaction
+            )
+        )
+        """
+    ).fetchone()[0]
+    if denied:
+        logger.info(
+            "   %s private pair(s) are labelled as non-interactions and are kept out of "
+            "phage_host_associations; query private_interactions for the labels",
+            f"{denied:,}",
+        )
 
     if "dim_hosts" not in set(conn.execute("SHOW TABLES").fetchnumpy()["name"]):
         conn.execute(

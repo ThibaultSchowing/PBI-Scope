@@ -73,10 +73,19 @@ label.
 
 ## 2. Generate negatives — and know what they teach
 
-No database records which phages do *not* infect a host, so negatives are sampled.
+No *public* database records which phages do not infect a host, so negatives are sampled.
 `NegativeExampleGenerator` checks every candidate against **all** recorded associations, not only
 the positives you pass, so a real interaction you filtered out of the positives can never come back
 as a negative.
+
+!!! tip "Laboratory-tested negatives beat sampled ones — use them if you have them"
+    A private dataset can state that a phage was tried on a strain and failed. Label those pairs
+    `no_infection` (or another label from the denial list in
+    [Private Data Ingestion](private-data-ingestion.md#labels-that-deny-an-interaction)) and read
+    them back with `get_private_interactions(asserts_interaction=False)`. They are not sampled, so
+    none of the caveats below apply to them: no risk of an untested true interaction among them, and
+    no sampling rule for a model to rediscover. Prefer them, and fall back to sampling for whatever
+    they do not cover.
 
 | Strategy | Method | How a negative is drawn | What to watch |
 |---|---|---|---|
@@ -155,7 +164,11 @@ loader = DataLoader(test_ds, batch_size=32, shuffle=True)
 - **Missing sequences are skipped with a warning, not an error.** Pass `missing_hosts_csv` and read
   it after an epoch rather than trusting the sample count.
 - `get_phage_host_pairs` returns the whole host genome by default (`host_contig_mode="concat"`);
-  the iterator returns the first contig unless you ask for `"concat"`.
+  **the streaming dataset and the iterator return the longest contig only** unless you ask for
+  `"concat"`. That is the whole genome for a complete assembly, which most public host genomes are —
+  but on a draft assembly it is a fraction of one: over the 200 draft assemblies of an external
+  laboratory dataset the longest contig was a median 10.6% of the genome. A warning is now logged
+  the first time each multi-contig host is truncated this way.
 
 Columns returned with each pair: `Phage_ID`, `Host_ID`, `Phage_Source`, `Phage_Source_Type`,
 `Phage_Length`, `Phage_GC`, `Phage_Taxonomy`, `Phage_Completeness`, `Phage_Lifestyle`,
