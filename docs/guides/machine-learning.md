@@ -177,8 +177,38 @@ Columns returned with each pair: `Phage_ID`, `Host_ID`, `Phage_Source`, `Phage_S
 `Host_Sequence`.
 
 !!! note "Private data"
-    Private rows carry no `Length` or `GC_content` yet, so GC-based negatives and any length or GC
-    filter silently leave them out. See [Private Data Ingestion](private-data-ingestion.md).
+    Private phages and host strains are measured at ingestion, so they carry `Length` and GC like
+    public rows and the negative generators can draw them. The generators still sample over the
+    *whole* database, so a draw of a few hundred negatives from 1.35 M phages will rarely land on
+    your own records: restrict the pool yourself if you want negatives inside your dataset — or,
+    better, supply laboratory-tested ones. See
+    [Private Data Ingestion](private-data-ingestion.md).
+
+## Measure what your negatives are worth
+
+If you have a dataset of laboratory-tested pairs with **both** outcomes, ingested through the
+private-data path, `scripts/compare_negative_strategies.py` holds the positives, features, model and
+splitting rule fixed and varies only the negatives — laboratory-verified, GC-sampled, random:
+
+```bash
+python scripts/compare_negative_strategies.py --source-db MyLab
+```
+
+On a published panel of 105 *Klebsiella* phages against 200 clinical strains (10,006 tested pairs,
+333 interactions), with the GC and length columns as features and host-disjoint 5-fold grouping:
+
+| Negatives | Random forest ROC-AUC | Logistic regression |
+|---|---|---|
+| Laboratory-verified non-interactions | **0.693 ± 0.057** | 0.650 ± 0.055 |
+| GC-sampled (≥ 10 points apart) | 0.902 ± 0.014 | 0.835 ± 0.019 |
+| Random | 0.676 ± 0.056 | 0.616 ± 0.054 |
+
+Two things to take from it. GC-based sampling added **0.21 ROC-AUC** over real negatives — the model
+was largely recovering the sampling rule. Random sampling landed within noise of the real negatives,
+which is why it is the safer default. And the generator's own default threshold of 20 points
+produced **no candidate pair at all** here: within one host genus the largest phage–host GC
+difference available was 18.2 points. A heuristic that only fires across distant GC regimes cannot
+make negatives for the within-genus problem host-range prediction usually is.
 
 ## Checklist before reporting a result
 

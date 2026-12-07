@@ -105,28 +105,25 @@ ORDER BY source_type, Source_DB;
 
 If you filter `Source_DB = 'test_private'` and get `0`, first check this query to confirm the exact source name currently present (for example `test_private_2`).
 
-### What private rows do not carry
+### What private rows carry
 
-Ingestion records the identifiers, host names and labels you supply, but it does **not** measure the
-sequences, so for every private row:
+Ingestion measures the sequences you supply, so a private row is comparable with a public one:
 
 | Column | Value |
 |---|---|
-| `fact_phages.Length`, `fact_phages.GC_content` | `NULL` |
-| `dim_hosts.Genome_Length` | `NULL` |
+| `fact_phages.Length`, `fact_phages.GC_content` | measured from `phage.fasta` |
+| `dim_hosts.Genome_Length`, `dim_hosts.GC_Content` | measured from the host's file, **all contigs pooled** |
+| `dim_hosts.Assembly_Level` | `Complete Genome (private)` for a single-record file, `Contig (private)` otherwise |
 | `fact_phages.Taxonomy`, `Completeness`, `Cluster`, `Subcluster` | `NULL` (not applicable) |
+| `dim_hosts.Assembly_Accession`, `RefSeq_Category` | `NULL` (not an NCBI assembly) |
 
-The sequences themselves are retrieved exactly as public ones are, so length and GC can be computed
-when needed:
+Length counts every base, ambiguous ones included, and GC is `(G + C) / length × 100` — the
+convention PhageScope uses for its own `GC_content`, so the two are on the same scale. Reading the
+files costs a few seconds per gigabyte at ingestion.
 
-```python
-seq = retriever.get_phage_sequence('MY_PHAGE_001')
-length = len(seq)
-gc = 100 * (seq.upper().count('G') + seq.upper().count('C')) / length
-```
-
-Be aware of the consequence: a query that filters or orders on `Length` or `GC_content`, and
-GC-difference-based negative sampling, exclude private records without saying so.
+This matters beyond tidiness: the negative generators draw from "every phage that has a length and
+a GC value", so before this was measured no private phage could ever be drawn, and a query filtering
+or ordering on `Length` or `GC_content` left private records out without saying so.
 
 The label is stored as the phage's `Lifestyle` in `fact_phages` and as `interaction` in
 `private_interactions`. Every private association has `Host_Evidence = 'private_user_supplied'`, so

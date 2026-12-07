@@ -20,6 +20,7 @@ import pytest
 
 from pbi.private_data import (
     NON_INTERACTION_LABELS,
+    measure_fasta,
     ingest_private_sources_into_db,
     is_non_interaction_label,
     normalize_interaction_label,
@@ -283,3 +284,85 @@ class TestDraftAssemblyTruncationIsVisible:
             whole = retriever.get_host_sequence("H9", contig_mode="concat")
         assert len(whole) == 1000
         assert not [r for r in caplog.records if "contig_mode" in r.getMessage()]
+
+
+class TestPrivateSequencesAreMeasured:
+    """Without Length and GC_content, private rows are invisible to the
+    negative generators, whose candidate pool is every phage that has both."""
+
+    def test_measure_fasta_per_record(self, tmp_path):
+        path = tmp_path / "p.fasta"
+        path.write_text(">P1 first\nGGCC\nAATT\n>P2\nGGGGGGGGNN\n")
+        stats = measure_fasta(path, per_record=True)
+        assert stats["P1"] == (8, 50.0, 1)
+        # Ambiguous bases count towards the length, as PhageScope's GC does.
+        assert stats["P2"] == (10, 80.0, 1)
+
+    def test_measure_fasta_pools_an_assembly(self, tmp_path):
+        path = tmp_path / "H1.fna"
+        path.write_text(">c1\nGGCC\n>c2\nAATT\n>c3\nGGGG\n")
+        stats = measure_fasta(path, per_record=False)
+        assert stats == {"H1": (12, round(100 * 8 / 12, 4), 3)}
+
+    def test_empty_records_are_skipped(self, tmp_path):
+        path = tmp_path / "p.fasta"
+        path.write_text(">P1\n>P2\nACGT\n")
+        assert set(measure_fasta(path)) == {"P2"}
+
+    def test_phage_length_and_gc_reach_fact_phages(self, ingested):
+        rows = ingested.execute(
+            "SELECT Phage_ID, Length, GC_content FROM fact_phages "
+            "WHERE source_type = 'private' ORDER BY Phage_ID"
+        ).fetchall()
+        assert [r[0] for r in rows] == ["P1", "P2"]
+        assert all(r[1] == 10 for r in rows), rows
+        assert all(r[2] == 50.0 for r in rows), rows
+
+    def test_host_length_and_gc_reach_dim_hosts(self, ingested):
+        rows = ingested.execute(
+            "SELECT Host_ID, Genome_Length, GC_Content, Assembly_Level FROM dim_hosts "
+            "WHERE source_type = 'private' ORDER BY Host_ID"
+        ).fetchall()
+        assert [r[0] for r in rows] == ["H1", "H2"]
+        assert all(r[1] == 16 for r in rows), rows
+        assert all(r[2] == 50.0 for r in rows), rows
+        assert all(r[3] == "Complete Genome (private)" for r in rows), rows
+
+    def test_a_multi_contig_assembly_is_labelled_as_such(self, tmp_path):
+        root = tmp_path / "private"
+        source = _write_source(
+            root, "Draft",
+            [{"Phage_ID": "P1", "Host_ID": "H1", "Host_name": "Escherichia coli",
+              "interaction": "infection"}],
+        )
+        with open(source / "hosts" / "H1.fna", "w") as handle:
+            handle.write(">H1\nGGCC\n>H1_c2\nAATT\n")
+        conn = duckdb.connect(str(tmp_path / "draft.duckdb"))
+        conn.execute(
+            """
+            CREATE TABLE fact_phages (
+                Phage_ID VARCHAR, Source_DB VARCHAR, Length BIGINT, GC_content DOUBLE,
+                Taxonomy VARCHAR, Completeness VARCHAR, Host VARCHAR, Lifestyle VARCHAR,
+                Cluster VARCHAR, Subcluster VARCHAR, Phage_Source VARCHAR, source_type VARCHAR
+            )
+            """
+        )
+        assert ingest_private_sources_into_db(conn, [str(source)])["skipped"] == []
+        level, length = conn.execute(
+            "SELECT Assembly_Level, Genome_Length FROM dim_hosts WHERE Host_ID = 'H1'"
+        ).fetchone()
+        assert level == "Contig (private)"
+        assert length == 8
+        conn.close()
+
+    def test_the_generator_pool_now_holds_private_rows(self, ingested):
+        """The point of measuring them."""
+        phages = ingested.execute(
+            "SELECT COUNT(*) FROM fact_phages "
+            "WHERE GC_content IS NOT NULL AND Length IS NOT NULL AND source_type = 'private'"
+        ).fetchone()[0]
+        hosts = ingested.execute(
+            "SELECT COUNT(*) FROM dim_hosts "
+            "WHERE GC_Content IS NOT NULL AND Genome_Length IS NOT NULL AND source_type = 'private'"
+        ).fetchone()[0]
+        assert (phages, hosts) == (2, 2)
