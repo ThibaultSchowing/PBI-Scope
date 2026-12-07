@@ -537,6 +537,8 @@ class TestDescribeEnvironment:
         """Python 3.13's Path.exists() raises PermissionError when a parent is
         not traversable — a Docker volume mountpoint seen as a normal user.
         A missing hardware detail must not abort a measured run."""
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            pytest.skip("root ignores directory permissions, so the path cannot be made unreadable")
         blocked = tmp_path / "blocked"
         blocked.mkdir()
         target = blocked / "data"

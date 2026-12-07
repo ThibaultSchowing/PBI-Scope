@@ -9,6 +9,9 @@ package API behaves correctly.
 
 Run inside the Docker container after the pipeline has completed:
     DATA_PATH=/data/processed pytest tests/test_pbi_ci_smoke.py -v
+
+Missing outputs are skipped, except with ``PBI_CI_STRICT=1`` (set in CI), where
+they fail.
 """
 
 import os
@@ -23,6 +26,19 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 from pbi import SequenceRetriever, get_default_paths, quick_connect
+
+
+#: Set by the CI workflow. The CI subset builds every output these tests read
+#: (database, phage and protein FASTA, host genomes, GFF3), so a missing one
+#: there is a failure — a skip would turn a broken build into a green check.
+STRICT = os.environ.get("PBI_CI_STRICT") == "1"
+
+
+def _missing(reason: str):
+    """Skip when run by hand against a partial build; fail in CI."""
+    if STRICT:
+        pytest.fail(f"{reason} (PBI_CI_STRICT=1: the CI subset must produce it)")
+    pytest.skip(reason)
 
 
 # ---------------------------------------------------------------------------
@@ -40,7 +56,7 @@ def retriever(paths):
     """Open a SequenceRetriever against the CI database and close after tests."""
     # Skip the entire module if the database does not exist (e.g. pipeline failed).
     if not paths["database"].exists():
-        pytest.skip(f"Database not found: {paths['database']}")
+        _missing(f"Database not found: {paths['database']}")
     r = quick_connect()
     yield r
     r.close()
@@ -53,7 +69,7 @@ def retriever(paths):
 class TestConnection:
     def test_database_file_exists(self, paths):
         if not paths["database"].exists():
-            pytest.skip(f"Database not found: {paths['database']} (pipeline may not have run)")
+            _missing(f"Database not found: {paths['database']} (pipeline may not have run)")
 
     def test_quick_connect_returns_retriever(self, retriever):
         assert isinstance(retriever, SequenceRetriever)
@@ -95,20 +111,20 @@ class TestMetadataQueries:
 class TestFastaAccess:
     def test_phage_fasta_file_exists(self, paths):
         if not paths["phage_fasta"].exists():
-            pytest.skip("Phage FASTA not present in CI subset")
+            _missing("Phage FASTA not present in CI subset")
 
     def test_protein_fasta_file_exists(self, paths):
         if not paths["protein_fasta"].exists():
-            pytest.skip("Protein FASTA not present in CI subset")
+            _missing("Protein FASTA not present in CI subset")
 
     def test_get_phage_sequence(self, retriever, paths):
         if not paths["phage_fasta"].exists():
-            pytest.skip("Phage FASTA not present")
+            _missing("Phage FASTA not present")
         first_phage = retriever.conn.execute(
             "SELECT Phage_ID FROM fact_phages LIMIT 1"
         ).fetchone()
         if first_phage is None:
-            pytest.skip("No phages in database")
+            _missing("No phages in database")
         seq = retriever.get_phage_sequence(first_phage[0])
         assert isinstance(seq, str)
         assert len(seq) > 0
@@ -127,30 +143,30 @@ class TestPhageGenomeStreaming:
 
     def test_get_phage_genome_concat(self, retriever, paths):
         if not paths["phage_fasta"].exists():
-            pytest.skip("Phage FASTA not present")
+            _missing("Phage FASTA not present")
         phage_id = self._get_any_phage_id(retriever)
         if phage_id is None:
-            pytest.skip("No phages in database")
+            _missing("No phages in database")
         seq = retriever.get_phage_genome(phage_id, mode="concat")
         assert isinstance(seq, str)
         assert len(seq) > 0
 
     def test_get_phage_genome_first(self, retriever, paths):
         if not paths["phage_fasta"].exists():
-            pytest.skip("Phage FASTA not present")
+            _missing("Phage FASTA not present")
         phage_id = self._get_any_phage_id(retriever)
         if phage_id is None:
-            pytest.skip("No phages in database")
+            _missing("No phages in database")
         seq = retriever.get_phage_genome(phage_id, mode="first")
         assert isinstance(seq, str)
         assert len(seq) > 0
 
     def test_get_phage_genome_list(self, retriever, paths):
         if not paths["phage_fasta"].exists():
-            pytest.skip("Phage FASTA not present")
+            _missing("Phage FASTA not present")
         phage_id = self._get_any_phage_id(retriever)
         if phage_id is None:
-            pytest.skip("No phages in database")
+            _missing("No phages in database")
         result = retriever.get_phage_genome(phage_id, mode="list")
         assert isinstance(result, list)
         assert len(result) > 0
@@ -158,10 +174,10 @@ class TestPhageGenomeStreaming:
 
     def test_get_phage_genome_dict(self, retriever, paths):
         if not paths["phage_fasta"].exists():
-            pytest.skip("Phage FASTA not present")
+            _missing("Phage FASTA not present")
         phage_id = self._get_any_phage_id(retriever)
         if phage_id is None:
-            pytest.skip("No phages in database")
+            _missing("No phages in database")
         result = retriever.get_phage_genome(phage_id, mode="dict")
         assert isinstance(result, dict)
         assert len(result) > 0
@@ -169,10 +185,10 @@ class TestPhageGenomeStreaming:
 
     def test_get_phage_genome_concat_with_gap(self, retriever, paths):
         if not paths["phage_fasta"].exists():
-            pytest.skip("Phage FASTA not present")
+            _missing("Phage FASTA not present")
         phage_id = self._get_any_phage_id(retriever)
         if phage_id is None:
-            pytest.skip("No phages in database")
+            _missing("No phages in database")
         seq_no_gap = retriever.get_phage_genome(phage_id, mode="concat", gap=0)
         seq_with_gap = retriever.get_phage_genome(phage_id, mode="concat", gap=100)
         # For single-contig phages, gap has no effect; lengths should be equal.
@@ -181,7 +197,7 @@ class TestPhageGenomeStreaming:
 
     def test_nonexistent_phage_raises_key_error(self, retriever, paths):
         if not paths["phage_fasta"].exists():
-            pytest.skip("Phage FASTA not present")
+            _missing("Phage FASTA not present")
         with pytest.raises(KeyError):
             retriever.get_phage_genome("NONEXISTENT_PHAGE_999999")
 
@@ -202,12 +218,12 @@ class TestHostGenomeStreaming:
     def test_has_host_data(self, retriever):
         # Just verify the flag is accessible; skip if no host data.
         if not retriever._has_host_data:
-            pytest.skip("Host FASTA not configured (metadata_only_mode or no host genomes)")
+            _missing("Host FASTA not configured (metadata_only_mode or no host genomes)")
 
     def test_get_host_genome_concat(self, retriever):
         host_id = self._get_any_host_id(retriever)
         if host_id is None:
-            pytest.skip("No host genomes available")
+            _missing("No host genomes available")
         seq = retriever.get_host_genome(host_id, mode="concat")
         assert isinstance(seq, str)
         assert len(seq) > 0
@@ -215,7 +231,7 @@ class TestHostGenomeStreaming:
     def test_get_host_genome_first(self, retriever):
         host_id = self._get_any_host_id(retriever)
         if host_id is None:
-            pytest.skip("No host genomes available")
+            _missing("No host genomes available")
         seq = retriever.get_host_genome(host_id, mode="first")
         assert isinstance(seq, str)
         assert len(seq) > 0
@@ -223,7 +239,7 @@ class TestHostGenomeStreaming:
     def test_get_host_genome_list(self, retriever):
         host_id = self._get_any_host_id(retriever)
         if host_id is None:
-            pytest.skip("No host genomes available")
+            _missing("No host genomes available")
         result = retriever.get_host_genome(host_id, mode="list")
         assert isinstance(result, list)
         assert len(result) > 0
@@ -232,7 +248,7 @@ class TestHostGenomeStreaming:
     def test_get_host_genome_dict(self, retriever):
         host_id = self._get_any_host_id(retriever)
         if host_id is None:
-            pytest.skip("No host genomes available")
+            _missing("No host genomes available")
         result = retriever.get_host_genome(host_id, mode="dict")
         assert isinstance(result, dict)
         assert len(result) > 0
@@ -240,7 +256,7 @@ class TestHostGenomeStreaming:
     def test_get_host_genome_stats(self, retriever):
         host_id = self._get_any_host_id(retriever)
         if host_id is None:
-            pytest.skip("No host genomes available")
+            _missing("No host genomes available")
         stats = retriever.get_host_genome_stats(host_id)
         assert isinstance(stats, dict)
         assert "contig_count" in stats
@@ -253,14 +269,14 @@ class TestHostGenomeStreaming:
     def test_get_host_genome_concat_with_gap(self, retriever):
         host_id = self._get_any_host_id(retriever)
         if host_id is None:
-            pytest.skip("No host genomes available")
+            _missing("No host genomes available")
         seq_no_gap = retriever.get_host_genome(host_id, mode="concat", gap=0)
         seq_with_gap = retriever.get_host_genome(host_id, mode="concat", gap=100)
         assert len(seq_with_gap) >= len(seq_no_gap)
 
     def test_nonexistent_host_raises_key_error(self, retriever):
         if not retriever._has_host_data:
-            pytest.skip("Host FASTA not configured")
+            _missing("Host FASTA not configured")
         with pytest.raises(KeyError):
             retriever.get_host_genome("NONEXISTENT_HOST_999999")
 
@@ -273,13 +289,13 @@ class TestPhageHostPairStreaming:
     def test_get_phage_host_pairs_with_sequences(self, retriever):
         df = retriever.get_phage_host_pairs(limit=5)
         if len(df) == 0:
-            pytest.skip("No phage-host pairs (host genomes may not be downloaded)")
+            _missing("No phage-host pairs (host genomes may not be downloaded)")
         assert "Phage_Sequence" in df.columns or "Host_Sequence" in df.columns
 
     def test_get_phage_host_pairs_concat_mode(self, retriever):
         df = retriever.get_phage_host_pairs(limit=5, host_contig_mode="concat")
         if len(df) == 0:
-            pytest.skip("No phage-host pairs")
+            _missing("No phage-host pairs")
 
 
 # ---------------------------------------------------------------------------
