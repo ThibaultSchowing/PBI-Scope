@@ -163,6 +163,52 @@ switch below removes a large, well-understood chunk of that cost.
   how much of the 82 GiB peak is protein handling, so the DNA-only requirement can be stated rather
   than estimated.
 
+### Sequence Encoding and Framework Interoperability
+
+Models do not consume DNA as text. Every project that trains on PBI-Scope output therefore writes
+the same conversion layer, and today that layer is entirely the user's to write.
+
+**What the package does today**
+
+- `PhageHostStreamingDataset` and `PhageHostIndexedDataset` both accept a `transform=` callable,
+  applied to each sample as it is produced. The hook exists and works.
+- `phage_host_collate_fn` assembles a batch by grouping each field into a list, which is what lets
+  a batch hold mixed types (identifiers, metadata, sequences of different lengths).
+- Sequences therefore reach the model as **variable-length strings**, and the batch as **lists of
+  Python objects**.
+
+**What the package does not do**
+
+- **No encoders ship.** There is no one-hot encoder, no k-mer counter, no integer encoding, and no
+  reverse-complement augmentation. `transform=` is an empty socket.
+- **No fixed-shape batching.** Nothing pads or truncates to a declared length, and the collate
+  function returns lists rather than arrays or tensors, so there is no path to a rectangular batch
+  without writing one.
+- **No TensorFlow or Keras path.** Both dataset classes derive from `torch.utils.data`, and the
+  documented usage is PyTorch's `DataLoader`.
+
+**Proposed**
+
+1. **An encoding module** (`pbi.encoding`), a few composable callables usable directly as
+   `transform=`, each documenting its output shape and dtype: one-hot over an explicit `A, C, G, T`
+   order with a zero vector for unknown bases and padding; k-mer frequency vectors; ordinal
+   encoding; optional reverse-complement augmentation. The alphabet order must be part of the
+   documented contract, since a model trained under one order silently misreads data encoded under
+   another.
+2. **A fixed-shape batch assembler**, offered as an alternative collate function: pad or truncate
+   to a declared maximum length and emit arrays or tensors. **Whether an over-long sequence is
+   truncated or dropped must be an explicit, logged choice**, not an implementation detail — a
+   quiet truncation changes what the model is trained on without changing any visible count.
+3. **A TensorFlow/Keras equivalent**, if it can be done without a hard dependency. The retrieval
+   layer is framework-agnostic; only the dataset wrappers are not. The natural form is
+   `tf.data.Dataset.from_generator` over the same iterator with an explicit `output_signature`,
+   with TensorFlow kept an optional extra so a PyTorch-only or framework-free install is unaffected.
+4. **Document the memory arithmetic**, because it decides what is feasible. A dense one-hot
+   encoding of a 7 Mbp bacterial genome in `float32` is about 112 MB **per sample**, so even a
+   small batch exceeds what most machines will hold; `int8` cuts that to 28 MB, and packed or
+   sparse representations further. Whole-genome dense encoding is a design choice with a price
+   attached, and the documentation should state the price rather than let a user discover it.
+
 ### Private Data: Enrichment and Ingestion Experience
 
 Private sources are ingested with the identifiers, host names, labels and basic sequence statistics
