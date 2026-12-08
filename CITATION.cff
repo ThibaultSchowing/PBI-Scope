@@ -3,7 +3,7 @@ message: "If you use this software, please cite it as below."
 type: software
 title: "Phage Bacteria Interaction pipeline"
 version: 0.8.0
-date-released: 2026-03-11
+date-released: 2026-12-08
 authors:
   - family-names: Schowing
     given-names: Thibault
