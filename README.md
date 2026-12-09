@@ -1,12 +1,23 @@
 # PBI-Scope
 ## Dockerized Phage Bacteria Interactions toolkit based on PhageScope
 
+> [!IMPORTANT]
+> **v0.8.0 is out.** Every phage–host link now records *how* the host was assigned, so
+> computationally predicted assignments can be filtered out. Plus a corrected phage–host key,
+> laboratory-tested non-interactions, and measured build requirements replacing the estimated ones.
+> → **[Release notes](https://github.com/ThibaultSchowing/PBI-Scope/releases/latest)** ·
+> [Changelog](https://thibaultschowing.github.io/PBI-Scope/changelog/)
+>
+> Existing databases keep working. A database-only rebuild (about 6 minutes) adds the new tables —
+> see [Upgrading](https://github.com/ThibaultSchowing/PBI-Scope/releases/latest).
+
 > A proof-of-concept dockerized bioinformatics pipeline that makes phage genomic data from [PhageScope](https://phagescope.deepomics.org/database) and their hosts available in an efficient, structured format for training neural networks and AI models for phage-host interaction prediction.
 
 ![PBI-Scope schema](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/docs/img/PBI_Schema_Note.png)
 
 **Install - Wait - Work** The pipeline takes care of everything within Docker !
 
+[![Latest release](https://img.shields.io/github/v/release/ThibaultSchowing/PBI-Scope?label=release&color=brightgreen)](https://github.com/ThibaultSchowing/PBI-Scope/releases/latest)
 [![Documentation](https://img.shields.io/badge/docs-github%20pages-blue)](https://thibaultschowing.github.io/PBI-Scope/)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.18961926-blue.svg)](https://doi.org/10.5281/zenodo.18961926)
 [![CI Pipeline and DB Tests](https://github.com/ThibaultSchowing/PBI-Scope/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ThibaultSchowing/PBI-Scope/actions/workflows/ci.yml)
