@@ -163,6 +163,38 @@ switch below removes a large, well-understood chunk of that cost.
   how much of the 82 GiB peak is protein handling, so the DNA-only requirement can be stated rather
   than estimated.
 
+### Curating Interactions Inherited from Upstream
+
+PhageScope records that a phage–host interaction exists, but for most records it does not record
+**how** that was established: the evidence type is `predicted` or `source_provided_unspecified`, and
+no record in the current snapshot is marked as experimentally verified. A user who knows from their
+own bench work that a particular inherited interaction is laboratory-confirmed has no way to say so,
+and no way to correct one they know to be wrong.
+
+**Proposed:** let a user annotate an inherited association without editing upstream data.
+
+- A `modified_by_user` field on the association, recording who changed what and when, so a curated
+  value is never mistaken for an upstream one. Evidence filtering must treat it as its own category
+  rather than folding it into `source_provided`.
+- A **reset** that drops local curation and returns the association to the ingested value, so a
+  build can always be shown to match upstream.
+- Curation must survive a rebuild, which means it cannot live in a table the pipeline recreates;
+  it belongs with the private-data layer, which is already the mechanism for user-supplied facts.
+
+### Serving a Build and Accepting New Interactions
+
+Today a build is produced on one machine and private data arrive as files placed in a mounted
+directory before the pipeline runs. For a wet-lab group, the natural shape is the opposite: a
+PBI-Scope instance running on a server that a laboratory can **add newly measured interactions to**
+as they are produced, without a rebuild and without touching the filesystem by hand.
+
+This is a larger piece of work than it looks, and the honest prerequisites are:
+
+- an authenticated write path through the REST API, which today is read-only;
+- validation at the point of entry, with the same checks the private-data ingestion performs;
+- an incremental update of the database and indexes rather than a full rebuild;
+- provenance for every submission, which overlaps with the curation item above.
+
 ### Automatic Retention of Run Evidence
 
 Snakemake deletes a rule's outputs before re-running it. That is correct behaviour, but it means a
