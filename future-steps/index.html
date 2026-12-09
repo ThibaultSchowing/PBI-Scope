@@ -1483,6 +1483,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#curating-interactions-inherited-from-upstream" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Curating Interactions Inherited from Upstream
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#serving-a-build-and-accepting-new-interactions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Serving a Build and Accepting New Interactions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#automatic-retention-of-run-evidence" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1882,6 +1904,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#curating-interactions-inherited-from-upstream" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Curating Interactions Inherited from Upstream
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#serving-a-build-and-accepting-new-interactions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Serving a Build and Accepting New Interactions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#automatic-retention-of-run-evidence" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2186,6 +2230,34 @@ switch below removes a large, well-understood chunk of that cost.</p>
   how much of the 82 GiB peak is protein handling, so the DNA-only requirement can be stated rather
   than estimated.</p>
 </li>
+</ul>
+<h3 id="curating-interactions-inherited-from-upstream">Curating Interactions Inherited from Upstream<a class="headerlink" href="#curating-interactions-inherited-from-upstream" title="Permanent link">&para;</a></h3>
+<p>PhageScope records that a phage–host interaction exists, but for most records it does not record
+<strong>how</strong> that was established: the evidence type is <code>predicted</code> or <code>source_provided_unspecified</code>, and
+no record in the current snapshot is marked as experimentally verified. A user who knows from their
+own bench work that a particular inherited interaction is laboratory-confirmed has no way to say so,
+and no way to correct one they know to be wrong.</p>
+<p><strong>Proposed:</strong> let a user annotate an inherited association without editing upstream data.</p>
+<ul>
+<li>A <code>modified_by_user</code> field on the association, recording who changed what and when, so a curated
+  value is never mistaken for an upstream one. Evidence filtering must treat it as its own category
+  rather than folding it into <code>source_provided</code>.</li>
+<li>A <strong>reset</strong> that drops local curation and returns the association to the ingested value, so a
+  build can always be shown to match upstream.</li>
+<li>Curation must survive a rebuild, which means it cannot live in a table the pipeline recreates;
+  it belongs with the private-data layer, which is already the mechanism for user-supplied facts.</li>
+</ul>
+<h3 id="serving-a-build-and-accepting-new-interactions">Serving a Build and Accepting New Interactions<a class="headerlink" href="#serving-a-build-and-accepting-new-interactions" title="Permanent link">&para;</a></h3>
+<p>Today a build is produced on one machine and private data arrive as files placed in a mounted
+directory before the pipeline runs. For a wet-lab group, the natural shape is the opposite: a
+PBI-Scope instance running on a server that a laboratory can <strong>add newly measured interactions to</strong>
+as they are produced, without a rebuild and without touching the filesystem by hand.</p>
+<p>This is a larger piece of work than it looks, and the honest prerequisites are:</p>
+<ul>
+<li>an authenticated write path through the REST API, which today is read-only;</li>
+<li>validation at the point of entry, with the same checks the private-data ingestion performs;</li>
+<li>an incremental update of the database and indexes rather than a full rebuild;</li>
+<li>provenance for every submission, which overlaps with the curation item above.</li>
 </ul>
 <h3 id="automatic-retention-of-run-evidence">Automatic Retention of Run Evidence<a class="headerlink" href="#automatic-retention-of-run-evidence" title="Permanent link">&para;</a></h3>
 <p>Snakemake deletes a rule's outputs before re-running it. That is correct behaviour, but it means a
