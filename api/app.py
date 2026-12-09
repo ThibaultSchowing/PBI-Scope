@@ -22,6 +22,7 @@ from fastapi.responses import PlainTextResponse, JSONResponse
 from pydantic import BaseModel, Field
 import duckdb
 
+from pbi import __version__ as PBI_VERSION
 from pbi.sequence_retrieval import SequenceRetriever
 from pbi.gff3_retrieval import GFF3Retriever
 from pbi.blast_search import BlastSearcher
@@ -74,6 +75,33 @@ def _evict_expired_blast_jobs() -> None:
 _SAFE_QUERY_RE = re.compile(r'^\s*(SELECT|WITH|SHOW|DESCRIBE|EXPLAIN)\b', re.IGNORECASE)
 
 
+DEFAULT_ROW_LIMIT = 1000
+MAX_ROW_LIMIT = 100000
+LIMIT_QUERY_DESCRIPTION = (
+    f"Maximum rows (1-{MAX_ROW_LIMIT:,}). Overrides a LIMIT written in 'where' but keeps its "
+    f"OFFSET. Omitted: the LIMIT in 'where' if there is one, else {DEFAULT_ROW_LIMIT}."
+)
+
+
+def _effective_limit(where: Optional[str], limit: Optional[int]) -> Optional[int]:
+    """Row limit to pass to the retriever.
+
+    An explicit ``limit`` wins. Without one, a ``LIMIT`` the caller wrote in
+    ``where`` is honoured (``None`` lets the retriever keep it, with its
+    ``OFFSET``); the server default applies only when neither is given. Before,
+    the default always overrode the clause, so ``where=… LIMIT 3`` returned
+    1000 rows.
+    """
+    if limit is not None:
+        return limit
+    match = re.search(r"\bLIMIT\s+(\d+)", where or "", re.IGNORECASE)
+    if match:
+        if int(match.group(1)) > MAX_ROW_LIMIT:
+            raise HTTPException(status_code=400, detail=f"LIMIT may not exceed {MAX_ROW_LIMIT:,}")
+        return None
+    return DEFAULT_ROW_LIMIT
+
+
 def _validate_where_clause(clause: Optional[str]) -> Optional[str]:
     """Validate a WHERE clause fragment for safety."""
     if clause is None:
@@ -104,6 +132,50 @@ def _df_to_records(df):
     df = df.replace([np.inf, -np.inf], None)
     df = df.replace({np.nan: None})
     return df.to_dict(orient='records')
+
+
+def _ids_query(table: str, column: str, ids: List[str]) -> str:
+    """Build ``SELECT <column> FROM <table> WHERE <column> IN (...)`` for an id list.
+
+    The sequence methods execute the query they are given without parameters,
+    so a ``?`` placeholder could never be bound: the id-list branches used to
+    fail with "Values were not provided for the following prepared statement
+    parameters". Identifiers are inlined as escaped literals instead.
+    """
+    literals = ', '.join("'" + str(value).replace("'", "''") + "'" for value in ids)
+    return f"SELECT {column} FROM {table} WHERE {column} IN ({literals})"
+
+
+def _to_fasta(df, id_column: str) -> str:
+    """Render a sequence DataFrame as FASTA text."""
+    if df.empty:
+        return ""
+    sequence_column = 'Sequence' if 'Sequence' in df.columns else df.columns[-1]
+    return "\n".join(
+        f">{row[id_column]}\n{row[sequence_column]}" for _, row in df.iterrows()
+    )
+
+
+def _require_index(*kinds: str) -> None:
+    """Answer 503 while a sequence index is still loading in the background.
+
+    The endpoints are ``async`` and the retriever is blocking, so a request that
+    touched an index still being read would hold the event loop — every other
+    request, ``/health`` included, would hang until the load finished (about 17
+    minutes for the protein index on a full build). Refusing early with
+    ``Retry-After`` keeps the rest of the API answering.
+    """
+    if retriever is None or retriever.is_ready():
+        return
+    status = retriever.index_status()
+    loading = [k for k in kinds if not status.get(k, True)]
+    if loading:
+        raise HTTPException(
+            status_code=503,
+            detail=f"The {' and '.join(loading)} sequence index is still loading; "
+                   "retry later (GET /health reports progress).",
+            headers={"Retry-After": "60"},
+        )
 
 
 def get_data_paths():
@@ -164,8 +236,12 @@ async def lifespan(app: FastAPI):
             )
             logger.info("Successfully connected to database")
 
-            stats = retriever.get_stats()
-            logger.info(f"Database statistics: {stats['database']}")
+            # Log row counts only. retriever.get_stats() would also count the FASTA
+            # indexes, which blocks startup until the protein index has loaded
+            # (~17 min and ~43 GB on a full build); the indexes keep loading in the
+            # background and /health reports when they are ready.
+            phage_rows = retriever.conn.execute("SELECT COUNT(*) FROM fact_phages").fetchone()[0]
+            logger.info(f"Database connected: {phage_rows:,} phage records")
 
         # Initialize GFF3 retriever (optional)
         gff3_index = paths.get('gff3_index')
@@ -206,7 +282,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="PBI Database API",
     description="API for querying the Phage Bacteria Interactions database",
-    version="0.6.0",
+    version=PBI_VERSION,  # one version for package and API; never hard-code it
     lifespan=lifespan
 )
 
@@ -303,7 +379,7 @@ async def root():
     """Root endpoint with API information."""
     return {
         "name": "PBI Database API",
-        "version": "0.6.0",
+        "version": PBI_VERSION,
         "status": "running",
         "endpoints": {
             "health": "/health",
@@ -349,6 +425,10 @@ async def health_check():
     return {
         "status": "healthy" if retriever is not None else "degraded",
         "database_connected": retriever is not None,
+        # Sequence indexes load in the background after startup; until one is
+        # open, the requests that need it answer 503 with Retry-After.
+        "sequences_ready": bool(retriever is not None and retriever.is_ready()),
+        "indexes_loaded": retriever.index_status() if retriever is not None else {},
         "blast_available": blast_searcher is not None,
     }
 
@@ -358,6 +438,7 @@ async def get_statistics():
     """Get database statistics."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    _require_index("phage", "protein")
     try:
         return retriever.get_stats()
     except Exception as e:
@@ -422,12 +503,13 @@ async def execute_query(request: QueryRequest):
 @app.get("/phage-metadata")
 async def get_phage_metadata(
     where: Optional[str] = Query(None, description="SQL WHERE clause fragment (without WHERE keyword)"),
-    limit: Optional[int] = Query(1000, ge=1, le=100000)
+    limit: Optional[int] = Query(None, ge=1, le=MAX_ROW_LIMIT, description=LIMIT_QUERY_DESCRIPTION)
 ):
     """Get phage metadata from fact_phages with optional filtering."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
     where = _validate_where_clause(where)
+    limit = _effective_limit(where, limit)
     try:
         df = retriever.get_phage_metadata(where_clause=where, limit=limit)
         return {"success": True, "rows": len(df), "data": _df_to_records(df)}
@@ -439,12 +521,13 @@ async def get_phage_metadata(
 @app.get("/host-metadata")
 async def get_host_metadata(
     where: Optional[str] = Query(None, description="SQL WHERE clause fragment (without WHERE keyword)"),
-    limit: Optional[int] = Query(1000, ge=1, le=100000)
+    limit: Optional[int] = Query(None, ge=1, le=MAX_ROW_LIMIT, description=LIMIT_QUERY_DESCRIPTION)
 ):
     """Get host metadata from dim_hosts with optional filtering."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
     where = _validate_where_clause(where)
+    limit = _effective_limit(where, limit)
     try:
         df = retriever.get_host_metadata(where_clause=where, limit=limit)
         return {"success": True, "rows": len(df), "data": _df_to_records(df)}
@@ -456,17 +539,49 @@ async def get_host_metadata(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+
+HOST_EVIDENCE_QUERY_DESCRIPTION = (
+    "Keep only pairs whose upstream host evidence is one of these values "
+    "(repeat the parameter for several): predicted, source_provided_unspecified, "
+    "missing, private_user_supplied. There is no 'experimental' category. "
+    "Omit to keep every pair. Requires a database built with host provenance."
+)
+
+
+def _check_host_evidence(host_evidence: Optional[List[str]]) -> Optional[List[str]]:
+    """Validate a host_evidence filter up front, as a 400 rather than a 404.
+
+    An unknown value or a database without provenance is a client error with a
+    clear remedy; letting it surface from the query would report it as
+    'not found', which reads like an empty result.
+    """
+    if not host_evidence:
+        return None
+    from pbi.query_utils import host_evidence_condition, require_host_provenance
+    try:
+        host_evidence_condition(host_evidence)
+        require_host_provenance(retriever.conn, "The host_evidence parameter")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return host_evidence
+
+
 @app.get("/phage-host-metadata")
 async def get_phage_host_metadata(
     where: Optional[str] = Query(None, description="SQL WHERE clause fragment (without WHERE keyword)"),
-    limit: Optional[int] = Query(1000, ge=1, le=100000)
+    limit: Optional[int] = Query(None, ge=1, le=MAX_ROW_LIMIT, description=LIMIT_QUERY_DESCRIPTION),
+    host_evidence: Optional[List[str]] = Query(None, description=HOST_EVIDENCE_QUERY_DESCRIPTION),
 ):
     """Get combined phage-host metadata with optional filtering."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
     where = _validate_where_clause(where)
+    limit = _effective_limit(where, limit)
+    host_evidence = _check_host_evidence(host_evidence)
     try:
-        df = retriever.get_phage_host_metadata(where_clause=where, limit=limit)
+        df = retriever.get_phage_host_metadata(
+            where_clause=where, limit=limit, host_evidence=host_evidence,
+        )
         return {"success": True, "rows": len(df), "data": _df_to_records(df)}
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -478,22 +593,41 @@ async def get_phage_host_metadata(
 @app.get("/phage-host-pairs")
 async def get_phage_host_pairs(
     where: Optional[str] = Query(None, description="SQL WHERE clause fragment"),
-    limit: Optional[int] = Query(1000, ge=1, le=100000),
-    host_contig_mode: str = Query("concat", description="Host contig mode: first, concat, list, dict"),
-    phage_contig_mode: str = Query("first", description="Phage contig mode: first, concat, list, dict"),
+    limit: Optional[int] = Query(None, ge=1, le=MAX_ROW_LIMIT, description=LIMIT_QUERY_DESCRIPTION),
+    host_contig_mode: str = Query("concat", description="Host genome: 'concat' (all contigs joined) or 'first' (first contig)"),
+    phage_contig_mode: str = Query("first", description="Phage genome: 'first' or 'concat'"),
+    host_evidence: Optional[List[str]] = Query(None, description=HOST_EVIDENCE_QUERY_DESCRIPTION),
 ):
-    """Get phage-host pairs with sequences and metadata."""
+    """Get phage-host pairs with sequences and metadata.
+
+    ``requested`` is the number of pairs the query selected and ``skipped`` how many
+    were left out because a sequence was missing. To page with ``LIMIT … OFFSET …``
+    in ``where``, stop when ``requested`` is below the page size — not ``rows``.
+    """
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    _require_index("phage")
+    for name, value in (("host_contig_mode", host_contig_mode), ("phage_contig_mode", phage_contig_mode)):
+        if value not in ("first", "concat"):
+            raise HTTPException(status_code=400, detail=f"{name} must be 'first' or 'concat', got '{value}'")
     where = _validate_where_clause(where)
+    limit = _effective_limit(where, limit)
+    host_evidence = _check_host_evidence(host_evidence)
     try:
         df = retriever.get_phage_host_pairs(
             where_clause=where,
             limit=limit,
             host_contig_mode=host_contig_mode,
             phage_contig_mode=phage_contig_mode,
+            host_evidence=host_evidence,
         )
-        return {"success": True, "rows": len(df), "data": _df_to_records(df)}
+        return {
+            "success": True,
+            "rows": len(df),
+            "requested": int(df.attrs.get("requested_pairs", len(df))),
+            "skipped": int(df.attrs.get("skipped_pairs", 0)),
+            "data": _df_to_records(df),
+        }
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
@@ -504,12 +638,13 @@ async def get_phage_host_pairs(
 @app.get("/protein-metadata")
 async def get_protein_metadata(
     where: Optional[str] = Query(None, description="SQL WHERE clause fragment"),
-    limit: Optional[int] = Query(1000, ge=1, le=100000)
+    limit: Optional[int] = Query(None, ge=1, le=MAX_ROW_LIMIT, description=LIMIT_QUERY_DESCRIPTION)
 ):
     """Get protein metadata from dim_proteins with optional filtering."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
     where = _validate_where_clause(where)
+    limit = _effective_limit(where, limit)
     try:
         df = retriever.get_protein_metadata(where_clause=where, limit=limit)
         return {"success": True, "rows": len(df), "data": _df_to_records(df)}
@@ -525,6 +660,7 @@ async def get_phage_sequence(phage_id: str):
     """Get the DNA sequence for a single phage."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    _require_index("phage")
     try:
         seq = retriever.get_phage_sequence(phage_id)
         if seq is None:
@@ -542,13 +678,13 @@ async def get_phages(request: PhageSequenceRequest):
     """Get phage sequences based on query or IDs."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    _require_index("phage")
     try:
         if request.query:
             result = retriever.get_phage_sequences(request.query, limit=request.limit)
         elif request.phage_ids:
-            placeholders = ', '.join(['?'] * len(request.phage_ids))
-            query = f"SELECT Phage_ID FROM fact_phages WHERE Phage_ID IN ({placeholders})"
-            result = retriever.get_phage_sequences(query, request.phage_ids)
+            result = retriever.get_phage_sequences(
+                _ids_query('fact_phages', 'Phage_ID', request.phage_ids), limit=request.limit)
         else:
             raise HTTPException(status_code=400, detail="Either 'query' or 'phage_ids' must be provided")
         return {"success": True, "count": len(result), "sequences": result.to_dict(orient='records')}
@@ -564,13 +700,13 @@ async def get_proteins(request: ProteinSequenceRequest):
     """Get protein sequences based on query or IDs."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    _require_index("protein")
     try:
         if request.query:
             result = retriever.get_protein_sequences(request.query, limit=request.limit)
         elif request.protein_ids:
-            placeholders = ', '.join(['?'] * len(request.protein_ids))
-            query = f"SELECT Protein_ID FROM dim_proteins WHERE Protein_ID IN ({placeholders})"
-            result = retriever.get_protein_sequences(query, request.protein_ids)
+            result = retriever.get_protein_sequences(
+                _ids_query('dim_proteins', 'Protein_ID', request.protein_ids), limit=request.limit)
         else:
             raise HTTPException(status_code=400, detail="Either 'query' or 'protein_ids' must be provided")
         return {"success": True, "count": len(result), "sequences": result.to_dict(orient='records')}
@@ -586,20 +722,16 @@ async def get_phages_fasta(request: PhageSequenceRequest):
     """Get phage sequences in FASTA format."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    _require_index("phage")
     try:
         if request.query:
             result = retriever.get_phage_sequences(request.query, limit=request.limit)
         elif request.phage_ids:
-            placeholders = ', '.join(['?'] * len(request.phage_ids))
-            query = f"SELECT Phage_ID FROM fact_phages WHERE Phage_ID IN ({placeholders})"
-            result = retriever.get_phage_sequences(query, request.phage_ids)
+            result = retriever.get_phage_sequences(
+                _ids_query('fact_phages', 'Phage_ID', request.phage_ids), limit=request.limit)
         else:
             raise HTTPException(status_code=400, detail="Either 'query' or 'phage_ids' must be provided")
-        fasta_lines = []
-        for _, row in result.iterrows():
-            fasta_lines.append(f">{row['id']}")
-            fasta_lines.append(row['sequence'])
-        return "\n".join(fasta_lines)
+        return _to_fasta(result, 'Phage_ID')
     except HTTPException:
         raise
     except Exception as e:
@@ -612,20 +744,16 @@ async def get_proteins_fasta(request: ProteinSequenceRequest):
     """Get protein sequences in FASTA format."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    _require_index("protein")
     try:
         if request.query:
             result = retriever.get_protein_sequences(request.query, limit=request.limit)
         elif request.protein_ids:
-            placeholders = ', '.join(['?'] * len(request.protein_ids))
-            query = f"SELECT Protein_ID FROM dim_proteins WHERE Protein_ID IN ({placeholders})"
-            result = retriever.get_protein_sequences(query, request.protein_ids)
+            result = retriever.get_protein_sequences(
+                _ids_query('dim_proteins', 'Protein_ID', request.protein_ids), limit=request.limit)
         else:
             raise HTTPException(status_code=400, detail="Either 'query' or 'protein_ids' must be provided")
-        fasta_lines = []
-        for _, row in result.iterrows():
-            fasta_lines.append(f">{row['id']}")
-            fasta_lines.append(row['sequence'])
-        return "\n".join(fasta_lines)
+        return _to_fasta(result, 'Protein_ID')
     except HTTPException:
         raise
     except Exception as e:
@@ -639,14 +767,17 @@ async def get_proteins_fasta(request: ProteinSequenceRequest):
 async def get_phage_genome(
     phage_id: str,
     mode: str = Query("concat", description="Return mode: concat, first, list, dict"),
-    gap: int = Query(0, ge=0, description="Gap between contigs in concat mode"),
-    order: str = Query("length_desc", description="Contig order: length_desc, length_asc, natural"),
+    gap: int = Query(0, ge=0, description="Number of N characters between contigs in concat mode"),
+    order: str = Query("length_desc", description="Contig order: 'length_desc' (longest first, deterministic) or 'file' (as stored)"),
 ):
     """Get full phage genome with multi-contig assembly support."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    _require_index("phage")
     if mode not in ("concat", "first", "list", "dict"):
         raise HTTPException(status_code=400, detail="mode must be one of: concat, first, list, dict")
+    if order not in ("length_desc", "file"):
+        raise HTTPException(status_code=400, detail="order must be 'length_desc' or 'file'")
     try:
         result = retriever.get_phage_genome(phage_id, mode=mode, gap=gap, order=order)
         if result is None:
@@ -661,6 +792,10 @@ async def get_phage_genome(
             return {"success": True, "phage_id": phage_id, "mode": mode, "contigs": result}
     except HTTPException:
         raise
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e).strip("'\""))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error(f"Error getting phage genome: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -670,14 +805,18 @@ async def get_phage_genome(
 async def get_host_genome(
     host_id: str,
     mode: str = Query("concat", description="Return mode: concat, first, list, dict"),
-    gap: int = Query(0, ge=0, description="Gap between contigs in concat mode"),
-    order: str = Query("length_desc", description="Contig order: length_desc, length_asc, natural"),
+    gap: int = Query(0, ge=0, description="Number of N characters between contigs in concat mode"),
+    order: str = Query("length_desc", description="Contig order: 'length_desc' (longest first, deterministic) or 'file' (as stored)"),
 ):
     """Get full host genome with multi-contig assembly support."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    if not getattr(retriever, "_has_host_data", True):
+        raise HTTPException(status_code=503, detail="Host genomes are not available in this build")
     if mode not in ("concat", "first", "list", "dict"):
         raise HTTPException(status_code=400, detail="mode must be one of: concat, first, list, dict")
+    if order not in ("length_desc", "file"):
+        raise HTTPException(status_code=400, detail="order must be 'length_desc' or 'file'")
     try:
         result = retriever.get_host_genome(host_id, mode=mode, gap=gap, order=order)
         if result is None:
@@ -692,6 +831,10 @@ async def get_host_genome(
             return {"success": True, "host_id": host_id, "mode": mode, "contigs": result}
     except HTTPException:
         raise
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e).strip("'\""))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error(f"Error getting host genome: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -702,6 +845,8 @@ async def get_host_genome_stats(host_id: str):
     """Get contig statistics for a host genome without loading full sequence."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    if not getattr(retriever, "_has_host_data", True):
+        raise HTTPException(status_code=503, detail="Host genomes are not available in this build")
     try:
         stats = retriever.get_host_genome_stats(host_id)
         if stats is None:
@@ -709,6 +854,10 @@ async def get_host_genome_stats(host_id: str):
         return {"success": True, "host_id": host_id, "stats": stats}
     except HTTPException:
         raise
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e).strip("'\""))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error(f"Error getting host genome stats: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -725,6 +874,11 @@ async def get_phage_gff3(phage_id: str):
         gff3_content = gff3_retriever.get_gff3(phage_id)
         if not gff3_content:
             raise HTTPException(status_code=404, detail=f"GFF3 not found for phage: {phage_id}")
+        # The index points at one phage's block inside a per-source file, whose
+        # "##gff-version 3" pragma sits once at the top of that file. A block on
+        # its own is therefore not a valid GFF3 document, so put the pragma back.
+        if not gff3_content.lstrip().startswith("##gff-version"):
+            gff3_content = "##gff-version 3\n" + gff3_content
         return gff3_content
     except HTTPException:
         raise

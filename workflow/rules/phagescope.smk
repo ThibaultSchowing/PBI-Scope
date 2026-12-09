@@ -27,6 +27,8 @@ rule download_tsv:
         url = lambda wildcards: config[f"{wildcards.feature}_urls"][wildcards.source],
         intermediate_csv_output = config["intermediate_csv_output"]
     threads: 8
+    benchmark:
+        bench("download_tsv/{feature}/{source}")
     script:
         "../scripts/preprocessing/download_public_file.py"
 
@@ -48,6 +50,8 @@ rule build_public_data_provenance_manifest:
         manifest_csv=config["public_data_provenance"]["manifest_csv_output"],
         pipeline_run_json=config["public_data_provenance"]["pipeline_run_provenance_json_output"],
         pipeline_run_csv=config["public_data_provenance"]["pipeline_run_provenance_csv_output"]
+    benchmark:
+        bench("build_public_data_provenance_manifest")
     script:
         "../scripts/preprocessing/build_public_data_provenance_manifest.py"
 
@@ -66,6 +70,8 @@ rule merge_transcription_terminator_metadata_tsvs:
         schema_file="transcription_terminator_metadata_merged.yaml"
     conda:
         "../envs/base_env.yaml"
+    benchmark:
+        bench("merge/transcription_terminator_metadata")
     script:
         "../scripts/preprocessing/mergers/merge_metadata.py"
 
@@ -82,6 +88,8 @@ rule merge_phage_metadata_tsvs:
         config["phage_metadata_merged_output"]
     conda:
         "../envs/base_env.yaml"
+    benchmark:
+        bench("merge/phage_metadata")
     script:
         "../scripts/preprocessing/mergers/merge_phage_metadata.py"
 
@@ -100,6 +108,8 @@ rule merge_annotated_proteins_metadata_tsvs:
         schema_file="annotated_proteins_metadata_merged.yaml"
     conda:
         "../envs/base_env.yaml"
+    benchmark:
+        bench("merge/annotated_proteins_metadata")
     script:
         "../scripts/preprocessing/mergers/merge_metadata.py"
 
@@ -118,6 +128,8 @@ rule merge_phage_trna_tmrna_metadata_tsvs:
         schema_file="trna_tmrna_metadata_merged.yaml"
     conda:
         "../envs/base_env.yaml"
+    benchmark:
+        bench("merge/phage_trna_tmrna_metadata")
     script:
         "../scripts/preprocessing/mergers/merge_metadata.py"
 
@@ -136,6 +148,8 @@ rule merge_phage_anti_crispr_metadata_tsvs:
         schema_file="anti_crispr_metadata_merged.yaml"
     conda:
         "../envs/base_env.yaml"
+    benchmark:
+        bench("merge/phage_anti_crispr_metadata")
     script:
         "../scripts/preprocessing/mergers/merge_metadata.py"
 
@@ -154,6 +168,8 @@ rule merge_phage_virulent_factor_metadata_tsvs:
         schema_file="virulent_factor_metadata_merged.yaml"
     conda:
         "../envs/base_env.yaml"
+    benchmark:
+        bench("merge/phage_virulent_factor_metadata")
     script:
         "../scripts/preprocessing/mergers/merge_metadata.py"
 
@@ -172,6 +188,8 @@ rule merge_phage_transmembrane_protein_metadata_tsvs:
         schema_file="transmembrane_protein_metadata_merged.yaml"
     conda:
         "../envs/base_env.yaml"
+    benchmark:
+        bench("merge/phage_transmembrane_protein_metadata")
     script:
         "../scripts/preprocessing/mergers/merge_metadata.py"
 
@@ -190,6 +208,8 @@ rule merge_antimicrobial_resistance_gene_metadata_tsvs:
         schema_file="antimicrobial_resistance_gene_metadata_merged.yaml"
     conda:
         "../envs/base_env.yaml"
+    benchmark:
+        bench("merge/antimicrobial_resistance_gene_metadata")
     script:
         "../scripts/preprocessing/mergers/merge_metadata.py"
 
@@ -208,6 +228,8 @@ rule merge_crispr_array_metadata_tsvs:
         schema_file="crispr_array_metadata_merged.yaml"
     conda:
         "../envs/base_env.yaml"
+    benchmark:
+        bench("merge/crispr_array_metadata")
     script:
         "../scripts/preprocessing/mergers/merge_metadata.py"
 
@@ -219,6 +241,8 @@ rule generate_report:
         config["reports_output"] + "{feature}_report.html"
     conda:
         "../envs/reporting.yaml"
+    benchmark:
+        bench("generate_report/{feature}")
     script:
         "../scripts/utils/generate_reports.py"
 
@@ -236,6 +260,9 @@ rule download_protein_fasta:
         os.path.join(config["protein_fasta_compressed_output"], "{dataset}.tar.gz")
     params:
         url=lambda wildcards: config["protein_fasta_urls"][wildcards.dataset]
+    # No `benchmark:` here: Snakemake forbids combining it with between-workflow
+    # caching (a cache hit has no measurements to record). Download timing for
+    # this rule comes from `snakemake --stats`, which the benchmark driver passes.
     cache: True
     shell:
         """
@@ -250,6 +277,8 @@ rule extract_protein_fasta:
         os.path.join(config["protein_fasta_compressed_output"], "{dataset}.tar.gz")
     output:
         extracted_dir = temp(directory(os.path.join(config["protein_fasta_extracted_output"], "{dataset}")))
+    benchmark:
+        bench("extract_protein_fasta/{dataset}")
     shell:
         """
         mkdir -p {output.extracted_dir}
@@ -268,6 +297,7 @@ rule download_phage_fasta:
         os.path.join(config["phage_fasta_compressed_output"], "{dataset}.tar.gz")
     params:
         url=lambda wildcards: config["phage_fasta_urls"][wildcards.dataset]
+    # No `benchmark:` here either — see download_protein_fasta above.
     cache: True
     threads: 8
     shell:
@@ -283,6 +313,8 @@ rule extract_phage_fasta:
         os.path.join(config["phage_fasta_compressed_output"], "{dataset}.tar.gz")
     output:
         extracted_dir = temp(directory(os.path.join(config["phage_fasta_extracted_output"], "{dataset}")))
+    benchmark:
+        bench("extract_phage_fasta/{dataset}")
     shell:
         """
         mkdir -p {output.extracted_dir}
@@ -299,6 +331,8 @@ rule merge_protein_fasta_by_source:
         merged_fasta_dir = config["protein_fasta_merged_output"]
     conda:
         "../envs/sequences.yaml"
+    benchmark:
+        bench("merge_protein_fasta_by_source/{dataset}")
     script:
         "../scripts/preprocessing/mergers/merge_protein_fasta_by_source.py"
 
@@ -312,6 +346,8 @@ rule merge_phage_fasta_by_source:
         merged_fasta_dir = config["phage_fasta_merged_output"]
     conda:
         "../envs/sequences.yaml"
+    benchmark:
+        bench("merge_phage_fasta_by_source/{dataset}")
     script:
         "../scripts/preprocessing/mergers/merge_phage_fasta_by_source.py"
 

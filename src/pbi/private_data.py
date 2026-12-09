@@ -15,6 +15,35 @@ if TYPE_CHECKING:
 
 
 MANDATORY_COLUMNS = ["Phage_ID", "Host_ID", "Host_name", "Source_DB", "interaction"]
+
+# ``interaction`` is free-form on purpose: users label pairs in their own
+# vocabulary (``virulent``, ``lysogenic``, ``plaque_assay`` ...). But a label
+# that *denies* an interaction must not be served as one, or a laboratory-tested
+# non-infection would arrive in training data as a positive pair and would also
+# be excluded from sampled negatives as a "known interaction".
+#
+# Only these labels are read as a denial. Anything else — including an empty
+# label — is read as an asserted interaction, so an existing dataset's rows keep
+# the meaning they had before this set existed. Compared after
+# ``lower()``/``strip()`` and with ``-``/spaces folded to ``_``.
+NON_INTERACTION_LABELS = frozenset(
+    {
+        "no_infection",
+        "no_interaction",
+        "non_host",
+        "not_host",
+        "no_lysis",
+        "no_plaque",
+        "no_growth",
+        "negative",
+        "resistant",
+        "not_infective",
+        "not_susceptible",
+        "no",
+        "false",
+        "0",
+    }
+)
 MAX_ERROR_EXAMPLES = 20
 # Extension precedence for per-host files. ``.fna`` comes first because it is
 # the canonical extension emitted by the host-download workflow; when multiple
@@ -37,6 +66,68 @@ class PrivateSourceValidation:
     @property
     def is_valid(self) -> bool:
         return len(self.errors) == 0
+
+
+def measure_fasta(fasta_path: Path, per_record: bool = True) -> Dict[str, Tuple[int, float, int]]:
+    """Measure length, GC content and record count of a FASTA file.
+
+    Reads line by line, so an assembly is never held in memory.
+
+    Args:
+        fasta_path: File to read.
+        per_record: True for one entry per record, keyed on the first token of
+            its header (record count is always 1). False pools every record
+            into one entry keyed on the file's stem — what a draft assembly's
+            contigs are: one genome, with the count of contigs.
+
+    Returns:
+        ``{identifier: (length, gc_percent, records)}``. Length counts every
+        base, ambiguous ones included; GC is ``(G + C) / length * 100``, the
+        convention PhageScope's ``GC_content`` uses, so private and public rows
+        are comparable. An entry of length zero is skipped.
+    """
+    measurements: Dict[str, Tuple[int, float, int]] = {}
+    name: Optional[str] = None if per_record else fasta_path.stem
+    length = gc = 0
+    records = 0
+
+    def flush() -> None:
+        if name is not None and length:
+            measurements[name] = (length, round(100.0 * gc / length, 4), records)
+
+    with open(fasta_path, "r", encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            if line.startswith(">"):
+                if per_record:
+                    flush()
+                    name = _extract_fasta_identifier(line) or None
+                    length = gc = 0
+                records = 1 if per_record else records + 1
+                continue
+            sequence = line.strip().upper()
+            length += len(sequence)
+            gc += sequence.count("G") + sequence.count("C")
+    flush()
+    return measurements
+
+
+def normalize_interaction_label(label: object) -> str:
+    """Fold an ``interaction`` label to the form compared against the label sets."""
+    if label is None:
+        return ""
+    text = str(label).strip().lower()
+    if text in {"nan", "none"}:
+        return ""
+    for char in (" ", "-", "/"):
+        text = text.replace(char, "_")
+    while "__" in text:
+        text = text.replace("__", "_")
+    return text.strip("_")
+
+
+def is_non_interaction_label(label: object) -> bool:
+    """True when the label denies an interaction (see ``NON_INTERACTION_LABELS``)."""
+    return normalize_interaction_label(label) in NON_INTERACTION_LABELS
 
 
 def _extract_fasta_identifier(header_line: str) -> str:
@@ -426,12 +517,17 @@ def ingest_private_sources_into_db(
             Phage_ID VARCHAR,
             Host_ID VARCHAR,
             Source_DB VARCHAR,
-            source_type VARCHAR
+            source_type VARCHAR,
+            interaction VARCHAR,
+            asserts_interaction BOOLEAN
         )
         """
     )
 
     validations: List[PrivateSourceValidation] = []
+    # Host_ID -> (length, gc_percent), measured from the assemblies as they are
+    # ingested; dim_hosts is keyed on Host_ID alone, as it is for public hosts.
+    host_measurements: Dict[str, Tuple[int, float, int]] = {}
     for source_dir_str in source_dirs:
         validation = validate_private_source(Path(source_dir_str), include_dataframe=True)
         if not validation.is_valid or validation.metadata_df is None:
@@ -475,8 +571,26 @@ def ingest_private_sources_into_db(
             .drop_duplicates(subset=["Phage_ID", "Source_DB"])
             .rename(columns={"Host_name": "Host", "interaction": "Lifestyle"})
         )
-        private_phages["Length"] = pd.NA
-        private_phages["GC_content"] = pd.NA
+        # Measure the sequences this source ships. Without this, Length and
+        # GC_content stay NULL and the negative generators — whose candidate
+        # pool is "every phage with a length and a GC value" — cannot see a
+        # single private phage, so a user who supplies their own data silently
+        # gets public-only negatives.
+        phage_fasta = _required_files(validation.source_dir)["phage.fasta"]
+        phage_stats = measure_fasta(phage_fasta, per_record=True)
+        private_phages["Length"] = private_phages["Phage_ID"].map(
+            lambda pid: phage_stats.get(pid, (pd.NA, pd.NA, 0))[0]
+        )
+        private_phages["GC_content"] = private_phages["Phage_ID"].map(
+            lambda pid: phage_stats.get(pid, (pd.NA, pd.NA, 0))[1]
+        )
+        unmeasured = int(private_phages["Length"].isna().sum())
+        if unmeasured:
+            logger.warning(
+                "   %s of %s private phages in %s have no measurable sequence; "
+                "their Length and GC_content stay empty",
+                f"{unmeasured:,}", f"{len(private_phages):,}", validation.source_db,
+            )
         private_phages["Taxonomy"] = pd.NA
         private_phages["Completeness"] = pd.NA
         private_phages["Cluster"] = pd.NA
@@ -522,6 +636,17 @@ def ingest_private_sources_into_db(
             SELECT * FROM private_interactions_df
             """
         )
+
+        # Same for the host assemblies. A draft assembly's contigs are one
+        # genome, so every record in a host's file is pooled.
+        host_dir = validation.source_dir / "hosts"
+        for host_id in sorted(set(df["Host_ID"]) - {"unknown"}):
+            host_file = _resolve_host_file(host_dir, host_id)
+            if host_file is None:
+                continue
+            pooled = measure_fasta(host_file, per_record=False)
+            if pooled:
+                host_measurements[host_id] = next(iter(pooled.values()))
 
         extra_columns = validation.extra_columns or []
         if extra_columns:
@@ -569,14 +694,56 @@ def ingest_private_sources_into_db(
 
     # Recompute the association table from canonical private_interactions to keep
     # link rows exactly in sync after source additions/removals/updates.
+    #
+    # One row per distinct (pair, label): a pair tested twice with different
+    # outcomes keeps both, and ``phage_host_associations`` counts it as an
+    # interaction because at least one of its rows asserts one. The flag is
+    # computed in Python so it cannot drift from
+    # ``normalize_interaction_label``.
+    labels = [
+        row[0]
+        for row in conn.execute(
+            "SELECT DISTINCT interaction FROM private_interactions WHERE source_type = 'private'"
+        ).fetchall()
+    ]
+    label_map = pd.DataFrame(
+        {
+            "interaction": labels,
+            "asserts_interaction": [not is_non_interaction_label(label) for label in labels],
+        }
+    )
+    conn.register("private_interaction_labels_df", label_map)
     conn.execute(
         """
         INSERT INTO private_phage_host_associations
-        SELECT DISTINCT Phage_ID, Host_ID, Source_DB, source_type
-        FROM private_interactions
-        WHERE source_type = 'private'
+        SELECT DISTINCT i.Phage_ID, i.Host_ID, i.Source_DB, i.source_type,
+                        i.interaction, l.asserts_interaction
+        FROM private_interactions i
+        LEFT JOIN private_interaction_labels_df l
+               ON i.interaction IS NOT DISTINCT FROM l.interaction
+        WHERE i.source_type = 'private'
         """
     )
+    conn.unregister("private_interaction_labels_df")
+    denied = conn.execute(
+        """
+        SELECT COUNT(*) FROM (
+            SELECT DISTINCT Phage_ID, Host_ID, Source_DB
+            FROM private_phage_host_associations a
+            WHERE NOT EXISTS (
+                SELECT 1 FROM private_phage_host_associations b
+                WHERE b.Phage_ID = a.Phage_ID AND b.Host_ID = a.Host_ID
+                  AND b.Source_DB = a.Source_DB AND b.asserts_interaction
+            )
+        )
+        """
+    ).fetchone()[0]
+    if denied:
+        logger.info(
+            "   %s private pair(s) are labelled as non-interactions and are kept out of "
+            "phage_host_associations; query private_interactions for the labels",
+            f"{denied:,}",
+        )
 
     if "dim_hosts" not in set(conn.execute("SHOW TABLES").fetchnumpy()["name"]):
         conn.execute(
@@ -601,18 +768,38 @@ def ingest_private_sources_into_db(
     # Private host rows are regenerated from current private_interactions so stale
     # hosts disappear automatically when sources are removed.
     conn.execute("DELETE FROM dim_hosts WHERE source_type = 'private'")
+    measured_hosts = pd.DataFrame(
+        {
+            # Explicit dtypes so an empty frame still joins (DuckDB cannot join
+            # an all-object empty column against VARCHAR).
+            "Host_ID": pd.Series(list(host_measurements.keys()), dtype="string"),
+            "Measured_Length": pd.Series(
+                [value[0] for value in host_measurements.values()], dtype="Int64"),
+            "Measured_GC": pd.Series(
+                [value[1] for value in host_measurements.values()], dtype="Float64"),
+            "Contigs": pd.Series(
+                [value[2] for value in host_measurements.values()], dtype="Int64"),
+        }
+    )
+    conn.register("private_host_measurements_df", measured_hosts)
     conn.execute(
         """
         INSERT INTO dim_hosts
         SELECT
-            Host_ID,
-            Host_name AS Species_Name,
+            h.Host_ID,
+            h.Host_name AS Species_Name,
             NULL AS Strain_Name,
             NULL AS Assembly_Accession,
             NULL AS Assembly_Name,
-            NULL AS Assembly_Level,
-            NULL AS Genome_Length,
-            NULL AS GC_Content,
+            -- Private assemblies are not NCBI assemblies, so there is no
+            -- RefSeq assembly level to quote; say how fragmented it is instead.
+            CASE
+                WHEN m.Measured_Length IS NULL THEN NULL
+                WHEN m.Contigs = 1 THEN 'Complete Genome (private)'
+                ELSE 'Contig (private)'
+            END AS Assembly_Level,
+            m.Measured_Length AS Genome_Length,
+            m.Measured_GC AS GC_Content,
             NULL AS RefSeq_Category,
             NULL AS Download_Date,
             'private' AS Source,
@@ -622,9 +809,11 @@ def ingest_private_sources_into_db(
             FROM private_interactions
             WHERE source_type = 'private'
               AND Host_ID != 'unknown'
-        )
+        ) h
+        LEFT JOIN private_host_measurements_df m ON m.Host_ID = h.Host_ID
         """
     )
+    conn.unregister("private_host_measurements_df")
     conn.execute("COMMIT")
 
     # Run duplicate detection against public BLAST DB if available

@@ -56,6 +56,30 @@ def _setup_logging(log_file: str, also_stderr: bool = True) -> None:
             root.addHandler(sh)
 
 
+def summarise_report(merged: pd.DataFrame) -> dict:
+    """Headline counts for the log.
+
+    Phage records are counted on ``(Phage_ID, Source_DB)``: IMG/VR and MetaVR
+    share ``IMGVR_UViG_*`` accessions, so a count on ``Phage_ID`` alone merges
+    two distinct records (22,719 of them in the 2026-12 build). The
+    ``Phage_ID``-only figure is still reported, labelled, because it is what
+    earlier logs printed as "Total phages".
+    """
+    key = ['Phage_ID', 'Source_DB'] if 'Source_DB' in merged.columns else ['Phage_ID']
+    resolved = merged['Resolution_Status'] == 'resolved'
+    indexed = merged['index_status'].isin(['indexed', 'already_indexed'])
+    rejected = merged['index_status'] == 'rejected_duplicate_headers'
+    downloaded = merged['Download_Status'] == 'success'
+    return {
+        'phage_records': len(merged[key].drop_duplicates()),
+        'phage_records_resolved': len(merged.loc[resolved, key].drop_duplicates()),
+        'distinct_phage_ids': merged['Phage_ID'].nunique(),
+        'assemblies_downloaded': merged.loc[downloaded, 'Assembly_Accession'].nunique(),
+        'assemblies_indexed': merged.loc[indexed, 'Assembly_Accession'].nunique(),
+        'assemblies_rejected': merged.loc[rejected, 'Assembly_Accession'].nunique(),
+    }
+
+
 def create_host_status_report(
     candidates_csv: str,
     assemblies_csv: str,
@@ -98,19 +122,27 @@ def create_host_status_report(
     # Rows in candidates with no resolved assembly get NaN in assembly columns.
     # --------------------------------------------------------------------------
     if not assemblies.empty:
-        # Keep only the best-ranked assembly per (Phage_ID, Host_Token)
+        # Join on the composite key when both frames carry Source_DB: Phage_ID
+        # alone is not unique (IMGVR/MetaVR share IMGVR_UViG_* identifiers), so
+        # a Phage_ID-only merge fans out across sources. The fallback keeps
+        # checkpoint CSVs written before Source_DB was threaded through readable.
+        join_keys = ['Phage_ID', 'Host_Token']
+        if 'Source_DB' in candidates.columns and 'Source_DB' in assemblies.columns:
+            join_keys = ['Phage_ID', 'Source_DB', 'Host_Token']
+
+        # Keep only the best-ranked assembly per key
         best_assemblies = (
             assemblies
             .sort_values('Resolution_Rank')
-            .drop_duplicates(subset=['Phage_ID', 'Host_Token'], keep='first')
+            .drop_duplicates(subset=join_keys, keep='first')
         )
         merged = candidates.merge(
-            best_assemblies[['Phage_ID', 'Host_Token',
-                              'Assembly_Accession', 'Resolution_Source',
+            best_assemblies[join_keys +
+                             ['Assembly_Accession', 'Resolution_Source',
                               'Resolution_Rank', 'Confidence',
                               'Assembly_Level', 'RefSeq_Category',
                               'Quality_Score', 'Ambiguous', 'Ambiguity_Reason']],
-            on=['Phage_ID', 'Host_Token'],
+            on=join_keys,
             how='left',
         )
     else:
@@ -173,22 +205,18 @@ def create_host_status_report(
     # --------------------------------------------------------------------------
     # Log summary statistics
     # --------------------------------------------------------------------------
-    n_phages = merged['Phage_ID'].nunique()
-    n_with_host = merged.loc[merged['Resolution_Status'] == 'resolved', 'Phage_ID'].nunique()
-    n_downloaded = merged.loc[merged['Download_Status'] == 'success', 'Assembly_Accession'].nunique()
-    n_indexed = merged.loc[merged['index_status'].isin(['indexed', 'already_indexed']),
-                            'Assembly_Accession'].nunique()
-    n_rejected = merged.loc[merged['index_status'] == 'rejected_duplicate_headers',
-                             'Assembly_Accession'].nunique()
+    summary = summarise_report(merged)
 
     logging.info("=" * 60)
     logging.info("HOST STATUS REPORT SUMMARY")
     logging.info("=" * 60)
-    logging.info(f"Total phages:                    {n_phages:>6}")
-    logging.info(f"Phages with ≥1 resolved host:    {n_with_host:>6}")
-    logging.info(f"Assemblies downloaded:           {n_downloaded:>6}")
-    logging.info(f"Assemblies indexed:              {n_indexed:>6}")
-    logging.info(f"Assemblies rejected (dup hdrs):  {n_rejected:>6}")
+    logging.info(f"Phage records (Phage_ID, Source_DB): {summary['phage_records']:>9,}")
+    logging.info(f"  with ≥1 resolved host:             {summary['phage_records_resolved']:>9,}")
+    logging.info(f"Distinct Phage_ID values:            {summary['distinct_phage_ids']:>9,}"
+                 "  (lower: IMGVR/MetaVR share accessions)")
+    logging.info(f"Assemblies downloaded:               {summary['assemblies_downloaded']:>9,}")
+    logging.info(f"Assemblies indexed:                  {summary['assemblies_indexed']:>9,}")
+    logging.info(f"Assemblies rejected (dup hdrs):      {summary['assemblies_rejected']:>9,}")
     logging.info(f"Output: {output_csv}")
     logging.info("=" * 60)
 

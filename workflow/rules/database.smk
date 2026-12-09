@@ -35,10 +35,15 @@ rule create_duckdb:
         pipeline_run_provenance=config["public_data_provenance"]["pipeline_run_provenance_csv_output"],
         # Private BLAST DB for duplicate detection (optional, non-blocking)
         private_blast_db=private_blast_db_dependency,
+        # Host-evidence provenance (optional; empty unless host_provenance.table
+        # is configured and present — see rules/provenance.smk)
+        host_provenance=host_provenance_dependency,
     output:
         db=config["duckdb_output"]
     conda:
         "../envs/base_env.yaml"
+    benchmark:
+        bench("create_duckdb")
     script:
         "../scripts/database/create_duckdb.py"   
 
@@ -47,6 +52,8 @@ rule prepare_private_sources:
         manifest=config["private_manifest_output"]
     conda:
         "../envs/base_env.yaml"
+    benchmark:
+        bench("prepare_private_sources")
     script:
         "../scripts/database/prepare_private_sources.py"
 
@@ -57,6 +64,8 @@ rule optimize_database:
         optimized_db=config["optimized_duckdb_output"]
     conda:
         "../envs/base_env.yaml"
+    benchmark:
+        bench("optimize_database")
     script:
         "../scripts/database/optimize_db.py"
 
@@ -68,5 +77,7 @@ rule validate_database:
         report=config["database_validation_report_output"]  
     conda:
         "../envs/base_env.yaml"
+    benchmark:
+        bench("validate_database")
     script:
         "../scripts/database/validate_db.py"

@@ -54,6 +54,8 @@ rule download_host_genomes:
         config["host_download_log"]
     conda:
         "../envs/sequences.yaml"
+    benchmark:
+        bench("download_host_genomes")
     script:
         "../scripts/sequences/download_host_genomes_robust.py"
 
@@ -76,6 +78,8 @@ rule create_host_mapping:
         config["create_host_mapping_log"]
     conda:
         "../envs/sequences.yaml"
+    benchmark:
+        bench("create_host_mapping")
     script:
         "../scripts/sequences/create_host_mapping.py"
 
@@ -100,6 +104,8 @@ rule index_individual_host_sequences:
         config["index_individual_host_sequences_log"]
     conda:
         "../envs/sequences.yaml"
+    benchmark:
+        bench("index_individual_host_sequences")
     script:
         "../scripts/sequences/index_individual_hosts.py"
 
@@ -129,6 +135,8 @@ rule create_host_status_report:
         config["create_host_status_report_log"]
     conda:
         "../envs/sequences.yaml"
+    benchmark:
+        bench("create_host_status_report")
     script:
         "../scripts/sequences/create_host_status_report.py"
 

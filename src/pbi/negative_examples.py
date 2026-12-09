@@ -36,19 +36,34 @@ class NegativeExampleGenerator:
         >>> negatives = neg_gen.generate_random_negatives(positive_pairs, ratio=1.0)
     """
     
-    def __init__(self, retriever: SequenceRetriever):
+    def __init__(self,
+                 retriever: SequenceRetriever,
+                 seed: Optional[int] = None,
+                 exclude_known_positives: bool = True):
         """
         Initialize NegativeExampleGenerator
-        
+
         Args:
             retriever: SequenceRetriever instance with host data
+            seed: Seed for the random draws used by every generator. Pass an
+                integer for reproducible negative sets; ``None`` (default)
+                draws from fresh entropy, so repeated runs differ.
+            exclude_known_positives: When True (default), candidate negatives
+                are checked against *all* interactions recorded in the
+                database, not only the ``positive_pairs`` passed to a
+                generator. Set to False to restore the earlier behaviour of
+                checking the supplied subset alone.
         """
         if not retriever._has_host_data:
             raise ValueError("SequenceRetriever must have host data - pass host_fasta_path to constructor")
-        
+
         self.retriever = retriever
         self.conn = retriever.conn
-        
+        self.seed = seed
+        self._rng = np.random.default_rng(seed)
+        self.exclude_known_positives = exclude_known_positives
+        self._database_positive_set: Optional[set] = None
+
         # Cache available phages and hosts
         self._cache_phages_and_hosts()
         
@@ -57,7 +72,13 @@ class NegativeExampleGenerator:
         logging.info(f"   Available hosts: {len(self.all_hosts):,}")
     
     def _cache_phages_and_hosts(self):
-        """Cache available phages and hosts from database"""
+        """
+        Cache available phages and hosts from database.
+
+        Both queries are explicitly ordered: seeding the RNG only yields
+        reproducible negatives if the frame being sampled is itself in a
+        deterministic order, which DuckDB does not guarantee without ORDER BY.
+        """
         # Get all phages with metadata - include all columns for consistent dataset
         phage_query = """
         SELECT DISTINCT
@@ -73,6 +94,7 @@ class NegativeExampleGenerator:
         FROM fact_phages
         WHERE GC_content IS NOT NULL
             AND Length IS NOT NULL
+        ORDER BY Phage_ID, Phage_Source
         """
         self.all_phages = self.conn.execute(phage_query).fetchdf()
         
@@ -88,22 +110,74 @@ class NegativeExampleGenerator:
         FROM dim_hosts
         WHERE GC_Content IS NOT NULL
             AND Genome_Length IS NOT NULL
+        ORDER BY Host_ID
         """
         self.all_hosts = self.conn.execute(host_query).fetchdf()
         
         logging.info(f"📊 Cached {len(self.all_phages):,} phages and {len(self.all_hosts):,} hosts")
     
+    def _resolve_rng(self, seed: Optional[int]) -> np.random.Generator:
+        """
+        Return the random generator for a call.
+
+        A per-call ``seed`` takes precedence and yields an independent,
+        reproducible stream; otherwise the generator-level RNG is reused so
+        that successive calls on one instance do not repeat each other.
+        """
+        if seed is not None:
+            return np.random.default_rng(seed)
+        return self._rng
+
+    def _get_database_positive_set(self) -> set:
+        """
+        Every (Phage_ID, Host_ID) interaction recorded in the database.
+
+        Cached after the first call. Returns an empty set (with a warning) if
+        the association table is unavailable, so generation degrades to the
+        supplied positives rather than failing.
+        """
+        if self._database_positive_set is None:
+            # Deliberately unfiltered: a user training on, e.g., source-provided
+            # hosts only must still see predicted associations excluded from
+            # the negatives (they are recorded interactions, just weaker
+            # evidence). Never add a Host_Evidence filter here.
+            try:
+                df = self.conn.execute(
+                    "SELECT DISTINCT Phage_ID, Host_ID FROM phage_host_associations"
+                ).fetchdf()
+                self._database_positive_set = set(zip(df['Phage_ID'], df['Host_ID']))
+                logging.info(
+                    f"   Loaded {len(self._database_positive_set):,} known interactions "
+                    f"from the database for negative filtering"
+                )
+            except Exception as exc:
+                logging.warning(
+                    f"⚠️  Could not read phage_host_associations ({exc}); "
+                    f"falling back to the supplied positive pairs only. "
+                    f"Generated negatives may contain true interactions."
+                )
+                self._database_positive_set = set()
+        return self._database_positive_set
+
     def _get_positive_set(self, positive_pairs: pd.DataFrame) -> set:
         """
-        Create a set of positive (Phage_ID, Host_ID) tuples for fast lookup
-        
+        Create a set of positive (Phage_ID, Host_ID) tuples for fast lookup.
+
+        Unless ``exclude_known_positives`` was disabled, this is the union of
+        the supplied pairs and every interaction in the database. Checking
+        only the supplied subset would let genuine interactions that happen to
+        be absent from that subset be emitted as negatives.
+
         Args:
             positive_pairs: DataFrame with Phage_ID and Host_ID columns
-        
+
         Returns:
             Set of (phage_id, host_id) tuples
         """
-        return set(zip(positive_pairs['Phage_ID'], positive_pairs['Host_ID']))
+        supplied = set(zip(positive_pairs['Phage_ID'], positive_pairs['Host_ID']))
+        if not self.exclude_known_positives:
+            return supplied
+        return supplied | self._get_database_positive_set()
     
     def _build_negative_record(self, phage, host, extra_fields: dict = None) -> dict:
         """
@@ -142,15 +216,17 @@ class NegativeExampleGenerator:
     def generate_random_negatives(self, 
                                    positive_pairs: pd.DataFrame,
                                    ratio: float = 1.0,
-                                   max_attempts: int = 10) -> pd.DataFrame:
+                                   max_attempts: int = 10,
+                                   seed: Optional[int] = None) -> pd.DataFrame:
         """
         Generate random negative pairs ensuring they don't exist in positive set.
-        
+
         Args:
             positive_pairs: DataFrame with Phage_ID and Host_ID columns
             ratio: Ratio of negatives to positives (1.0 = equal numbers)
             max_attempts: Maximum attempts per negative to avoid positives
-        
+            seed: Optional per-call seed; overrides the generator-level seed
+
         Returns:
             DataFrame with negative pairs (Phage_ID, Host_ID, Label=0)
         
@@ -159,10 +235,11 @@ class NegativeExampleGenerator:
             >>> negatives = neg_gen.generate_random_negatives(positives, ratio=1.0)
         """
         logging.info("🎲 Generating random negative examples...")
-        
+
+        rng = self._resolve_rng(seed)
         n_negatives = int(len(positive_pairs) * ratio)
         positive_set = self._get_positive_set(positive_pairs)
-        
+
         logging.info(f"   Target: {n_negatives:,} negatives from {len(positive_pairs):,} positives")
         logging.info(f"   Positive set size: {len(positive_set):,}")
         
@@ -172,11 +249,11 @@ class NegativeExampleGenerator:
         
         while len(negatives) < n_negatives and attempts < max_total_attempts:
             # Random phage and host
-            phage = self.all_phages.sample(n=1).iloc[0]
-            host = self.all_hosts.sample(n=1).iloc[0]
-            
+            phage = self.all_phages.sample(n=1, random_state=rng).iloc[0]
+            host = self.all_hosts.sample(n=1, random_state=rng).iloc[0]
+
             pair = (phage['Phage_ID'], host['Host_ID'])
-            
+
             # Check if this is not a positive pair
             if pair not in positive_set:
                 negatives.append(self._build_negative_record(phage, host))
@@ -199,20 +276,30 @@ class NegativeExampleGenerator:
                                      positive_pairs: pd.DataFrame,
                                      ratio: float = 1.0,
                                      min_gc_difference: float = 20.0,
-                                     max_attempts: int = 10) -> pd.DataFrame:
+                                     max_attempts: int = 10,
+                                     seed: Optional[int] = None) -> pd.DataFrame:
         """
         Generate negatives by pairing phages with hosts having different GC content.
-        
+
         This strategy creates biologically plausible negatives by selecting pairs
         where the GC content difference exceeds a threshold, as similar GC content
         is often an indicator of host-phage compatibility.
-        
+
+        .. warning::
+            The negative class is *defined* by a GC criterion. Training on
+            GC-derived features (``Phage_GC``, ``Host_GC``, ``GC_Difference``,
+            ratios thereof) therefore lets a model recover this sampling rule
+            instead of biological signal, producing optimistic scores. Either
+            withhold GC features here, or use ``generate_random_negatives`` /
+            ``generate_taxonomy_based_negatives`` when GC features are wanted.
+
         Args:
             positive_pairs: DataFrame with Phage_ID and Host_ID columns
             ratio: Ratio of negatives to positives (1.0 = equal numbers)
             min_gc_difference: Minimum GC% difference between phage and host
             max_attempts: Maximum attempts per negative
-        
+            seed: Optional per-call seed; overrides the generator-level seed
+
         Returns:
             DataFrame with negative pairs (Phage_ID, Host_ID, Label=0)
         
@@ -225,21 +312,22 @@ class NegativeExampleGenerator:
             ... )
         """
         logging.info(f"🧬 Generating GC-based negative examples (min diff: {min_gc_difference}%)...")
-        
+
+        rng = self._resolve_rng(seed)
         n_negatives = int(len(positive_pairs) * ratio)
         positive_set = self._get_positive_set(positive_pairs)
-        
+
         negatives = []
         attempts = 0
         max_total_attempts = n_negatives * max_attempts
         
         while len(negatives) < n_negatives and attempts < max_total_attempts:
             # Random phage and host
-            phage = self.all_phages.sample(n=1).iloc[0]
-            host = self.all_hosts.sample(n=1).iloc[0]
-            
+            phage = self.all_phages.sample(n=1, random_state=rng).iloc[0]
+            host = self.all_hosts.sample(n=1, random_state=rng).iloc[0]
+
             pair = (phage['Phage_ID'], host['Host_ID'])
-            
+
             # Check GC difference
             gc_diff = abs(phage['Phage_GC'] - host['Host_GC'])
             
@@ -266,7 +354,8 @@ class NegativeExampleGenerator:
                                           positive_pairs: pd.DataFrame,
                                           ratio: float = 1.0,
                                           exclude_species: Optional[List[str]] = None,
-                                          max_attempts: int = 10) -> pd.DataFrame:
+                                          max_attempts: int = 10,
+                                          seed: Optional[int] = None) -> pd.DataFrame:
         """
         Generate negatives by pairing phages with taxonomically distant hosts.
         
@@ -278,7 +367,13 @@ class NegativeExampleGenerator:
             ratio: Ratio of negatives to positives
             exclude_species: List of species to exclude (e.g., known hosts)
             max_attempts: Maximum attempts per negative
-        
+            seed: Optional per-call seed; overrides the generator-level seed
+
+        Note:
+            Exclusions use the ``Species_Name`` field, which upstream is often
+            a computational host prediction rather than an observation, so
+            this strategy partly inherits the upstream predictor's bias.
+
         Returns:
             DataFrame with negative pairs (Phage_ID, Host_ID, Label=0)
         
@@ -290,7 +385,8 @@ class NegativeExampleGenerator:
             ... )
         """
         logging.info("🌳 Generating taxonomy-based negative examples...")
-        
+
+        rng = self._resolve_rng(seed)
         n_negatives = int(len(positive_pairs) * ratio)
         positive_set = self._get_positive_set(positive_pairs)
         
@@ -325,8 +421,8 @@ class NegativeExampleGenerator:
         max_total_attempts = n_negatives * max_attempts
         
         while len(negatives) < n_negatives and attempts < max_total_attempts:
-            phage = self.all_phages.sample(n=1).iloc[0]
-            host = available_hosts.sample(n=1).iloc[0]
+            phage = self.all_phages.sample(n=1, random_state=rng).iloc[0]
+            host = available_hosts.sample(n=1, random_state=rng).iloc[0]
             
             pair = (phage['Phage_ID'], host['Host_ID'])
             
@@ -347,7 +443,8 @@ class NegativeExampleGenerator:
                                   positive_pairs: Optional[pd.DataFrame] = None,
                                   strategy: str = 'mixed',
                                   positive_ratio: float = 0.5,
-                                  total_samples: Optional[int] = None) -> pd.DataFrame:
+                                  total_samples: Optional[int] = None,
+                                  seed: Optional[int] = 42) -> pd.DataFrame:
         """
         Generate a balanced dataset with positive and negative examples.
         
@@ -356,7 +453,15 @@ class NegativeExampleGenerator:
             strategy: 'random', 'taxonomy', 'gc', or 'mixed'
             positive_ratio: Ratio of positive examples (0.5 = 50% positive, 50% negative)
             total_samples: Total number of samples (if None, uses all positives)
-        
+            seed: Seed for subsampling, negative generation and the final
+                shuffle. Defaults to 42 so the whole dataset is reproducible;
+                pass None to draw from the generator-level RNG instead.
+
+        Note:
+            With ``strategy='gc'`` or ``'mixed'`` part of the negative class is
+            defined by a GC-content criterion. See the warning on
+            :meth:`generate_gc_based_negatives` before training on GC features.
+
         Returns:
             DataFrame with Label column (1=positive, 0=negative)
         
@@ -369,7 +474,12 @@ class NegativeExampleGenerator:
             ... )
         """
         logging.info(f"🔨 Generating balanced dataset (strategy: {strategy}, ratio: {positive_ratio})...")
-        
+
+        # One parent stream for the whole call, then independent child seeds so
+        # the sub-generators do not draw identical sequences.
+        rng = self._resolve_rng(seed)
+        child_seeds = [int(s) for s in rng.integers(0, 2**32 - 1, size=5)]
+
         # Get positive pairs if not provided
         if positive_pairs is None:
             logging.info("   Fetching positive pairs from database...")
@@ -385,7 +495,9 @@ class NegativeExampleGenerator:
             
             # Sample positives if we have more than needed
             if len(positive_pairs) > n_positives:
-                positive_pairs = positive_pairs.sample(n=n_positives, random_state=42)
+                positive_pairs = positive_pairs.sample(
+                    n=n_positives, random_state=np.random.default_rng(child_seeds[0])
+                )
         else:
             n_positives = len(positive_pairs)
             n_negatives = int(n_positives * (1 - positive_ratio) / positive_ratio)
@@ -396,22 +508,28 @@ class NegativeExampleGenerator:
         neg_ratio = n_negatives / len(positive_pairs)
         
         if strategy == 'random':
-            negatives = self.generate_random_negatives(positive_pairs, ratio=neg_ratio)
-        
+            negatives = self.generate_random_negatives(
+                positive_pairs, ratio=neg_ratio, seed=child_seeds[1])
+
         elif strategy == 'gc':
-            negatives = self.generate_gc_based_negatives(positive_pairs, ratio=neg_ratio)
-        
+            negatives = self.generate_gc_based_negatives(
+                positive_pairs, ratio=neg_ratio, seed=child_seeds[2])
+
         elif strategy == 'taxonomy':
-            negatives = self.generate_taxonomy_based_negatives(positive_pairs, ratio=neg_ratio)
-        
+            negatives = self.generate_taxonomy_based_negatives(
+                positive_pairs, ratio=neg_ratio, seed=child_seeds[3])
+
         elif strategy == 'mixed':
             # Mix of all strategies (1/3 each)
             third = neg_ratio / 3.0
-            
-            neg_random = self.generate_random_negatives(positive_pairs, ratio=third)
-            neg_gc = self.generate_gc_based_negatives(positive_pairs, ratio=third)
-            neg_tax = self.generate_taxonomy_based_negatives(positive_pairs, ratio=third)
-            
+
+            neg_random = self.generate_random_negatives(
+                positive_pairs, ratio=third, seed=child_seeds[1])
+            neg_gc = self.generate_gc_based_negatives(
+                positive_pairs, ratio=third, seed=child_seeds[2])
+            neg_tax = self.generate_taxonomy_based_negatives(
+                positive_pairs, ratio=third, seed=child_seeds[3])
+
             negatives = pd.concat([neg_random, neg_gc, neg_tax], ignore_index=True)
         
         else:
@@ -421,7 +539,9 @@ class NegativeExampleGenerator:
         dataset = pd.concat([positive_pairs, negatives], ignore_index=True)
         
         # Shuffle
-        dataset = dataset.sample(frac=1, random_state=42).reset_index(drop=True)
+        dataset = dataset.sample(
+            frac=1, random_state=np.random.default_rng(child_seeds[4])
+        ).reset_index(drop=True)
         
         # Summary statistics
         pos_count = (dataset['Label'] == 1).sum()

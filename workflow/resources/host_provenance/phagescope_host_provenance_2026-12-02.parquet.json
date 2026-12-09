@@ -1,0 +1,50 @@
+{
+  "derived_at_utc": "2026-12-03T13:19:35Z",
+  "derived_by": "workflow/scripts/preprocessing/build_host_provenance_table.py",
+  "upstream_package": "phagescope-host-provenance-2026-12-02",
+  "upstream_mapping_file": "phagescope_host_provenance_2026-12-02.tsv.gz",
+  "upstream_sha256": "7cc56e72192236780c1d5103f7e2ea7b0fb51c2b624368a2849df18751e832e0",
+  "upstream_checksum_verified": true,
+  "snapshot_dates": [
+    "2026-12-02"
+  ],
+  "profile": "vendored",
+  "columns": [
+    "Phage_Accession",
+    "Source_Database",
+    "Host_Evidence",
+    "Host_Method"
+  ],
+  "dropped_upstream_columns": [
+    "phagescope_record_id",
+    "host",
+    "host_source_raw",
+    "host_raw",
+    "experimental_evidence_status",
+    "snapshot_date"
+  ],
+  "constant_columns": {
+    "Snapshot_Date": "2026-12-02"
+  },
+  "determined_columns": {
+    "Experimental_Evidence_Status": {
+      "by": "Host_Evidence",
+      "map": {
+        "missing": "not_applicable",
+        "predicted": "not_recorded",
+        "source_provided_unspecified": "not_recorded"
+      }
+    }
+  },
+  "row_count": 1350636,
+  "evidence_counts": {
+    "missing": 17758,
+    "predicted": 820551,
+    "source_provided_unspecified": 512327
+  },
+  "output_bytes": 6644252,
+  "upstream_manifest_reconciled": true,
+  "archive_url": "https://phagescope.deepomics.org/public-downloads/host-provenance/phagescope-host-provenance-2026-12-02.tar.gz",
+  "archive_sha256": "24dfe9afdecff41c4cefe73781adb3f0340ae0fc696ac89f02bfc55ac8614ab0",
+  "archive_name": "phagescope-host-provenance-2026-12-02.tar.gz"
+}

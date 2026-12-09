@@ -4,10 +4,13 @@
 
 This page describes how PBI-Scope resolves phage host information to downloadable bacterial genome assemblies from NCBI RefSeq.
 
-!!! warning "Host prediction bias"
-    Most host assignments in PhageScope are **predicted by [DeepHost](https://academic.oup.com/bib/article/23/1/bbab385/6374063)**, not experimentally validated. This introduces a significant bias: if you build a host prediction model using this data, you are training on already-predicted labels rather than curated ground truth.
-
-    We are in communication with the DeepHost authors to address this issue. See [Work in Progress](../index.md#work-in-progress) for details.
+!!! warning "Most hosts are predictions"
+    About two thirds of PhageScope's phage–host associations were assigned by its BLAST or
+    [DeepHost](https://academic.oup.com/bib/article/23/1/bbab385/6374063) pipelines rather than
+    reported by the source database. Every association records which in `Host_Evidence`, and the
+    `host_evidence` filter lets you leave predictions out — see
+    [Host evidence provenance](#host-evidence-provenance) below. A model trained on unfiltered pairs
+    partly learns those predictors' decisions.
 
 Host genome resolution is a critical step because phage metadata from PhageScope contains complex, varied host field formats. A single phage's "Host" field may contain multiple identifiers in different formats, separated by semicolons:
 
@@ -88,7 +91,8 @@ The following outputs remain unchanged (same columns):
 * `host_metadata.csv` – per-assembly metadata (one row per unique assembly).
 * `assembly_metadata.csv` – detailed assembly metadata.
 * `phage_host_links.csv` – phage→assembly links (extended, one row per unique
-  (Phage_ID, Assembly_Accession) pair).
+  (Phage_ID, Source_DB, Assembly_Accession) triple; `Source_DB` was added so that phages
+  sharing an identifier across sources are not merged).
 
 ## Caching and TTL
 
@@ -187,3 +191,139 @@ links = resolve_host_token(tokens[0], resolver, phage_id='p1', host_raw='NA;GCA 
 3. `workflow/config/config.yaml` – Added `phage_host_candidates_output` and
    `phage_host_assemblies_output` config keys.
 4. `tests/test_multi_host_parsing.py` – New unit tests.
+
+## Host evidence provenance
+
+PhageScope records a `Host` annotation but the bulk metadata tables say nothing about **how** that
+annotation was obtained. The PhageScope team publishes that information separately, as a dated,
+record-level provenance snapshot. PBI-Scope reconciles it against the phage metadata and exposes
+the result in the database, so that computationally predicted host annotations can be filtered out
+of machine-learning datasets.
+
+This is **on by default**: a reduced copy of the 2 December 2026 snapshot ships with the repository
+(see [Where the snapshot comes from](#where-the-snapshot-comes-from)), so a fresh clone builds
+`dim_host_provenance` without any download or configuration.
+
+### Evidence categories
+
+| `Host_Evidence` | Meaning |
+|---|---|
+| `predicted` | Computational inference — `Host_Method` is `BLAST` or `DeepHost` |
+| `source_provided_unspecified` | A non-missing host supplied by the source database |
+| `missing` | Host absent, or a whole-field placeholder (`-`, `NA`, `unknown`, …) |
+| `private_user_supplied` | A pairing you supplied through private-data ingestion |
+
+!!! warning "`source_provided_unspecified` does not mean experimentally validated"
+
+    The snapshot records no per-association experimental method or reference: every non-missing
+    record carries `Experimental_Evidence_Status = not_recorded`, which means *this snapshot does
+    not record it*, **not** that the association was never validated. Some source-provided records
+    are themselves predictions. An experiment-only subset cannot be derived from this data, and
+    `source_provided_unspecified` must not be relabelled as experimental or curated.
+
+!!! warning "Evidence is independent of resolution confidence"
+
+    `Confidence` (above) measures how cleanly PBI-Scope parsed the host *string* into an assembly.
+    It is **not** a measure of evidence quality, and in practice the two are close to
+    anti-correlated: predicted hosts are emitted as clean species names and resolve at high
+    confidence, while the low-confidence fallback path is populated almost entirely by
+    source-provided annotations. Filtering on `Confidence >= 0.70` alone therefore keeps *all* the
+    predictions. Filter on both axes:
+
+    ```sql
+    SELECT * FROM phage_host_associations
+    WHERE Host_Evidence <> 'predicted';          -- evidence axis
+    ```
+
+    combined with a `Confidence` threshold from `host_status_report.csv` for the parsing axis.
+
+### Where the snapshot comes from
+
+`host_provenance.source` in `workflow/config/config.yaml` selects one of three modes:
+
+| `source` | What the pipeline uses | Host check |
+|---|---|---|
+| `vendored` (default) | `workflow/resources/host_provenance/phagescope_host_provenance_2026-12-02.parquet`, shipped in the repository | key only |
+| `archive` | the full public package, downloaded from PhageScope and verified against a pinned SHA-256 | key **and** host string |
+| `off` | nothing — `dim_host_provenance` is absent and the evidence columns are `NULL` | — |
+
+The vendored file is a four-column derivation of the public package (`Phage_Accession`,
+`Source_Database`, `Host_Evidence`, `Host_Method`; 1,350,636 records, 6.6 MB). Two of the dropped
+columns are restored exactly from its sidecar — the snapshot date is constant and the
+experimental-evidence status is fully determined by `Host_Evidence` — and the derivation script
+checks both facts before dropping them. What is lost is the host string, so in `vendored` mode
+reconciliation matches on the key alone. Use `archive` when you want each record's host verified
+against the snapshot as well:
+
+```yaml
+host_provenance:
+  source: "archive"   # downloads ~22 MB once, into archive_dir
+```
+
+The vendored snapshot is redistributed with the permission of the PhageScope team under the
+**Apache License 2.0**, not the MIT licence of the rest of PBI-Scope; see `LICENSE`, `NOTICE` and
+`README.md` in `workflow/resources/host_provenance/`, which also give the command that regenerates
+it from the public archive. The public package is at
+<https://phagescope.deepomics.org/public-downloads/host-provenance/phagescope-host-provenance-2026-12-02.tar.gz>
+(SHA-256 `24dfe9afdecff41c4cefe73781adb3f0340ae0fc696ac89f02bfc55ac8614ab0`).
+
+PhageScope's data keep growing, while the snapshot is fixed: the shipped copy pins the evidence
+labels used for a given build, and a newer snapshot is adopted by changing `archive_url` and
+`archive_sha256` together, deliberately.
+
+The pipeline runs `reconcile_host_provenance` before building the database, writing
+`host_provenance_reconciliation.csv` and a `.summary.json` to `pipeline_logs/csv/`. The summary
+records the mode (`provenance_profile`), the upstream checksum, and whether the host check was
+performed (`host_check: performed | not_performed`).
+
+### Matching rules
+
+Reconciliation matches on **accession plus source database**, then requires the host annotation to
+agree with the snapshot:
+
+| `Provenance_Match_Status` | Meaning |
+|---|---|
+| `matched` | Unique key, host agrees — provenance transferred |
+| `host_mismatch` | Key found, host differs — nothing transferred |
+| `not_found` | Key absent from the snapshot |
+| `ambiguous_key` | Several snapshot records share the key — no record chosen |
+| `missing_key` | Accession or source database empty |
+
+Only `matched` rows carry evidence. **Unmatched rows must not be counted as predicted,
+source-provided or missing** — their evidence fields are empty, and the summary's evidence counts
+cover matched rows only.
+
+Matching on accession alone would be wrong: IMGVR and MetaVR share `IMGVR_UViG_*` identifiers, and
+every one of those pairs disagrees on evidence (IMGVR source-provided, MetaVR predicted). Source
+labels are normalised with an alias map, since PBI-Scope's own names differ from the upstream
+dataset names for two sources (`IMGVR` → `IMG_VR`, `TYMEFLIES` → `TYMEFLIES_Viral`). A source label
+that cannot be mapped **fails the rule** rather than silently reporting every one of its records as
+`not_found`.
+
+### What reconciliation finds on a real build
+
+Against the public metadata of the 2026-12 build (1,350,636 records, data snapshot 2026-07-05):
+
+| | `vendored` (key only) | `archive` (key + host) |
+|---|---:|---:|
+| `matched` | 1,350,635 | 1,350,622 |
+| `host_mismatch` | 0 | 13 |
+| `missing_key` | 1 | 1 |
+| `not_found`, `ambiguous_key` | 0 | 0 |
+
+The 13 mismatches are all IMG/VR records whose host PBI-Scope reads as empty while the snapshot
+stores the literal text `nan`; both are missing values, and key-only matching labels them
+`missing`, which is correct. The `missing_key` row is an upstream Genbank record with an empty
+accession. Evidence counts over matched rows: 820,551 predicted, 512,326 source-provided, 17,758
+missing (17,745 in `archive` mode).
+
+### Provenance of the provenance
+
+In `archive` mode, `fetch_host_provenance.py` verifies the archive against the pinned SHA-256,
+extracts it refusing absolute paths, `..` and links, and checks every file against the package's
+own `SHA256SUMS`. `build_host_provenance_table.py` then cross-checks row and evidence counts against
+its `manifest.json` and writes a sidecar (`*.parquet.json`) recording the upstream SHA-256, snapshot
+date, row count, evidence counts, which columns were dropped and how the restorable ones are
+restored. The vendored file carries the same sidecar. Report the snapshot date and the match coverage whenever you publish
+figures derived from it — the snapshot is dated independently of the data snapshot the database was
+built from, and the two can diverge.

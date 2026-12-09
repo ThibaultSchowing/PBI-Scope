@@ -20,7 +20,7 @@ import os
 import threading
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional, Sequence, Union
 
 import duckdb
 import pandas as pd
@@ -34,7 +34,14 @@ from .fasta_index import (
 )
 from .fasta_utils import assemble_genome, get_genome_stats
 from .metadata_queries import MetadataQueriesMixin
-from .query_utils import parse_where_clause
+from .query_utils import (
+    add_host_evidence_filter,
+    apply_query_limit,
+    association_evidence_columns,
+    association_phage_join,
+    compose_result_clause,
+    parse_where_clause,
+)
 from .sequence_ops import SequenceOpsMixin
 
 def _normalize_source_type(source_type: Optional[str]) -> str:
@@ -142,6 +149,8 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         self._host_count = None
         self._has_host_data = False
         self._use_host_mapping = False
+        # Hosts already warned about contig_mode="first" truncation.
+        self._truncation_warned: set = set()
 
         if host_mapping_path:
             if Path(host_mapping_path).exists():
@@ -484,6 +493,35 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             path_resolver=self._resolve_private_phage_fasta_path,
         )
 
+    def _warn_if_truncated(self, host_id: str, fasta_obj) -> None:
+        """Say so when ``contig_mode="first"`` returns a fraction of a genome.
+
+        ``"first"`` yields the longest contig, which is the whole genome for a
+        complete assembly — most public host genomes — and so was silent. On a
+        draft assembly it is not: over the 200 draft assemblies of an external
+        laboratory dataset the longest contig is a median 10.6% of the genome.
+        Warned once per host per process, because the streaming dataset asks
+        for the same host thousands of times.
+        """
+        try:
+            keys = list(fasta_obj.keys())
+            if len(keys) < 2:
+                return
+            if host_id in self._truncation_warned:
+                return
+            self._truncation_warned.add(host_id)
+            longest = max(len(fasta_obj[key]) for key in keys)
+            total = sum(len(fasta_obj[key]) for key in keys)
+            logging.warning(
+                "⚠️  Host %s is a %s-contig assembly; contig_mode='first' returns its "
+                "longest contig only (%s of %s bp, %.1f%%). Use contig_mode='concat' "
+                "for the whole assembly.",
+                host_id, f"{len(keys):,}", f"{longest:,}", f"{total:,}",
+                100.0 * longest / total if total else 0.0,
+            )
+        except Exception:  # pragma: no cover - a warning must never break retrieval
+            pass
+
     def get_host_sequence(self, host_id: str, contig_mode: str = "first") -> str:
         """Get sequence for a specific host ID."""
         if not self._has_host_data:
@@ -496,6 +534,8 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             fasta_obj = self._get_host_fasta_for_id(host_id)
             if not fasta_obj.keys():
                 raise KeyError(f"No sequences found in host file for {host_id}")
+            if contig_mode == "first":
+                self._warn_if_truncated(host_id, fasta_obj)
             return assemble_genome(fasta_obj, mode=contig_mode)
         else:
             return str(self.host_fasta[host_id][:].seq)
@@ -589,8 +629,28 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         return result
 
     def is_ready(self) -> bool:
-        """Check if FASTA files are loaded."""
+        """True once no background FASTA loading is pending.
+
+        Without ``preload`` there is no background load — indexes open on first
+        use — so the retriever counts as ready straight away, matching
+        :meth:`wait_until_ready`.
+        """
+        if not hasattr(self, "_load_thread"):
+            return True
         return self._loading_complete.is_set()
+
+    def index_status(self) -> Dict[str, bool]:
+        """Which sequence indexes are open, without triggering a load.
+
+        ``{"phage": True, "protein": False}`` while the background thread is
+        still reading the protein index. Accessing :attr:`protein_fasta` at that
+        point would block until it finishes — on a full build about 17 minutes —
+        so a server should check this first and ask the client to retry.
+        """
+        return {
+            "phage": self._phage_fasta is not None,
+            "protein": self._protein_fasta is not None,
+        }
 
     def get_phage_sequences(self, query: str, limit: Optional[int] = None) -> pd.DataFrame:
         """Get phage sequences based on SQL query."""
@@ -598,8 +658,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
 
         logging.info(f"🔍 Executing query: {query[:100]}...")
 
-        if limit:
-            query = f"{query} LIMIT {limit}"
+        query = apply_query_limit(query, limit)
 
         result = self.conn.execute(query).fetchdf()
 
@@ -617,8 +676,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
 
         logging.info(f"🔍 Executing query: {query[:100]}...")
 
-        if limit:
-            query = f"{query} LIMIT {limit}"
+        query = apply_query_limit(query, limit)
 
         result = self.conn.execute(query).fetchdf()
 
@@ -644,8 +702,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
 
         logging.info(f"🔍 Executing query: {query[:100]}...")
 
-        if limit:
-            query = f"{query} LIMIT {limit}"
+        query = apply_query_limit(query, limit)
 
         result = self.conn.execute(query).fetchdf()
 
@@ -677,8 +734,15 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         limit: Optional[int] = None,
         host_contig_mode: str = "concat",
         phage_contig_mode: str = "first",
+        host_evidence: Optional[Sequence[str]] = None,
     ) -> pd.DataFrame:
-        """Get phage-host interaction pairs with sequences and metadata."""
+        """Get phage-host interaction pairs with sequences and metadata.
+
+        ``host_evidence`` keeps only pairs whose upstream host evidence is in
+        the list (e.g. ``["source_provided_unspecified"]`` to exclude BLAST and
+        DeepHost predictions); ``None`` keeps every pair. Requires a database
+        built with host provenance.
+        """
         if not self._has_host_data:
             raise ValueError("Host data not available - run host genome download workflow first")
 
@@ -693,7 +757,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         if not self._use_host_mapping:
             _ = self.host_fasta
 
-        query = """
+        query = f"""
         SELECT DISTINCT
             pha.Phage_ID,
             pha.Host_ID,
@@ -713,21 +777,20 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             h.Assembly_Level as Host_Assembly_Level,
             h.Genome_Length as Host_Length,
             h.GC_Content as Host_GC,
-            h.RefSeq_Category as Host_RefSeq_Category
+            h.RefSeq_Category as Host_RefSeq_Category,
+            {association_evidence_columns(self.conn)}
         FROM phage_host_associations pha
-        JOIN fact_phages p ON pha.Phage_ID = p.Phage_ID
+        JOIN fact_phages p ON {association_phage_join(self.conn)}
         JOIN dim_hosts h ON pha.Host_ID = h.Host_ID
         """
 
         where_conditions, limit_offset = parse_where_clause(where_clause)
+        where_conditions = add_host_evidence_filter(self.conn, where_conditions, host_evidence)
 
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        if limit:
-            query += f" LIMIT {limit}"
-        elif limit_offset:
-            query += f" {limit_offset}"
+        query += compose_result_clause(limit_offset, limit)
 
         logging.info(f"🔍 Querying phage-host pairs...")
         result = self.conn.execute(query).fetchdf()
@@ -745,16 +808,17 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         phage_seqs = {}
         host_seqs = {}
 
-        phage_source_db = dict(zip(result['Phage_ID'], result['Phage_Source']))
-        phage_source_type = dict(zip(result['Phage_ID'], result['Phage_Source_Type']))
+        # Key on (Phage_ID, Phage_Source): an IMG/VR and a MetaVR record can
+        # share a Phage_ID, and each must be fetched under its own source.
+        phage_keys = list(zip(result['Phage_ID'], result['Phage_Source']))
+        phage_source_type = dict(zip(phage_keys, result['Phage_Source_Type']))
 
-        for phage_id in phage_ids:
-            seq = self._get_phage_sequence(
+        for phage_id, source_db in dict.fromkeys(phage_keys):
+            phage_seqs[(phage_id, source_db)] = self._get_phage_sequence(
                 phage_id,
-                source_db=phage_source_db.get(phage_id),
-                source_type=phage_source_type.get(phage_id),
+                source_db=source_db,
+                source_type=phage_source_type.get((phage_id, source_db)),
             )
-            phage_seqs[phage_id] = seq
 
         for host_id in set(host_ids):
             try:
@@ -763,7 +827,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             except KeyError:
                 host_seqs[host_id] = None
 
-        result['Phage_Sequence'] = result['Phage_ID'].map(phage_seqs)
+        result['Phage_Sequence'] = [phage_seqs.get(k) for k in phage_keys]
         result['Host_Sequence'] = result['Host_ID'].map(host_seqs)
 
         missing_phage_ids = sorted(
@@ -792,6 +856,12 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
 
         logging.info(f"✅ Retrieved {len(result):,} complete phage-host pairs with sequences")
 
+        # How many pairs the query selected before incomplete ones were dropped.
+        # A caller paging with LIMIT/OFFSET must stop on this count, not on
+        # len(result): a page can come back short only because pairs were skipped.
+        result.attrs["requested_pairs"] = before_count
+        result.attrs["skipped_pairs"] = before_count - after_count
+
         return result
 
     def query_phage_host_pairs(
@@ -801,8 +871,14 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         limit: Optional[int] = None,
         host_contig_mode: str = "concat",
         phage_contig_mode: str = "first",
+        host_evidence: Optional[Sequence[str]] = None,
     ) -> pd.DataFrame:
-        """Query phage-host pairs using structured filter dictionaries."""
+        """Query phage-host pairs using structured filter dictionaries.
+
+        ``host_evidence`` is passed through to :meth:`get_phage_host_pairs`,
+        so this convenience wrapper can select positives by upstream host
+        evidence exactly as the SQL path does.
+        """
         _ALLOWED_PHAGE_COLS: frozenset = frozenset({
             "Phage_ID", "Source_DB", "Length", "GC_content", "Taxonomy",
             "Completeness", "Host", "Lifestyle", "Cluster", "Subcluster",
@@ -853,6 +929,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             limit=limit,
             host_contig_mode=host_contig_mode,
             phage_contig_mode=phage_contig_mode,
+            host_evidence=host_evidence,
         )
 
     def get_phage_sequence(self, phage_id: str) -> Optional[str]:
@@ -945,9 +1022,14 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         where_clause: Optional[str] = None,
         batch_size: int = 1000,
         transform: Optional[object] = None,
-        missing_hosts_csv: Optional[str] = None
+        missing_hosts_csv: Optional[str] = None,
+        host_evidence: Optional[Sequence[str]] = None,
     ):
-        """Create a PhageHostStreamingDataset for memory-efficient iteration."""
+        """Create a PhageHostStreamingDataset for memory-efficient iteration.
+
+        ``host_evidence`` keeps only pairs whose upstream host evidence is in the
+        list (e.g. ``["source_provided_unspecified"]``); ``None`` keeps all.
+        """
         from .streaming_dataset import PhageHostStreamingDataset
 
         db_path = str(self.conn.execute("PRAGMA database_list").fetchone()[2])
@@ -960,16 +1042,21 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             where_clause=where_clause,
             batch_size=batch_size,
             transform=transform,
-            missing_hosts_csv=missing_hosts_csv
+            missing_hosts_csv=missing_hosts_csv,
+            host_evidence=host_evidence,
         )
 
     def create_indexed_dataset(
         self,
         where_clause: Optional[str] = None,
         transform: Optional[object] = None,
-        missing_hosts_csv: Optional[str] = None
+        missing_hosts_csv: Optional[str] = None,
+        host_evidence: Optional[Sequence[str]] = None,
     ):
-        """Create a PhageHostIndexedDataset for random access with caching."""
+        """Create a PhageHostIndexedDataset for random access with caching.
+
+        ``host_evidence`` filters pairs as in :meth:`create_streaming_dataset`.
+        """
         from .streaming_dataset import PhageHostIndexedDataset
 
         db_path = str(self.conn.execute("PRAGMA database_list").fetchone()[2])
@@ -981,7 +1068,8 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             host_mapping_path=self._host_mapping_path,
             where_clause=where_clause,
             transform=transform,
-            missing_hosts_csv=missing_hosts_csv
+            missing_hosts_csv=missing_hosts_csv,
+            host_evidence=host_evidence,
         )
 
     def get_phage_host_pairs_iterator(
@@ -990,8 +1078,12 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         batch_size: int = 1000,
         host_contig_mode: str = "first",
         phage_contig_mode: str = "first",
+        host_evidence: Optional[Sequence[str]] = None,
     ):
-        """Get an iterator that yields batches of phage-host pairs as DataFrames."""
+        """Get an iterator that yields batches of phage-host pairs as DataFrames.
+
+        ``host_evidence`` filters as in :meth:`get_phage_host_pairs`.
+        """
         if not self._has_host_data:
             raise ValueError("Host data not available - run host genome download workflow first")
 
@@ -1006,7 +1098,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         if not self._use_host_mapping:
             _ = self.host_fasta
 
-        query = """
+        query = f"""
         SELECT DISTINCT
             pha.Phage_ID,
             pha.Host_ID,
@@ -1023,29 +1115,36 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             h.Assembly_Level as Host_Assembly_Level,
             h.Genome_Length as Host_Length,
             h.GC_Content as Host_GC,
-            h.RefSeq_Category as Host_RefSeq_Category
+            h.RefSeq_Category as Host_RefSeq_Category,
+            {association_evidence_columns(self.conn)}
         FROM phage_host_associations pha
-        JOIN fact_phages p ON pha.Phage_ID = p.Phage_ID
+        JOIN fact_phages p ON {association_phage_join(self.conn)}
         JOIN dim_hosts h ON pha.Host_ID = h.Host_ID
         """
 
         where_conditions, limit_offset = parse_where_clause(where_clause)
+        where_conditions = add_host_evidence_filter(self.conn, where_conditions, host_evidence)
 
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        if limit_offset:
-            query += f" {limit_offset}"
+        query += compose_result_clause(limit_offset)
 
         logging.info(f"🔍 Starting batch iteration with batch_size={batch_size}")
 
         cursor = self.conn.execute(query)
         batch_num = 0
+        columns = [description[0] for description in cursor.description]
 
         while True:
-            batch_df = cursor.fetch_df_chunk(batch_size)
-            if batch_df is None or len(batch_df) == 0:
+            # fetchmany(n) is n *rows*. DuckDB's fetch_df_chunk(n) takes n
+            # *vectors* of 2048 rows, so it used to return batches 2048 times
+            # the requested size — 2 million pairs for the default batch_size
+            # of 1000, which defeats the point of iterating.
+            rows = cursor.fetchmany(batch_size)
+            if not rows:
                 break
+            batch_df = pd.DataFrame(rows, columns=columns)
 
             batch_num += 1
             logging.info(f"📦 Processing batch {batch_num} ({len(batch_df)} pairs)")
@@ -1053,14 +1152,15 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             phage_seqs = {}
             host_seqs = {}
 
-            phage_source_db = dict(zip(batch_df['Phage_ID'], batch_df['Phage_Source']))
-            phage_source_type = dict(zip(batch_df['Phage_ID'], batch_df['Phage_Source_Type']))
+            # Key on (Phage_ID, Phage_Source); see get_phage_host_pairs.
+            phage_keys = list(zip(batch_df['Phage_ID'], batch_df['Phage_Source']))
+            phage_source_type = dict(zip(phage_keys, batch_df['Phage_Source_Type']))
 
-            for phage_id in batch_df['Phage_ID'].unique():
-                phage_seqs[phage_id] = self._get_phage_sequence(
+            for phage_id, source_db in dict.fromkeys(phage_keys):
+                phage_seqs[(phage_id, source_db)] = self._get_phage_sequence(
                     phage_id,
-                    source_db=phage_source_db.get(phage_id),
-                    source_type=phage_source_type.get(phage_id),
+                    source_db=source_db,
+                    source_type=phage_source_type.get((phage_id, source_db)),
                 )
 
             for host_id in batch_df['Host_ID'].unique():
@@ -1068,7 +1168,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
                     host_id, 'host', host_contig_mode=host_contig_mode
                 )
 
-            batch_df['Phage_Sequence'] = batch_df['Phage_ID'].map(phage_seqs)
+            batch_df['Phage_Sequence'] = [phage_seqs.get(k) for k in phage_keys]
             batch_df['Host_Sequence'] = batch_df['Host_ID'].map(host_seqs)
 
             missing_phage_ids = sorted(

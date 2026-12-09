@@ -23,6 +23,8 @@ rule download_gff3:
         gff3=config["phage_gff3_output"] + "/{source}.gff3"
     params:
         url=lambda wildcards: config["phage_GFF3_urls"][wildcards.source]
+    # No `benchmark:` here: incompatible with between-workflow caching.
+    # Timing for this rule comes from `snakemake --stats`.
     cache: True
     conda:
         "../envs/base_env.yaml"
@@ -44,5 +46,7 @@ rule build_gff3_index:
         index=config["phage_gff3_index_output"]
     conda:
         "../envs/base_env.yaml"
+    benchmark:
+        bench("build_gff3_index")
     script:
         "../scripts/gff3/build_gff3_index.py"

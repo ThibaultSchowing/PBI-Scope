@@ -9,7 +9,7 @@ PBI-Scope can ingest private sources from `private_data/` in addition to public 
     After adding, removing, or modifying private data sources, you **must** delete the manifest file to force the pipeline to re-scan your data:
 
     ```bash
-    docker exec <container_name> rm /private-data/private_manifest.json
+    rm private_data/private_manifest.json      # on the host; /private-data/… inside the containers
     ```
 
     Without this step, the pipeline will reuse the cached manifest and your changes will be ignored.
@@ -50,7 +50,7 @@ When you do not have host genomes, use **phage-only mode**. Set `Host_ID` and `H
 | `Host_ID` | Host identifier (`unknown` when no host is available) |
 | `Host_name` | Host species name (`unknown` when no host is available) |
 | `Source_DB` | Must match the source directory name exactly |
-| `interaction` | Either `temperate` or `virulent` |
+| `interaction` | Interaction label, free text (lower-cased on ingestion). Use `virulent` / `temperate` to match the public `Lifestyle` values, or your own labels — including explicit negatives such as `no_infection` |
 
 Any additional columns are stored as entity attributes.
 
@@ -105,10 +105,78 @@ ORDER BY source_type, Source_DB;
 
 If you filter `Source_DB = 'test_private'` and get `0`, first check this query to confirm the exact source name currently present (for example `test_private_2`).
 
+### What private rows carry
+
+Ingestion measures the sequences you supply, so a private row is comparable with a public one:
+
+| Column | Value |
+|---|---|
+| `fact_phages.Length`, `fact_phages.GC_content` | measured from `phage.fasta` |
+| `dim_hosts.Genome_Length`, `dim_hosts.GC_Content` | measured from the host's file, **all contigs pooled** |
+| `dim_hosts.Assembly_Level` | `Complete Genome (private)` for a single-record file, `Contig (private)` otherwise |
+| `fact_phages.Taxonomy`, `Completeness`, `Cluster`, `Subcluster` | `NULL` (not applicable) |
+| `dim_hosts.Assembly_Accession`, `RefSeq_Category` | `NULL` (not an NCBI assembly) |
+
+Length counts every base, ambiguous ones included, and GC is `(G + C) / length × 100` — the
+convention PhageScope uses for its own `GC_content`, so the two are on the same scale. Reading the
+files costs a few seconds per gigabyte at ingestion.
+
+This matters beyond tidiness: the negative generators draw from "every phage that has a length and
+a GC value", so before this was measured no private phage could ever be drawn, and a query filtering
+or ordering on `Length` or `GC_content` left private records out without saying so.
+
+The label is stored as the phage's `Lifestyle` in `fact_phages` and as `interaction` in
+`private_interactions`. Every private association has `Host_Evidence = 'private_user_supplied'`, so
+`host_evidence=["private_user_supplied"]` selects exactly your pairs.
+
+### Labels that deny an interaction
+
+A label that *denies* an interaction is not served as one. These labels are read as a denial
+(case, spaces, hyphens and slashes are ignored):
+
+```
+no_infection   no_interaction   non_host   not_host   no_lysis   no_plaque
+no_growth      negative         resistant  not_infective  not_susceptible  no  false  0
+```
+
+Such a pair is **kept** — in `private_interactions`, and in
+`private_phage_host_associations` with `asserts_interaction = false` — but it is left out of the
+`phage_host_associations` view, so it is not returned as a positive by `get_phage_host_pairs` and
+*is* available to the negative generators. A pair tested more than once counts as an interaction if
+any of its rows asserts one.
+
+Anything else, including an empty label, is read as an asserted interaction, so a dataset ingested
+before this existed keeps the meaning it had.
+
+Read your own labels back with `get_private_interactions()`:
+
+```python
+import pbi
+r = pbi.quick_connect()
+
+all_rows  = r.get_private_interactions(source_db="MyLab")                      # both outcomes
+positives = r.get_private_interactions(source_db="MyLab", asserts_interaction=True)
+negatives = r.get_private_interactions(source_db="MyLab", asserts_interaction=False)
+```
+
+Laboratory-tested negatives are worth more than sampled ones: they say a phage was *tried* on a
+strain and failed, which no public phage database records. Train on them in preference to generated
+negatives where you have them — see
+[Machine Learning](machine-learning.md).
+
 ## Output mappings
 
 - `private_phage_mapping.json` routes private phage retrieval
 - `host_fasta_mapping.json` includes host paths (public + private)
+
+Private sequences are read from `private_data/` itself, which is mounted into the `pipeline` and
+`analysis` containers only. The REST API therefore answers metadata queries about private phages but
+returns `404` for their sequences; notebook
+[`08_api_client`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/08_api_client.ipynb)
+shows the compose change that enables it. Notebooks
+[`02_sequence_retrieval`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/02_sequence_retrieval.ipynb)
+and [`09_blast_search`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/09_blast_search.ipynb)
+use the bundled `test_private` source.
 
 ## Logs
 
@@ -127,4 +195,4 @@ This manifest explicitly lists:
 
 For provenance/version-pinning details and public-source diagnostics, see:
 
-- [How It Works](how-it-works.md#data-provenance)
+- [How It Works](how-it-works.md#what-a-build-records-about-itself)

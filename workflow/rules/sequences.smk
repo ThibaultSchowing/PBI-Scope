@@ -28,6 +28,8 @@ rule prepare_private_sequences:
         private_phage_dir=config["private_phage_genomes_intermediate"]
     conda:
         "../envs/sequences.yaml"
+    benchmark:
+        bench("prepare_private_sequences")
     script:
         "../scripts/sequences/prepare_private_sequences.py"
 
@@ -46,6 +48,8 @@ rule merge_phage_fasta:
         sequence_type="phage"
     conda:
         "../envs/sequences.yaml"
+    benchmark:
+        bench("merge_phage_fasta")
     script:
         "../scripts/sequences/merge_fasta.py"
 
@@ -64,6 +68,8 @@ rule merge_protein_fasta:
         sequence_type="protein"
     conda:
         "../envs/sequences.yaml"
+    benchmark:
+        bench("merge_protein_fasta")
     script:
         "../scripts/sequences/merge_fasta.py"
 
@@ -76,6 +82,8 @@ rule index_phage_sequences:
         config["index_phage_sequences_log"]
     conda:
         "../envs/sequences.yaml"
+    benchmark:
+        bench("index_phage_sequences")
     script:
         "../scripts/sequences/index_sequences.py"
 
@@ -88,6 +96,8 @@ rule index_protein_sequences:
         config["index_protein_sequences_log"]
     conda:
         "../envs/sequences.yaml"
+    benchmark:
+        bench("index_protein_sequences")
     script:
         "../scripts/sequences/index_sequences.py"
 

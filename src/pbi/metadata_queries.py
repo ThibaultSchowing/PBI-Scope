@@ -11,11 +11,19 @@ SequenceRetriever inherits from this mixin to maintain backward compatibility.
 from __future__ import annotations
 
 import logging
-from typing import Dict, Optional
+from typing import Dict, Optional, Sequence
 
 import pandas as pd
 
-from .query_utils import parse_where_clause
+from .query_utils import (
+    add_host_evidence_filter,
+    association_evidence_columns,
+    association_phage_join,
+    column_exists,
+    compose_result_clause,
+    parse_where_clause,
+    table_exists,
+)
 
 
 class MetadataQueriesMixin:
@@ -142,7 +150,7 @@ class MetadataQueriesMixin:
             filters.append("p.Source_DB = ?")
             params.append(source_db)
 
-        query = """
+        query = f"""
         SELECT DISTINCT
             pha.Phage_ID,
             pha.Host_ID,
@@ -152,7 +160,7 @@ class MetadataQueriesMixin:
                 ELSE 'public'
             END as source_type
         FROM phage_host_associations pha
-        JOIN fact_phages p ON p.Phage_ID = pha.Phage_ID
+        JOIN fact_phages p ON {association_phage_join(self.conn)}
         """
         if filters:
             query += " WHERE " + " AND ".join(filters)
@@ -161,6 +169,78 @@ class MetadataQueriesMixin:
             query += f" LIMIT {int(limit)}"
 
         return self.conn.execute(query, params).fetchdf()
+
+    def get_private_interactions(
+        self,
+        source_db: Optional[str] = None,
+        interaction: Optional[str] = None,
+        asserts_interaction: Optional[bool] = None,
+        limit: Optional[int] = None,
+    ) -> pd.DataFrame:
+        """Return private interaction rows with their own labels.
+
+        ``phage_host_associations`` holds asserted interactions only, so a pair
+        a user labelled as a tested non-infection is not there. This is where
+        those rows live: one per ``(Phage_ID, Host_ID, Source_DB)`` as supplied,
+        with the free-form ``interaction`` label and ``asserts_interaction``
+        (False for the labels in ``pbi.private_data.NON_INTERACTION_LABELS``).
+        It is the accessor to use for training sets that need laboratory-tested
+        negatives rather than sampled ones.
+
+        Args:
+            source_db: Keep one private source only.
+            interaction: Keep one label only (compared case-insensitively).
+            asserts_interaction: True for asserted interactions, False for
+                tested non-interactions, None for both.
+            limit: Maximum rows.
+
+        Returns:
+            DataFrame with ``Phage_ID``, ``Host_ID``, ``Host_name``,
+            ``Source_DB``, ``interaction`` and ``asserts_interaction``. Empty
+            with those columns when the database holds no private data.
+        """
+        columns = ["Phage_ID", "Host_ID", "Host_name", "Source_DB", "interaction", "asserts_interaction"]
+        if not table_exists(self.conn, "private_interactions"):
+            return pd.DataFrame(columns=columns)
+
+        has_flag = table_exists(self.conn, "private_phage_host_associations") and column_exists(
+            self.conn, "private_phage_host_associations", "asserts_interaction"
+        )
+        if has_flag:
+            query = """
+            SELECT DISTINCT i.Phage_ID, i.Host_ID, i.Host_name, i.Source_DB, i.interaction,
+                   COALESCE(a.asserts_interaction, TRUE) AS asserts_interaction
+            FROM private_interactions i
+            LEFT JOIN private_phage_host_associations a
+                   ON a.Phage_ID = i.Phage_ID AND a.Host_ID = i.Host_ID
+                  AND a.Source_DB = i.Source_DB
+                  AND a.interaction IS NOT DISTINCT FROM i.interaction
+            """
+        else:
+            # Older database: no flag was stored, so every row was an assertion.
+            query = """
+            SELECT DISTINCT Phage_ID, Host_ID, Host_name, Source_DB, interaction,
+                   TRUE AS asserts_interaction
+            FROM private_interactions i
+            """
+
+        filters, params = [], []
+        if source_db:
+            filters.append("i.Source_DB = ?")
+            params.append(source_db)
+        if interaction is not None:
+            filters.append("LOWER(TRIM(COALESCE(i.interaction, ''))) = LOWER(TRIM(?))")
+            params.append(interaction)
+        if filters:
+            query += " WHERE " + " AND ".join(filters)
+        query += " ORDER BY i.Phage_ID, i.Host_ID"
+
+        df = self.conn.execute(query, params).fetchdf()
+        if asserts_interaction is not None and not df.empty:
+            df = df[df["asserts_interaction"].astype(bool) == asserts_interaction]
+        if limit:
+            df = df.head(int(limit))
+        return df.reset_index(drop=True)
 
     def get_pair_ids_only(
         self,
@@ -198,10 +278,7 @@ class MetadataQueriesMixin:
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        if limit:
-            query += f" LIMIT {limit}"
-        elif limit_offset:
-            query += f" {limit_offset}"
+        query += compose_result_clause(limit_offset, limit)
 
         logging.info(f"🔍 Querying phage metadata...")
         result = self.conn.execute(query).fetchdf()
@@ -234,22 +311,34 @@ class MetadataQueriesMixin:
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        if limit:
-            query += f" LIMIT {limit}"
-        elif limit_offset:
-            query += f" {limit_offset}"
+        query += compose_result_clause(limit_offset, limit)
 
         logging.info(f"🔍 Querying host metadata...")
         result = self.conn.execute(query).fetchdf()
         logging.info(f"✅ Retrieved metadata for {len(result):,} hosts")
         return result
 
-    def get_phage_host_metadata(self, where_clause: str = None, limit: Optional[int] = None) -> pd.DataFrame:
-        """Get combined phage-host metadata for interaction pairs."""
+    def get_phage_host_metadata(
+        self,
+        where_clause: str = None,
+        limit: Optional[int] = None,
+        host_evidence: Optional[Sequence[str]] = None,
+    ) -> pd.DataFrame:
+        """Get combined phage-host metadata for interaction pairs.
+
+        Args:
+            where_clause: SQL WHERE fragment (aliases ``pha``, ``p``, ``h``).
+            limit: Maximum rows to return.
+            host_evidence: Keep only pairs whose upstream host evidence is in
+                this list (see :data:`pbi.query_utils.HOST_EVIDENCE_VALUES`),
+                e.g. ``["source_provided_unspecified", "private_user_supplied"]``
+                to exclude BLAST/DeepHost predictions. ``None`` keeps every pair.
+                Requires a database built with host provenance.
+        """
         if not self._has_host_data:
             raise ValueError("Host data not available - run host genome download workflow first")
 
-        query = """
+        query = f"""
         SELECT DISTINCT
             pha.Phage_ID,
             pha.Host_ID,
@@ -272,21 +361,20 @@ class MetadataQueriesMixin:
             h.Genome_Length as Host_Length,
             h.GC_Content as Host_GC,
             h.RefSeq_Category as Host_RefSeq_Category,
-            h.Source as Host_Source
+            h.Source as Host_Source,
+            {association_evidence_columns(self.conn)}
         FROM phage_host_associations pha
-        JOIN fact_phages p ON pha.Phage_ID = p.Phage_ID
+        JOIN fact_phages p ON {association_phage_join(self.conn)}
         JOIN dim_hosts h ON pha.Host_ID = h.Host_ID
         """
 
         where_conditions, limit_offset = parse_where_clause(where_clause)
+        where_conditions = add_host_evidence_filter(self.conn, where_conditions, host_evidence)
 
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        if limit:
-            query += f" LIMIT {limit}"
-        elif limit_offset:
-            query += f" {limit_offset}"
+        query += compose_result_clause(limit_offset, limit)
 
         logging.info(f"🔍 Querying phage-host metadata...")
         result = self.conn.execute(query).fetchdf()
@@ -315,10 +403,7 @@ class MetadataQueriesMixin:
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        if limit:
-            query += f" LIMIT {limit}"
-        elif limit_offset:
-            query += f" {limit_offset}"
+        query += compose_result_clause(limit_offset, limit)
 
         logging.info(f"🔍 Querying protein metadata...")
         result = self.conn.execute(query).fetchdf()

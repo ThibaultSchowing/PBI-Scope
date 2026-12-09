@@ -11,7 +11,7 @@ Classes:
 
 import duckdb
 import logging
-from typing import Optional, Callable, Dict, Any, List
+from typing import Optional, Callable, Dict, Any, List, Sequence
 from pathlib import Path
 import json
 from collections import OrderedDict
@@ -37,6 +37,12 @@ logger = logging.getLogger(__name__)
 
 
 from .query_utils import parse_where_clause  # noqa: F401 — re-exported for backward compat
+from .query_utils import (
+    association_phage_join,
+    compose_result_clause,
+    host_evidence_condition,
+    require_host_provenance,
+)
 
 
 def phage_host_collate_fn(batch):
@@ -154,7 +160,31 @@ class PhageHostStreamingDataset(IterableDataset):
         batch_size: int = 1000,
         transform: Optional[Callable] = None,
         missing_hosts_csv: Optional[str] = None,
+        host_evidence: Optional[Sequence[str]] = None,
     ):
+        """
+        Args:
+            host_evidence: Keep only pairs whose upstream host evidence is in this
+                list, e.g. ``['source_provided_unspecified', 'private_user_supplied']``
+                to exclude BLAST/DeepHost predictions. ``None`` (the default)
+                applies no evidence filter and keeps every pair, including
+                predicted ones.
+
+                Requires a database built with host provenance; without it every
+                public pair has ``Host_Evidence IS NULL`` and passing this would
+                filter everything out, so that case raises instead.
+
+                Note that evidence is a *different axis* from host-resolution
+                confidence, and close to anti-correlated with it: predicted hosts
+                resolve cleanly at confidence 0.70, while the low-confidence
+                fallback path is almost entirely source-provided. Filtering on
+                confidence alone keeps all the predictions. See
+                ``docs/database/host-resolution.md``.
+
+                ``source_provided_unspecified`` does **not** mean experimentally
+                validated — the upstream snapshot records no per-association
+                experimental evidence.
+        """
         if not TORCH_AVAILABLE:
             logger.warning("PyTorch not available. Dataset will work but cannot be used with DataLoader.")
         
@@ -172,6 +202,7 @@ class PhageHostStreamingDataset(IterableDataset):
         self.batch_size = batch_size
         self.transform = transform
         self.missing_hosts_csv = missing_hosts_csv
+        self.host_evidence = list(host_evidence) if host_evidence else None
         
         # Determine host mode
         self.use_host_mapping = False
@@ -374,7 +405,7 @@ class PhageHostStreamingDataset(IterableDataset):
         self._init_worker()
         
         # Build query
-        query = """
+        query = f"""
         SELECT DISTINCT
             pha.Phage_ID,
             pha.Host_ID,
@@ -392,19 +423,27 @@ class PhageHostStreamingDataset(IterableDataset):
             h.GC_Content as Host_GC,
             h.RefSeq_Category as Host_RefSeq_Category
         FROM phage_host_associations pha
-        JOIN fact_phages p ON pha.Phage_ID = p.Phage_ID
+        JOIN fact_phages p ON {association_phage_join(self.conn)}
         JOIN dim_hosts h ON pha.Host_ID = h.Host_ID
         """
         
         # Parse where_clause to separate WHERE conditions from LIMIT/OFFSET
         where_conditions, limit_offset = parse_where_clause(self.where_clause)
-        
+
+        # AND the evidence filter onto any user clause rather than replacing it.
+        evidence_condition = host_evidence_condition(self.host_evidence)
+        if evidence_condition:
+            require_host_provenance(self.conn)
+            where_conditions = (
+                f"({where_conditions}) AND {evidence_condition}"
+                if where_conditions else evidence_condition
+            )
+
         if where_conditions:
             query += f" WHERE {where_conditions}"
-        
-        if limit_offset:
-            query += f" {limit_offset}"
-        
+
+        query += compose_result_clause(limit_offset)
+
         # Execute query and fetch in batches
         cursor = self.conn.execute(query)
         
@@ -475,10 +514,10 @@ class PhageHostStreamingDataset(IterableDataset):
                     logger.warning("   ❌ Database has no phage-host associations!")
                 elif self.where_clause:
                     # Check how many rows the query returns (before sequence filtering)
-                    test_query = """
+                    test_query = f"""
                     SELECT COUNT(*) as count
                     FROM phage_host_associations pha
-                    JOIN fact_phages p ON pha.Phage_ID = p.Phage_ID
+                    JOIN fact_phages p ON {association_phage_join(self.conn)}
                     JOIN dim_hosts h ON pha.Host_ID = h.Host_ID
                     """
                     test_query += f" WHERE {self.where_clause}"
@@ -626,22 +665,30 @@ class PhageHostIndexedDataset(Dataset):
         where_clause: Optional[str] = None,
         transform: Optional[Callable] = None,
         missing_hosts_csv: Optional[str] = None,
+        host_evidence: Optional[Sequence[str]] = None,
     ):
+        """
+        Args:
+            host_evidence: Keep only pairs whose upstream host evidence is in this
+                list. See :class:`PhageHostStreamingDataset` for the full
+                semantics and caveats.
+        """
         if not TORCH_AVAILABLE:
             logger.warning("PyTorch not available. Dataset will work but cannot be used with DataLoader.")
-        
+
         # Validate paths
         if not Path(db_path).exists():
             raise FileNotFoundError(f"Database not found: {db_path}")
         if not Path(phage_fasta_path).exists():
             raise FileNotFoundError(f"Phage FASTA not found: {phage_fasta_path}")
-        
+
         self.db_path = db_path
         self.phage_fasta_path = phage_fasta_path
         self.host_fasta_path = host_fasta_path
         self.host_mapping_path = host_mapping_path
         self.transform = transform
         self.missing_hosts_csv = missing_hosts_csv
+        self.host_evidence = list(host_evidence) if host_evidence else None
         
         # Determine host mode
         self.use_host_mapping = False
@@ -676,7 +723,7 @@ class PhageHostIndexedDataset(Dataset):
         """Load metadata from database into memory."""
         conn = duckdb.connect(self.db_path, read_only=True)
         
-        query = """
+        query = f"""
         SELECT DISTINCT
             pha.Phage_ID,
             pha.Host_ID,
@@ -694,19 +741,26 @@ class PhageHostIndexedDataset(Dataset):
             h.GC_Content as Host_GC,
             h.RefSeq_Category as Host_RefSeq_Category
         FROM phage_host_associations pha
-        JOIN fact_phages p ON pha.Phage_ID = p.Phage_ID
+        JOIN fact_phages p ON {association_phage_join(conn)}
         JOIN dim_hosts h ON pha.Host_ID = h.Host_ID
         """
         
         # Parse where_clause to separate WHERE conditions from LIMIT/OFFSET
         where_conditions, limit_offset = parse_where_clause(where_clause)
-        
+
+        evidence_condition = host_evidence_condition(self.host_evidence)
+        if evidence_condition:
+            require_host_provenance(conn)
+            where_conditions = (
+                f"({where_conditions}) AND {evidence_condition}"
+                if where_conditions else evidence_condition
+            )
+
         if where_conditions:
             query += f" WHERE {where_conditions}"
-        
-        if limit_offset:
-            query += f" {limit_offset}"
-        
+
+        query += compose_result_clause(limit_offset)
+
         result = conn.execute(query).fetchdf()
         
         # Store metadata
@@ -733,7 +787,7 @@ class PhageHostIndexedDataset(Dataset):
                 logger.warning("   The database may not be fully populated yet.")
             elif where_clause:
                 # Check without the WHERE clause
-                query_no_where = """
+                query_no_where = f"""
                 SELECT DISTINCT
                     pha.Phage_ID,
                     pha.Host_ID,
@@ -751,7 +805,7 @@ class PhageHostIndexedDataset(Dataset):
                     h.GC_Content as Host_GC,
                     h.RefSeq_Category as Host_RefSeq_Category
                 FROM phage_host_associations pha
-                JOIN fact_phages p ON pha.Phage_ID = p.Phage_ID
+                JOIN fact_phages p ON {association_phage_join(conn)}
                 JOIN dim_hosts h ON pha.Host_ID = h.Host_ID
                 """
                 total_without_filter = conn.execute(query_no_where).fetchdf()

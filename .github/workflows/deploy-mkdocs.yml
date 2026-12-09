@@ -31,7 +31,9 @@ jobs:
           pip install mkdocs-material
 
       - name: Build the site
-        run: mkdocs build --site-dir site
+        # --strict: a broken internal link or missing page fails the PR check
+        # instead of publishing a site with dead links.
+        run: mkdocs build --strict --site-dir site
 
   deploy:
     name: Deploy to GitHub Pages

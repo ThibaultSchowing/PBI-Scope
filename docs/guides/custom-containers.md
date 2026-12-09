@@ -413,11 +413,18 @@ services:
 volumes:
   pbi-data:
     external: true
+    name: ${PBI_PROJECT:-pbi-scope}_pbi-data      # real name of the main stack's volume
 
 networks:
   pbi-network:
     external: true
+    name: ${PBI_PROJECT:-pbi-scope}_pbi-network
 ```
+
+Compose prefixes the main stack's volume and network with its project name — the repository folder,
+lower-cased, so usually `pbi-scope`. Check with `docker volume ls`; if yours differs, set
+`PBI_PROJECT` in `.env`. Without the `name:` line Docker looks for a volume literally called
+`pbi-data` and refuses to start.
 
 ---
 

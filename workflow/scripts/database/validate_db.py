@@ -621,6 +621,16 @@ def validate_database():
                     for idx, key in enumerate(run_columns)
                 }
 
+        if 'database_build_provenance' in table_names:
+            # One row describing the build that wrote this database file, which
+            # can be newer than the full run above (partial rebuilds).
+            build_cur = conn.execute("SELECT * FROM database_build_provenance LIMIT 1")
+            build_row = build_cur.fetchone()
+            if build_row:
+                provenance['database_build'] = {
+                    col[0]: build_row[idx] for idx, col in enumerate(build_cur.description)
+                }
+
         if 'dataset_provenance' in table_names:
             dataset_count = conn.execute("SELECT COUNT(*) FROM dataset_provenance").fetchone()[0]
             status_distribution = conn.execute(
@@ -916,11 +926,13 @@ def generate_html_report(results, report_path):
         </div>
         """
 
-    html_content += """
+    # f-string: the row counts below are interpolated (they were printed
+    # literally when this block was a plain string).
+    html_content += f"""
         <div class="section">
             <h2>🗂️ Database Schema & Relationships</h2>
             <p style="text-align: center; color: #6c757d; margin-bottom: 20px;">
-                All dimension tables are linked to fact_phages via <strong>Phage_ID</strong>
+                All dimension tables are linked to fact_phages via <strong>(Phage_ID, Source_DB)</strong> &mdash; Phage_ID alone is not unique (IMG/VR and MetaVR share accessions)
             </p>
             <div class="schema-container">
                 <div class="schema-left">
@@ -928,14 +940,14 @@ def generate_html_report(results, report_path):
                         <div class="table-name">dim_proteins</div>
                         <div class="table-info">
                             {results['tables'].get('dim_proteins', {}).get('row_count', 0):,} rows<br>
-                            FK: Phage_ID
+                            FK: (Phage_ID, Source_DB)
                         </div>
                     </div>
                     <div class="table-box">
                         <div class="table-name">dim_terminators</div>
                         <div class="table-info">
                             {results['tables'].get('dim_terminators', {}).get('row_count', 0):,} rows<br>
-                            FK: Phage_ID
+                            FK: (Phage_ID, Source_DB)
                         </div>
                     </div>
                 </div>
@@ -945,7 +957,7 @@ def generate_html_report(results, report_path):
                         <div class="table-name central">fact_phages</div>
                         <div class="table-info">
                             {results['tables'].get('fact_phages', {}).get('row_count', 0):,} rows<br>
-                            PK: Phage_ID
+                            Key: (Phage_ID, Source_DB)
                         </div>
                     </div>
                 </div>
@@ -955,21 +967,21 @@ def generate_html_report(results, report_path):
                         <div class="table-name">dim_anti_crispr</div>
                         <div class="table-info">
                             {results['tables'].get('dim_anti_crispr', {}).get('row_count', 0):,} rows<br>
-                            FK: Phage_ID
+                            FK: (Phage_ID, Source_DB)
                         </div>
                     </div>
                     <div class="table-box">
                         <div class="table-name">dim_virulent_factors</div>
                         <div class="table-info">
                             {results['tables'].get('dim_virulent_factors', {}).get('row_count', 0):,} rows<br>
-                            FK: Phage_ID
+                            FK: (Phage_ID, Source_DB)
                         </div>
                     </div>
                     <div class="table-box">
                         <div class="table-name">dim_crispr_arrays</div>
                         <div class="table-info">
                             {results['tables'].get('dim_crispr_arrays', {}).get('row_count', 0):,} rows<br>
-                            FK: Phage_ID
+                            FK: (Phage_ID, Source_DB)
                         </div>
                     </div>
                 </div>
@@ -979,21 +991,21 @@ def generate_html_report(results, report_path):
                     <div class="table-name">dim_transmembrane_proteins</div>
                     <div class="table-info">
                         {results['tables'].get('dim_transmembrane_proteins', {}).get('row_count', 0):,} rows<br>
-                        FK: Phage_ID
+                        FK: (Phage_ID, Source_DB)
                     </div>
                 </div>
                 <div class="table-box">
                     <div class="table-name">dim_trna_tmrna</div>
                     <div class="table-info">
                         {results['tables'].get('dim_trna_tmrna', {}).get('row_count', 0):,} rows<br>
-                        FK: Phage_ID
+                        FK: (Phage_ID, Source_DB)
                     </div>
                 </div>
                 <div class="table-box">
                     <div class="table-name">dim_antimicrobial_resistance_genes</div>
                     <div class="table-info">
                         {results['tables'].get('dim_antimicrobial_resistance_genes', {}).get('row_count', 0):,} rows<br>
-                        FK: Phage_ID
+                        FK: (Phage_ID, Source_DB)
                     </div>
                 </div>
             </div>
@@ -1072,6 +1084,20 @@ def generate_html_report(results, report_path):
             """
             for status_label, count in sorted(status_distribution.items(), key=lambda x: -x[1]):
                 html_content += f"<tr><td>{html.escape(str(status_label))}</td><td>{count:,}</td></tr>"
+            html_content += "</table>"
+
+        database_build = provenance.get('database_build', {}) or {}
+        if database_build:
+            same_code = (database_build.get('git_commit') or '') == (run_provenance.get('git_commit') or '')
+            html_content += f"""
+            <h3 style="margin-top: 20px;">Database build</h3>
+            <p>The full pipeline run above produced the inputs; this database file was written by the build
+            below{'' if same_code else ' — <strong>with different code than the full run</strong> (a partial rebuild)'}.</p>
+            <table>
+                <tr><th>Field</th><th>Value</th></tr>
+            """
+            for key, value in database_build.items():
+                html_content += f"<tr><td>{html.escape(str(key))}</td><td>{html.escape(str(value or ''))}</td></tr>"
             html_content += "</table>"
 
         html_content += "</div>"

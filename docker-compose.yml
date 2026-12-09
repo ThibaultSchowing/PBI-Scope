@@ -4,6 +4,15 @@ services:
     build:
       context: .
       dockerfile: workflow/Dockerfile
+      args:
+        # Code revision stamped into pipeline_run_provenance.csv. Export these
+        # before building to get a fully traceable data product:
+        #   export PBI_GIT_COMMIT=$(git rev-parse HEAD)
+        #   export PBI_VERSION=$(sed -n 's/^__version__ *= *"\(.*\)"/\1/p' src/pbi/__init__.py)
+        # Left empty, the pipeline falls back to parsing src/pbi/__init__.py for
+        # the version and logs a warning for the missing commit.
+        PBI_VERSION: "${PBI_VERSION:-}"
+        PBI_GIT_COMMIT: "${PBI_GIT_COMMIT:-}"
     container_name: pbi-pipeline
     # Run as the host user so files written to bind-mounted directories
     # (./pipeline_logs, ./private_data) are owned by you, not root.
@@ -28,6 +37,15 @@ services:
       - PBI_DATA_DIR=/data
       - PBI_LOGS_DIR=/pipeline-logs
       - PBI_PRIVATE_DATA_DIR=/private-data
+      # Provenance stamping is NOT listed here on purpose. Both forms break it:
+      #   PBI_VERSION=${PBI_VERSION:-}  -> always overrides the image ENV with ""
+      #   - PBI_VERSION                 -> also yields "" when unset on the host
+      #                                    (verified with Compose v2 / Docker 29),
+      # and an empty value shadows the PBI_VERSION/PBI_GIT_COMMIT baked in at
+      # build time, so pipeline_run_provenance.csv would record no revision.
+      # The image ENV (build.args above) is the single source; to override at run
+      # time, pass it explicitly:
+      #   docker compose run --rm -e PBI_GIT_COMMIT=$(git rev-parse HEAD) pipeline
       # External service credentials
       - NCBI_EMAIL=${NCBI_EMAIL} # Pass NCBI email for Entrez API usage from environment variable
       - NCBI_API_KEY=${NCBI_API_KEY} # Pass NCBI API key for higher rate limits (optional) from environment variable

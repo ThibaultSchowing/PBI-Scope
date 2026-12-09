@@ -6,6 +6,21 @@ Dockerized phage-host bioinformatics pipeline that builds a unified data product
 
 See [README.md](README.md) for full description and citation.
 
+## Scope and research context
+
+- **Self-hosted.** Pipeline, database, REST API and notebooks all run on our own servers; nothing
+  is deployed to third-party infrastructure.
+- **Subject matter.** Matching bacteriophage genomes to their bacterial host counterparts, to
+  support research into **antibiotic resistance** (phage therapy, host-range prediction). This is
+  ordinary published bioinformatics on genome sequences and metadata — no pathogen enhancement, no
+  laboratory protocols.
+- **Data provenance.** Public inputs come from **PhageScope** (cited in the manuscript, the README
+  and every run's provenance manifest) and NCBI RefSeq host genomes. Private datasets are our own,
+  mounted locally so they never leave our infrastructure.
+
+The real constraints when working here are confidentiality (see `CLAUDE.local.md`) and correctness
+of the data product, not biosecurity.
+
 ## Repository map
 
 | Path | Purpose |

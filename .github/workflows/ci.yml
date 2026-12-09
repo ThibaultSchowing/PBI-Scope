@@ -6,20 +6,53 @@ on:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches:
-      - main
-      - add_ci_tests
+    branches: [main]
 
 env:
   IMAGE_NAME: pbiscope-ci
+  API_IMAGE_NAME: pbiscope-api-ci
+  # Not a secret: a throwaway key for the API container started below, so the
+  # authentication path is exercised too.
+  CI_API_KEY: ci-test-key
 
 jobs:
+  # Fast feedback: the whole pytest suite on fixtures, no pipeline run. Tests
+  # that need a real build (smoke, data contract) skip here and run below.
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.10 (the API image's version)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+          cache-dependency-path: |
+            setup.py
+            api/requirements.txt
+
+      - name: Install pbi, test and API dependencies
+        # httpx<0.28: FastAPI 0.109's TestClient uses the `app=` shortcut that
+        # httpx 0.28 removed.
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]" -r api/requirements.txt "httpx<0.28"
+
+      - name: Run unit tests
+        run: python -m pytest tests/ -q -rs -p no:cacheprovider
+
   pipeline-test:
     runs-on: ubuntu-latest
     timeout-minutes: 120
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Read the package version
+        id: version
+        run: echo "pbi=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/pbi/__init__.py)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -31,6 +64,10 @@ jobs:
           file: workflow/Dockerfile
           tags: ${{ env.IMAGE_NAME }}:latest
           load: true
+          # The build context has no .git, so the image cannot find its own
+          # commit; stamp it here so the database records the code under test.
+          build-args: |
+            PBI_GIT_COMMIT=${{ github.sha }}
           cache-from: type=gha,scope=pbiscope-pipeline
           cache-to: type=gha,mode=max,scope=pbiscope-pipeline
 
@@ -52,8 +89,10 @@ jobs:
               --directory /app/workflow \
               --snakefile /app/workflow/Snakefile.ci
 
-      - name: Install pbi and run smoke tests
+      - name: Install pbi and run smoke and data-contract tests
         if: always()
+        # PBI_CI_STRICT=1: the CI subset builds every output these tests read,
+        # so a missing one fails instead of skipping.
         run: |
           docker run --rm \
             -v ${{ github.workspace }}/data:/data \
@@ -61,11 +100,45 @@ jobs:
             -v ${{ github.workspace }}/private_data:/private-data \
             -v ${{ github.workspace }}/tests:/app/tests \
             -e DATA_PATH="/data/processed" \
+            -e PBI_PRIVATE_DATA_DIR="/private-data" \
+            -e PBI_CI_STRICT=1 \
+            -e PBI_EXPECT_GIT_COMMIT=${{ github.sha }} \
             ${{ env.IMAGE_NAME }}:latest \
             bash -c "
               pip install -e /app/. pytest && \
-              python -m pytest /app/tests/test_pbi_ci_smoke.py /app/tests/test_private_data_ingestion.py /app/tests/test_gff3_retrieval.py -v
+              python -m pytest -v -rs \
+                /app/tests/test_pbi_ci_smoke.py \
+                /app/tests/test_ci_data_contract.py \
+                /app/tests/test_private_data_ingestion.py \
+                /app/tests/test_gff3_retrieval.py
             "
+
+      - name: Build API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.api
+          tags: ${{ env.API_IMAGE_NAME }}:latest
+          load: true
+          cache-from: type=gha,scope=pbiscope-api
+          cache-to: type=gha,mode=max,scope=pbiscope-api
+
+      - name: Test the REST API against the CI database
+        run: |
+          docker run -d --name pbi-api-ci -p 8000:8000 \
+            -v ${{ github.workspace }}/data:/data:ro \
+            -e DATA_PATH=/data/processed \
+            -e PBI_API_KEY="$CI_API_KEY" \
+            ${{ env.API_IMAGE_NAME }}:latest
+          PBI_API_KEY="$CI_API_KEY" python3 scripts/ci_api_smoke.py \
+            --url http://localhost:8000 \
+            --wait 300 \
+            --expect-version "${{ steps.version.outputs.pbi }}" \
+            --expect-commit "${{ github.sha }}"
+
+      - name: API container log
+        if: always()
+        run: docker logs pbi-api-ci 2>&1 | tail -200 || true
 
       - name: Upload logs
         if: always()

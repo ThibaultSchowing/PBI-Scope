@@ -26,7 +26,8 @@ Usage::
 from __future__ import annotations
 
 import logging
-from typing import Optional, Dict, List, Any, Union
+import re
+from typing import Optional, Dict, List, Any, Sequence, Union
 
 import pandas as pd
 import requests
@@ -162,6 +163,7 @@ class APIClient:
         self,
         where_clause: Optional[str] = None,
         limit: Optional[int] = 1000,
+        host_evidence: Optional[Sequence[str]] = None,
     ) -> pd.DataFrame:
         """Get combined phage-host metadata with optional filtering.
 
@@ -171,10 +173,16 @@ class APIClient:
             SQL WHERE fragment (without the WHERE keyword).
         limit:
             Maximum rows to return.
+        host_evidence:
+            Keep only pairs whose upstream host evidence is in this list, e.g.
+            ``["source_provided_unspecified", "private_user_supplied"]`` to
+            exclude BLAST/DeepHost predictions. ``None`` keeps every pair.
         """
         params: Dict[str, Any] = {"limit": limit}
         if where_clause:
             params["where"] = where_clause
+        if host_evidence:
+            params["host_evidence"] = list(host_evidence)
         result = self._get("/phage-host-metadata", params)
         return self._records_to_df(result.get("data", []))
 
@@ -184,6 +192,7 @@ class APIClient:
         limit: Optional[int] = 1000,
         host_contig_mode: str = "concat",
         phage_contig_mode: str = "first",
+        host_evidence: Optional[Sequence[str]] = None,
     ) -> pd.DataFrame:
         """Get phage-host pairs with sequences and metadata.
 
@@ -192,11 +201,17 @@ class APIClient:
         where_clause:
             SQL WHERE fragment.
         limit:
-            Maximum rows to return.
+            Maximum rows to return. ``None`` does **not** mean "all": the server then
+            uses a ``LIMIT`` written in ``where_clause``, or else its default of 1000.
+            Use :meth:`get_phage_host_pairs_iterator` to read more than one page.
         host_contig_mode:
-            How to return host sequences: ``"first"``, ``"concat"``, ``"list"``, ``"dict"``.
+            Host sequence: ``"concat"`` (all contigs joined) or ``"first"``.
         phage_contig_mode:
-            How to return phage sequences: ``"first"``, ``"concat"``, ``"list"``, ``"dict"``.
+            Phage sequence: ``"first"`` or ``"concat"``.
+        host_evidence:
+            Keep only pairs whose upstream host evidence is in this list, e.g.
+            ``["source_provided_unspecified", "private_user_supplied"]`` to
+            exclude BLAST/DeepHost predictions. ``None`` keeps every pair.
         """
         params: Dict[str, Any] = {
             "limit": limit,
@@ -205,6 +220,8 @@ class APIClient:
         }
         if where_clause:
             params["where"] = where_clause
+        if host_evidence:
+            params["host_evidence"] = list(host_evidence)
         result = self._get("/phage-host-pairs", params)
         return self._records_to_df(result.get("data", []))
 
@@ -308,7 +325,7 @@ class APIClient:
         gap:
             Number of N characters between contigs in concat mode.
         order:
-            Contig ordering: ``"length_desc"``, ``"length_asc"``, ``"natural"``.
+            Contig ordering: ``"length_desc"`` (longest first) or ``"file"`` (as stored).
 
         Returns
         -------
@@ -347,7 +364,7 @@ class APIClient:
         gap:
             Number of N characters between contigs in concat mode.
         order:
-            Contig ordering: ``"length_desc"``, ``"length_asc"``, ``"natural"``.
+            Contig ordering: ``"length_desc"`` (longest first) or ``"file"`` (as stored).
 
         Returns
         -------
@@ -394,21 +411,54 @@ class APIClient:
         batch_size: int = 1000,
         host_contig_mode: str = "first",
         phage_contig_mode: str = "first",
+        host_evidence: Optional[Sequence[str]] = None,
     ):
-        """Yield batches of phage-host pairs (mimics SequenceRetriever iterator).
+        """Yield batches of phage-host pairs, one API request per batch.
 
-        Note: Unlike the direct retriever, this fetches the full result and
-        yields chunks. For very large result sets, consider using
-        ``get_phage_host_pairs()`` with a LIMIT/OFFSET where clause.
+        Pages through the result with a deterministic ``ORDER BY … LIMIT … OFFSET``,
+        so memory stays at one batch and every pair is visited once. A batch can
+        be shorter than ``batch_size`` when pairs whose sequence is missing were
+        skipped; the iteration stops on the server's ``requested`` count, not on
+        the batch length.
+
+        ``where_clause`` must hold conditions only — the iterator adds its own
+        ``ORDER BY``, ``LIMIT`` and ``OFFSET``.
         """
-        df = self.get_phage_host_pairs(
-            where_clause=where_clause,
-            limit=None,
-            host_contig_mode=host_contig_mode,
-            phage_contig_mode=phage_contig_mode,
-        )
-        for start in range(0, len(df), batch_size):
-            yield df.iloc[start:start + batch_size]
+        conditions = (where_clause or "").strip()
+        if re.search(r"\b(ORDER\s+BY|LIMIT|OFFSET)\b", conditions, re.IGNORECASE):
+            raise ValueError(
+                "where_clause must contain conditions only; the iterator adds its own "
+                "ORDER BY / LIMIT / OFFSET"
+            )
+        order = "ORDER BY pha.Phage_ID, Phage_Source, pha.Host_ID"
+        offset = 0
+        previous_first = None
+        while True:
+            params: Dict[str, Any] = {
+                "where": f"{conditions} {order} LIMIT {batch_size} OFFSET {offset}".strip(),
+                "limit": batch_size,
+                "host_contig_mode": host_contig_mode,
+                "phage_contig_mode": phage_contig_mode,
+            }
+            if host_evidence:
+                params["host_evidence"] = list(host_evidence)
+            result = self._get("/phage-host-pairs", params)
+            batch = self._records_to_df(result.get("data", []))
+            if len(batch):
+                # Servers before 0.8.0 dropped OFFSET whenever a limit was passed, so
+                # every page came back as the first one; stop instead of looping.
+                first = tuple(batch.iloc[0].get(k) for k in ("Phage_ID", "Phage_Source", "Host_ID"))
+                if first == previous_first:
+                    raise RuntimeError(
+                        "The API returned the same page twice: it ignores OFFSET. "
+                        "Upgrade the API service to PBI-Scope 0.8.0 or later."
+                    )
+                previous_first = first
+                yield batch
+            requested = result.get("requested", len(batch))
+            if requested < batch_size:
+                return
+            offset += batch_size
 
     def close(self):
         """Close the HTTP session."""

@@ -5,6 +5,7 @@ Uses unittest.mock to mock HTTP responses, so no running server is needed.
 """
 
 import json
+import re
 from unittest.mock import patch, MagicMock, PropertyMock
 
 import pandas as pd
@@ -197,17 +198,66 @@ class TestGetHostGenomeStats:
 
 
 class TestGetPhageHostPairsIterator:
-    def test_yields_batches(self, client):
-        # Mock get_phage_host_pairs to return a DataFrame
-        df = pd.DataFrame({
-            "Phage_ID": [f"p{i}" for i in range(25)],
-            "Host_ID": [f"h{i}" for i in range(25)],
-        })
-        with patch.object(client, "get_phage_host_pairs", return_value=df):
+    """The iterator pages on the server, one request per batch, instead of
+    downloading the whole result first (which also capped it at 1000 rows)."""
+
+    @staticmethod
+    def _fake_server(n_pairs, skip_every=None):
+        rows = [{"Phage_ID": f"p{i:03d}", "Phage_Source": "RefSeq", "Host_ID": f"h{i:03d}"}
+                for i in range(n_pairs)]
+        calls = []
+
+        def fake_get(path, params):
+            calls.append(dict(params))
+            m = re.search(r"LIMIT (\d+) OFFSET (\d+)$", params["where"])
+            size, offset = int(m.group(1)), int(m.group(2))
+            page = rows[offset:offset + size]
+            served = [r for i, r in enumerate(page)
+                      if not (skip_every and (offset + i) % skip_every == 0)]
+            return {"success": True, "rows": len(served), "requested": len(page),
+                    "skipped": len(page) - len(served), "data": served}
+        return fake_get, calls
+
+    def test_pages_through_every_pair_once(self, client):
+        fake_get, calls = self._fake_server(25)
+        with patch.object(client, "_get", side_effect=fake_get):
             batches = list(client.get_phage_host_pairs_iterator(batch_size=10))
-            assert len(batches) == 3  # 10 + 10 + 5
-            assert len(batches[0]) == 10
-            assert len(batches[2]) == 5
+        assert [len(b) for b in batches] == [10, 10, 5]
+        ids = [i for b in batches for i in b["Phage_ID"]]
+        assert ids == [f"p{i:03d}" for i in range(25)]
+        assert len(calls) == 3
+        assert all(c["limit"] == 10 for c in calls)
+        assert "ORDER BY" in calls[0]["where"]
+
+    def test_short_batch_from_skipped_pairs_does_not_stop_iteration(self, client):
+        # Every 7th pair has no sequence: page 1 returns 8 of 10 rows, but the
+        # server selected 10, so there may be more.
+        fake_get, _ = self._fake_server(25, skip_every=7)
+        with patch.object(client, "_get", side_effect=fake_get):
+            batches = list(client.get_phage_host_pairs_iterator(batch_size=10))
+        assert sum(len(b) for b in batches) == 25 - 4  # p000, p007, p014, p021 skipped
+        assert batches[-1]["Phage_ID"].iloc[-1] == "p024"
+
+    def test_conditions_and_evidence_are_forwarded(self, client):
+        fake_get, calls = self._fake_server(3)
+        with patch.object(client, "_get", side_effect=fake_get):
+            list(client.get_phage_host_pairs_iterator(
+                where_clause="p.Source_DB = 'RefSeq'", batch_size=10,
+                host_evidence=["predicted"]))
+        assert calls[0]["where"].startswith("p.Source_DB = 'RefSeq' ORDER BY")
+        assert calls[0]["host_evidence"] == ["predicted"]
+
+    @pytest.mark.parametrize("clause", ["x > 1 LIMIT 5", "x > 1 ORDER BY x", "x > 1 OFFSET 3"])
+    def test_rejects_clauses_with_their_own_paging(self, client, clause):
+        with pytest.raises(ValueError, match="conditions only"):
+            next(client.get_phage_host_pairs_iterator(where_clause=clause))
+
+    def test_server_ignoring_offset_raises_instead_of_looping(self, client):
+        page = {"requested": 2, "data": [{"Phage_ID": "a", "Phage_Source": "S", "Host_ID": "h"},
+                                         {"Phage_ID": "b", "Phage_Source": "S", "Host_ID": "h"}]}
+        with patch.object(client, "_get", return_value=page):
+            with pytest.raises(RuntimeError, match="ignores OFFSET"):
+                list(client.get_phage_host_pairs_iterator(batch_size=2))
 
 
 class TestClose:

@@ -1,6 +1,6 @@
 # API Reference
 
-**Version: 0.6.0**
+The API reports the same version as the `pbi` package (`GET /` or `/openapi.json`).
 
 The PBI-Scope REST API provides a lightweight interface for querying the phage-host database without loading the full `pbi` package locally. It runs as a separate Docker service (`api`) and communicates with the same data volume as the analysis container.
 
@@ -55,9 +55,17 @@ client.close()
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/health` | Health check |
-| GET | `/stats` | Database statistics (row counts for all tables) |
+| GET | `/health` | Health check; `sequences_ready` and `indexes_loaded` say whether the sequence indexes have finished loading |
+| GET | `/stats` | Row counts (phages, proteins, hosts, associations) and indexed-sequence counts; `503` until the indexes are loaded |
 | GET | `/tables` | List all tables and views |
+
+!!! note "Startup"
+    The API answers within seconds of starting, but the sequence indexes load in the background —
+    on a full build the phage index takes about 15 seconds, the protein index about 17 minutes and
+    43 GB of RAM. Metadata, SQL, GFF3 and BLAST requests are served from the start. A request that
+    needs an index still loading (protein sequences, `/stats`) answers **`503` with a `Retry-After`
+    header** instead of waiting; `/health` reports `sequences_ready` and, per index,
+    `indexes_loaded`.
 
 ### Metadata Queries
 
@@ -65,18 +73,44 @@ client.close()
 |--------|----------|-------------|
 | GET | `/phage-metadata` | Phage metadata with optional WHERE clause |
 | GET | `/host-metadata` | Host metadata with optional WHERE clause |
-| GET | `/phage-host-metadata` | Combined phage-host metadata |
-| GET | `/phage-host-pairs` | Phage-host pair IDs |
+| GET | `/phage-host-metadata` | Combined phage-host metadata, with `Host_Evidence` / `Host_Method` |
+| GET | `/phage-host-pairs` | Phage-host pairs with sequences, metadata and `Host_Evidence` / `Host_Method` |
 | GET | `/protein-metadata` | Protein metadata |
+
+Both phage-host endpoints accept `host_evidence` (repeatable) to keep only pairs with that upstream
+host evidence — for example `?host_evidence=source_provided_unspecified&host_evidence=private_user_supplied`
+excludes BLAST and DeepHost predictions. An unknown value, or a database built without host
+provenance, is answered with `400` rather than an empty result. See
+[Host Resolution](../database/host-resolution.md#host-evidence-provenance).
 
 ### Sequence Retrieval
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/phage/{id}/sequence` | Single phage DNA sequence |
+| POST | `/phages` | Many phage sequences, as JSON records |
+| POST | `/proteins` | Many protein sequences, as JSON records |
+| POST | `/phages/fasta` | The same, as FASTA text |
+| POST | `/proteins/fasta` | The same, as FASTA text |
 | GET | `/phage/{id}/genome` | Phage genome (concat or list) |
 | GET | `/host/{id}/genome` | Host genome with contig options |
 | GET | `/host/{id}/genome-stats` | Host genome statistics |
+
+The four batch endpoints take **either** a `query` that selects the identifier column **or** a list of
+identifiers, plus an optional `limit` (a `query` that carries its own `LIMIT` is left alone):
+
+```bash
+curl -X POST http://localhost:8000/phages \
+     -H 'Content-Type: application/json' \
+     -d '{"query": "SELECT Phage_ID FROM fact_phages WHERE Source_DB = '"'"'RefSeq'"'"'", "limit": 10}'
+
+curl -X POST http://localhost:8000/phages/fasta \
+     -H 'Content-Type: application/json' \
+     -d '{"phage_ids": ["NC_000866.4", "NC_001416.1"]}'
+```
+
+`APIClient.get_phage_sequences` / `get_protein_sequences` take the query form; for an identifier list,
+post to the endpoint directly as above.
 
 ### GFF3 Annotations
 
@@ -100,6 +134,28 @@ client.close()
 Available databases: `phages`, `proteins`, `hosts`, `private`, `combined`. Available programs: `blastn`, `blastp`, `blastx`, `tblastn`, `tblastx` (database auto-selected when omitted). Searches return tabular hits as JSON records.
 
 Long searches should use `/blast/jobs` (async) rather than `/blast/search` (sync, 30-minute default timeout) so the caller is not blocked for the full search duration.
+
+### Private data over the API
+
+Private **metadata** are in the database, so private rows answer through `/query` and the metadata
+endpoints like any other. Private **sequences** do not: they stay in the private data directory and
+are never merged into the FASTA files, and the `api` service in `docker-compose.yml` mounts only the
+data volume (`pbi-data:/data:ro`). So `GET /phage/<private id>/sequence` answers `404` even though the
+phage is in the database — the `pbi` package inside the analysis container, which mounts
+`./private_data:/private-data:ro`, is the path that serves them.
+
+To serve private sequences over the API too, add to the `api` service what `analysis` already has:
+
+```yaml
+    volumes:
+      - ./private_data:/private-data:ro
+    environment:
+      - PBI_PRIVATE_DATA_DIR=/private-data
+```
+
+This is a deployment choice about how far private data should travel: the API is the shared surface.
+The BLAST `private` database is built from the same data but lives in the data volume, so searching it
+over HTTP works either way.
 
 ### SQL Queries
 
@@ -296,16 +352,36 @@ client.close()
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `where` | string | — | SQL WHERE clause (validated for safety) |
-| `limit` | int | 100 | Maximum rows returned |
+| `where` | string | — | SQL WHERE conditions, optionally followed by `ORDER BY … LIMIT … OFFSET …` (validated for safety) |
+| `limit` | int | 1000 | Maximum rows returned (1–100,000). It replaces a `LIMIT` written in `where` but keeps its `OFFSET`; when omitted, a `LIMIT` in `where` applies instead of the default |
+| `host_evidence` | string, repeatable | — | Phage–host endpoints only: keep pairs with these evidence values |
+
+**Paging.** Put a deterministic order and the offset in `where` and the page size in `limit`:
+`where=Source_DB = 'RefSeq' ORDER BY Phage_ID LIMIT 500 OFFSET 1000` (adding `limit=500` changes nothing). Without an
+`ORDER BY`, pages are not guaranteed to be disjoint.
+
+### `/phage-host-pairs`
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `host_contig_mode` | string | `concat` | `concat` (all contigs joined) or `first`; anything else is `400` |
+| `phage_contig_mode` | string | `first` | `first` or `concat` |
+
+The response carries `rows` (pairs returned), `requested` (pairs the query selected) and `skipped`
+(pairs left out because a sequence was missing). When paging, stop when `requested` is below the
+page size — a page can be short only because pairs were skipped.
+`APIClient.get_phage_host_pairs_iterator(batch_size=…)` does this for you, one request per batch.
 
 ### Genome Endpoints
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `mode` | string | `concat` | `concat` (single string), `list` (array), `dict` (contig→seq) |
-| `gap` | int | 100 | Ns between contigs in `concat` mode |
-| `order` | string | `length` | Contig sort: `length`, `name`, or `file` |
+| `mode` | string | `concat` | `concat` (single string), `first` (first contig), `list` (array), `dict` (contig→seq) |
+| `gap` | int | 0 | Number of `N` characters between contigs in `concat` mode |
+| `order` | string | `length_desc` | Contig order: `length_desc` (longest first, deterministic) or `file` (as stored) |
+
+An unknown identifier answers `404`, an invalid `mode` or `order` `400`, and a build without host
+genomes answers `503` on the host endpoints.
 
 ---
 

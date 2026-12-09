@@ -20,6 +20,33 @@
 reports_output: "/pipeline-logs/reports/"
 database_validation_report_output: "/pipeline-logs/reports/database_validation.html"
 
+# -------------------------------
+# Benchmarking (R1.2 / R2.3)
+# -------------------------------
+# Per-rule resource measurements written by Snakemake's `benchmark:` directive,
+# plus the whole-run sampler and reports produced by
+# workflow/scripts/benchmarking/. Measuring costs nothing when the pipeline is
+# not run under scripts/run_pipeline_benchmark.sh: the benchmark TSVs are
+# written on every run, the rest only when that driver is used.
+benchmarking:
+  benchmark_dir: "/pipeline-logs/benchmarks"
+  # Whole-run resource sampler
+  resource_samples_output: "/pipeline-logs/benchmarks/run_resource_samples.tsv"
+  sample_interval_seconds: 5.0
+  # Environment description and disk footprint
+  host_description_output: "/pipeline-logs/benchmarks/host_description.json"
+  disk_footprint_output: "/pipeline-logs/benchmarks/disk_footprint.json"
+  # Sequence-retrieval throughput comparison (pbi package vs REST API)
+  retrieval_benchmark_output: "/pipeline-logs/benchmarks/retrieval_throughput.json"
+  # Aggregated report for the manuscript supplement
+  summary_csv_output: "/pipeline-logs/benchmarks/benchmark_summary.csv"
+  summary_markdown_output: "/pipeline-logs/benchmarks/benchmark_summary.md"
+  # Directories whose size is reported in the disk footprint
+  footprint_paths:
+    - "/data/processed"
+    - "/data/intermediate"
+    - "/data/raw"
+
 # Database outputs
 duckdb_output: "/data/processed/databases/phage_database.duckdb"
 optimized_duckdb_output: "/data/processed/databases/phage_database_optimized.duckdb"
@@ -34,6 +61,41 @@ all_hosts_fasta: "/data/processed/sequences/all_hosts.fasta"
 # Intermediate metadata outputs
 intermediate_csv_output: "/data/intermediate/csv"
 merged_csv_output: "/data/intermediate/csv/merged/"
+
+# Host provenance
+# Record-level host-evidence provenance published by the PhageScope team, used to
+# tell computationally predicted host annotations (BLAST, DeepHost) apart from
+# source-provided ones. Attached to every phage-host association as
+# Host_Evidence / Host_Method; see docs/database/host-resolution.md.
+#
+#   source: vendored  (default) the reduced four-column snapshot shipped in
+#                     workflow/resources/host_provenance/ — no download, fully
+#                     reproducible. Matches on (accession, source) only.
+#   source: archive   download the full public package (pinned by SHA-256) and
+#                     additionally check every host string against the snapshot.
+#   source: off       build without provenance; evidence columns stay NULL.
+#
+# `table` overrides `source` with an explicit path to a table derived by
+# workflow/scripts/preprocessing/build_host_provenance_table.py.
+#
+# IMPORTANT: "source_provided_unspecified" does NOT mean experimentally
+# validated — the snapshot records no per-association experimental evidence.
+# The vendored snapshot is (c) the PhageScope authors, Apache-2.0; see
+# workflow/resources/host_provenance/NOTICE.
+host_provenance:
+  source: "vendored"
+  # Relative paths are resolved against the workflow/ directory.
+  vendored_table: "resources/host_provenance/phagescope_host_provenance_2026-12-02.parquet"
+  archive_url: "https://phagescope.deepomics.org/public-downloads/host-provenance/phagescope-host-provenance-2026-12-02.tar.gz"
+  archive_sha256: "24dfe9afdecff41c4cefe73781adb3f0340ae0fc696ac89f02bfc55ac8614ab0"
+  archive_dir: "/data/raw/host_provenance"
+  archive_table_output: "/data/intermediate/host_provenance/host_provenance_full.parquet"
+  table: ""
+  reconciliation_csv_output: "/pipeline-logs/csv/host_provenance_reconciliation.csv"
+  reconciliation_summary_output: "/pipeline-logs/csv/host_provenance_reconciliation.summary.json"
+  # Source labels the snapshot genuinely does not cover. Only for real gaps —
+  # never to paper over a missing alias in reconcile_host_provenance.py.
+  allow_absent_sources: []
 
 # Private-data ingestion and manifest outputs
 # The pipeline container mounts ./private_data at /private-data.

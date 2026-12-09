@@ -28,6 +28,16 @@ def _table_exists(conn, table_name: str) -> bool:
     )
 
 
+def _column_exists(conn, table_name: str, column_name: str) -> bool:
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM information_schema.columns "
+            "WHERE table_name = ? AND column_name = ? LIMIT 1",
+            [table_name, column_name],
+        ).fetchone()
+    )
+
+
 def _csv_header_columns(path: str) -> set[str]:
     if not path or not os.path.exists(path) or os.path.getsize(path) == 0:
         return set()
@@ -38,6 +48,192 @@ def _csv_header_columns(path: str) -> set[str]:
         return {str(name).strip() for name in header if str(name).strip()}
     except Exception:
         return set()
+
+
+
+def _create_host_provenance_table(conn, reconciliation_csv: str) -> int:
+    """Load the host-provenance reconciliation into ``dim_host_provenance``.
+
+    Keyed on ``(Phage_ID, Source_DB)``. Only rows whose
+    ``Provenance_Match_Status`` is ``matched`` carry evidence; every other status
+    is retained with empty evidence so that the absence is visible and auditable
+    rather than indistinguishable from a missing host.
+
+    Returns the row count, or 0 when no reconciliation is available.
+    """
+    conn.execute("DROP TABLE IF EXISTS dim_host_provenance")
+    if not reconciliation_csv or not os.path.exists(reconciliation_csv):
+        logging.info("⚠️  Skipping dim_host_provenance (no reconciliation available)")
+        return 0
+    try:
+        conn.execute(
+            """
+            CREATE TABLE dim_host_provenance AS
+            SELECT
+                Phage_ID,
+                Source_DB,
+                Host_Evidence,
+                Host_Method,
+                Experimental_Evidence_Status,
+                Provenance_Match_Status,
+                Provenance_Snapshot_Date
+            FROM read_csv(?, header=true, all_varchar=true,
+                          ignore_errors=true, null_padding=true)
+            WHERE Phage_ID IS NOT NULL
+            """,
+            [reconciliation_csv],
+        )
+        count = conn.execute("SELECT COUNT(*) FROM dim_host_provenance").fetchone()[0]
+        logging.info(f"✅ Created dim_host_provenance: {count:,} rows")
+        matched = conn.execute(
+            "SELECT COUNT(*) FROM dim_host_provenance "
+            "WHERE Provenance_Match_Status = 'matched'"
+        ).fetchone()[0]
+        if count:
+            logging.info(
+                "   matched %s/%s (%.2f%%)", f"{matched:,}", f"{count:,}",
+                100 * matched / count,
+            )
+        return count
+    except Exception as e:
+        logging.warning(f"⚠️  Could not create dim_host_provenance table: {e}")
+        conn.execute("DROP TABLE IF EXISTS dim_host_provenance")
+        return 0
+
+
+def _create_phage_host_associations_view(conn) -> None:
+    """(Re)create the ``phage_host_associations`` view.
+
+    Exposes ``(Phage_ID, Source_DB, Host_ID)``. ``Source_DB`` belongs to the key
+    because ``Phage_ID`` is not globally unique: IMGVR and MetaVR share
+    ``IMGVR_UViG_*`` identifiers, so a Phage_ID-only projection collapses two
+    distinct phages into one association — and those are precisely the records
+    whose upstream host evidence differs.
+
+    Also exposes ``Host_Evidence``, ``Host_Method`` and
+    ``Provenance_Match_Status`` so that predicted host annotations can be
+    filtered out of machine-learning datasets from the one view every consumer
+    already uses. The provenance join is a LEFT join: a phage with no provenance
+    row keeps its association with ``Host_Evidence`` NULL rather than
+    disappearing from every downstream query.
+
+    Private associations are labelled ``private_user_supplied`` — explicitly not
+    ``source_provided_unspecified``, since the user vouches for those pairs and
+    they are not part of the upstream snapshot.
+
+    Degrades to whichever of the public / private link tables exist, and to an
+    empty view carrying the full column list when neither does, so downstream
+    queries stay valid either way.
+    """
+    conn.execute("DROP VIEW IF EXISTS phage_host_associations")
+    if not _table_exists(conn, "dim_hosts"):
+        return
+
+    has_public_links = _table_exists(conn, "dim_phage_host_links")
+    has_private_links = _table_exists(conn, "private_phage_host_associations")
+    has_provenance = _table_exists(conn, "dim_host_provenance")
+
+    # Source_DB is part of the key: selecting Phage_ID alone collapsed the
+    # 22,720 IMGVR/MetaVR pairs sharing an IMGVR_UViG_* identifier into one row.
+    public_sql = """
+        SELECT DISTINCT
+            phl.Phage_ID,
+            phl.Source_DB,
+            h.Host_ID,
+            FALSE AS is_private
+        FROM dim_phage_host_links phl
+        JOIN dim_hosts h ON phl.Assembly_Accession = h.Assembly_Accession
+        WHERE phl.Phage_ID IS NOT NULL AND h.Host_ID IS NOT NULL
+    """
+    # A private row whose ``interaction`` denies an interaction (``no_infection``
+    # and friends, see pbi.private_data.NON_INTERACTION_LABELS) is a tested
+    # non-interaction, not an association: serving it here would hand it to
+    # every consumer as a positive pair and would also hide it from sampled
+    # negatives as a "known interaction". The pair stays in
+    # ``private_interactions`` with its label. A pair tested more than once
+    # survives if any of its rows asserts an interaction. Databases ingested
+    # before the flag existed have no such column and keep the old behaviour.
+    if _table_exists(conn, "private_phage_host_associations") and _column_exists(
+        conn, "private_phage_host_associations", "asserts_interaction"
+    ):
+        private_where = "WHERE asserts_interaction"
+    else:
+        private_where = ""
+    private_sql = f"""
+        SELECT DISTINCT
+            Phage_ID,
+            Source_DB,
+            Host_ID,
+            TRUE AS is_private
+        FROM private_phage_host_associations
+        {private_where}
+    """
+
+    if has_public_links and has_private_links:
+        base = f"{public_sql}\n        UNION\n{private_sql}"
+    elif has_public_links:
+        base = public_sql
+    elif has_private_links:
+        base = private_sql
+    else:
+        # Placeholder empty view keeps downstream queries stable when no
+        # associations exist; the column list must still match.
+        conn.execute("""
+        CREATE VIEW phage_host_associations AS
+        SELECT NULL::VARCHAR AS Phage_ID,
+               NULL::VARCHAR AS Source_DB,
+               NULL::VARCHAR AS Host_ID,
+               NULL::VARCHAR AS Host_Evidence,
+               NULL::VARCHAR AS Host_Method,
+               NULL::VARCHAR AS Provenance_Match_Status
+        WHERE FALSE
+        """)
+        logging.info("✅ Created phage_host_associations view (empty)")
+        return
+
+    if has_provenance:
+        evidence_sql = f"""
+        CREATE VIEW phage_host_associations AS
+        WITH base AS (
+{base}
+        )
+        SELECT
+            b.Phage_ID,
+            b.Source_DB,
+            b.Host_ID,
+            CASE WHEN b.is_private THEN 'private_user_supplied'
+                 ELSE p.Host_Evidence END AS Host_Evidence,
+            CASE WHEN b.is_private THEN 'user_supplied'
+                 ELSE p.Host_Method END AS Host_Method,
+            CASE WHEN b.is_private THEN 'not_applicable_private'
+                 ELSE p.Provenance_Match_Status END AS Provenance_Match_Status
+        FROM base b
+        LEFT JOIN dim_host_provenance p
+               ON p.Phage_ID = b.Phage_ID
+              AND p.Source_DB = b.Source_DB
+        """
+    else:
+        evidence_sql = f"""
+        CREATE VIEW phage_host_associations AS
+        WITH base AS (
+{base}
+        )
+        SELECT
+            Phage_ID,
+            Source_DB,
+            Host_ID,
+            CASE WHEN is_private THEN 'private_user_supplied' END AS Host_Evidence,
+            CASE WHEN is_private THEN 'user_supplied' END AS Host_Method,
+            CASE WHEN is_private THEN 'not_applicable_private' END
+                AS Provenance_Match_Status
+        FROM base
+        """
+
+    conn.execute(evidence_sql)
+    logging.info(
+        "✅ Created phage_host_associations view (public + private%s)",
+        " + provenance" if has_provenance else "",
+    )
 
 
 def _create_dataset_provenance_table(conn, manifest_csv_path: str):
@@ -103,6 +299,120 @@ def _create_pipeline_run_provenance_table(conn, run_csv_path: str):
         )
         """)
 
+def _normalize_source_type_labels(conn) -> dict:
+    """Restrict every ``source_type`` column to ``'public'`` or ``'private'``.
+
+    Older builds labelled public dimension rows ``'phagescope'`` while
+    ``fact_phages`` used ``'public'``, so a filter written against one table
+    silently matched nothing in another. Anything that is not ``'private'`` is
+    public. Returns ``{table: rows_changed}`` for tables that needed changes.
+    """
+    tables = [
+        row[0]
+        for row in conn.execute(
+            """
+            SELECT c.table_name
+            FROM information_schema.columns c
+            JOIN information_schema.tables t USING (table_schema, table_name)
+            WHERE c.column_name = 'source_type' AND t.table_type = 'BASE TABLE'
+            ORDER BY c.table_name
+            """
+        ).fetchall()
+    ]
+    changed = {}
+    for table in tables:
+        n = conn.execute(
+            f"""
+            SELECT COUNT(*) FROM "{table}"
+            WHERE source_type IS NULL OR source_type NOT IN ('public', 'private')
+            """
+        ).fetchone()[0]
+        if n:
+            conn.execute(
+                f"""
+                UPDATE "{table}"
+                SET source_type = CASE
+                    WHEN lower(trim(COALESCE(source_type, ''))) = 'private' THEN 'private'
+                    ELSE 'public'
+                END
+                WHERE source_type IS NULL OR source_type NOT IN ('public', 'private')
+                """
+            )
+            changed[table] = n
+    return changed
+
+
+def _code_identity() -> tuple:
+    """``(pbi_version, git_commit)`` of the code building the database.
+
+    Resolved by the same functions that stamp ``pipeline_run_provenance``
+    (environment / build argument first, then package metadata or git), so the
+    two records can only differ when the code actually differs.
+    """
+    try:
+        import importlib.util
+
+        path = REPO_ROOT / "workflow" / "scripts" / "preprocessing" / "build_public_data_provenance_manifest.py"
+        spec = importlib.util.spec_from_file_location("_pbi_run_provenance", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module._safe_pbi_version(), module._safe_git_commit()
+    except Exception as exc:  # pragma: no cover - defensive
+        logging.warning("⚠️  Could not load the code-identity resolver (%s); using the environment only", exc)
+        return (os.environ.get("PBI_VERSION") or "").strip(), (os.environ.get("PBI_GIT_COMMIT") or "").strip()
+
+
+def _create_database_build_provenance_table(conn, host_provenance_summary_json: str = "", built_at=None) -> dict:
+    """Stamp the database with the identity of the build that wrote it.
+
+    ``pipeline_run_provenance`` describes the last *full* run (downloads,
+    host resolution, sequences). Snakemake reruns only what changed, so a
+    database-only rebuild by newer code would otherwise carry the old run's
+    commit. This one-row table records the database build itself and the run
+    whose inputs it used.
+    """
+    from datetime import datetime, timezone
+
+    pbi_version, git_commit = _code_identity()
+    built_at = built_at or datetime.now(timezone.utc)
+    run_ts = ""
+    if _table_exists(conn, "pipeline_run_provenance"):
+        row = conn.execute("SELECT max(pipeline_run_timestamp) FROM pipeline_run_provenance").fetchone()
+        run_ts = (row[0] or "") if row else ""
+    summary = {}
+    if host_provenance_summary_json and os.path.exists(host_provenance_summary_json):
+        try:
+            with open(host_provenance_summary_json, encoding="utf-8") as handle:
+                summary = json.load(handle)
+        except Exception as exc:
+            logging.warning("⚠️  Could not read host-provenance summary %s: %s", host_provenance_summary_json, exc)
+    record = {
+        "database_build_timestamp": built_at.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+        "pbi_version": pbi_version,
+        "git_commit": git_commit,
+        "pipeline_run_timestamp": run_ts,
+        "host_provenance_profile": str(summary.get("provenance_profile") or ("off" if not summary else "")),
+        "host_provenance_snapshot_date": ",".join(summary.get("snapshot_dates") or []),
+        "host_provenance_upstream_sha256": str(summary.get("provenance_upstream_sha256") or ""),
+        "duckdb_version": duckdb.__version__,
+        "python_version": sys.version.split()[0],
+    }
+    for key in ("pbi_version", "git_commit"):
+        if not record[key]:
+            logging.warning("⚠️  database_build_provenance.%s is empty: the database cannot be tied to a code revision", key)
+    conn.execute("DROP TABLE IF EXISTS database_build_provenance")
+    conn.execute(
+        "CREATE TABLE database_build_provenance ("
+        + ", ".join(f"{name} VARCHAR" for name in record)
+        + ")"
+    )
+    conn.execute(
+        f"INSERT INTO database_build_provenance VALUES ({', '.join('?' for _ in record)})",
+        list(record.values()),
+    )
+    return record
+
+
 def create_star_schema_duckdb():
     """Create DuckDB with star schema from PhageScope data"""
     
@@ -132,6 +442,15 @@ def create_star_schema_duckdb():
         "pipeline_run_provenance",
         provenance_cfg.get("pipeline_run_provenance_csv_output", ""),
     )
+    # Host provenance is optional: the snapshot is distributed separately from
+    # the bulk downloads, so a build without it must succeed unchanged.
+    host_provenance_cfg = snakemake.config.get("host_provenance", {}) or {}
+    host_provenance_csv = snakemake.input.get(
+        "host_provenance",
+        host_provenance_cfg.get("reconciliation_csv_output", ""),
+    )
+    if isinstance(host_provenance_csv, (list, tuple)):
+        host_provenance_csv = host_provenance_csv[0] if host_provenance_csv else ""
     host_count = 0
     dataset_provenance_count = 0
     pipeline_run_provenance_count = 0
@@ -218,7 +537,7 @@ def create_star_schema_duckdb():
         TRY_CAST(NULLIF(Reduced_coefficient, '-') AS DOUBLE) as Reduced_coefficient,
         TRY_CAST(NULLIF(Oxidized_coefficient, '-') AS DOUBLE) as Oxidized_coefficient,
         Source_DB,
-        'phagescope' as source_type
+        'public' as source_type
     FROM read_csv('{protein_data}', 
                   header=true, 
                   all_varchar=true, 
@@ -243,7 +562,7 @@ def create_star_schema_duckdb():
         Sense,
         Loc,
         Source_DB,
-        'phagescope' as source_type
+        'public' as source_type
     FROM read_csv('{terminator_data}', 
                   header=true, 
                   all_varchar=true, 
@@ -264,7 +583,7 @@ def create_star_schema_duckdb():
         Protein_ID,
         Source,
         Source_DB,
-        'phagescope' as source_type
+        'public' as source_type
     FROM read_csv_auto('{anti_crispr_data}')
     WHERE Phage_ID IS NOT NULL
     """)
@@ -282,7 +601,7 @@ def create_star_schema_duckdb():
         Protein_ID,
         Aligned_Protein_in_VFDB as aligned_protein_vfdb,
         Source_DB,
-        'phagescope' as source_type
+        'public' as source_type
     FROM read_csv_auto('{virulent_factor_data}')
     WHERE Phage_ID IS NOT NULL
     """)
@@ -317,7 +636,7 @@ def create_star_schema_duckdb():
         TRY_CAST(NULLIF(Outsidestart, '-') AS INTEGER) as outside_start,
         TRY_CAST(NULLIF(Outsideend, '-') AS INTEGER) as outside_end,
         Source_DB,
-        'phagescope' as source_type
+        'public' as source_type
     FROM read_csv('{transmembrane_data}',
                   header=true,
                   all_varchar=true,
@@ -347,7 +666,7 @@ def create_star_schema_duckdb():
         Permuted as permuted,
         Sequence as sequence,
         Source_DB,
-        'phagescope' as source_type
+        'public' as source_type
     FROM read_csv('{trna_tmrna_data}',
                   header=true,
                   all_varchar=true,
@@ -369,7 +688,7 @@ def create_star_schema_duckdb():
         Protein_ID,
         Aligned_Protein_in_CARD as aligned_protein_card,
         Source_DB,
-        'phagescope' as source_type
+        'public' as source_type
     FROM read_csv_auto('{antimicrobial_resistance_data}')
     WHERE Phage_ID IS NOT NULL
     """)
@@ -407,7 +726,7 @@ def create_star_schema_duckdb():
         "CRISPR_found_in_DB (if sequence IDs are similar)" as crispr_found_in_db,
         TRY_CAST(NULLIF(Evidence_Level, '-') AS INTEGER) as evidence_level,
         Source_DB,
-        'phagescope' as source_type
+        'public' as source_type
     FROM read_csv('{crispr_array_data}',
                   header=true,
                   all_varchar=true,
@@ -440,7 +759,7 @@ def create_star_schema_duckdb():
                 RefSeq_Category,
                 Download_Date,
                 Source,
-                'phagescope' as source_type
+                'public' as source_type
             FROM read_csv('{host_metadata_path}',
                           header=true,
                           all_varchar=true,
@@ -503,10 +822,19 @@ def create_star_schema_duckdb():
     if phage_host_links_path and os.path.exists(phage_host_links_path):
         logging.info("Creating dim_phage_host_links table")
         try:
+            # Phage_ID is not globally unique (IMGVR and MetaVR share
+            # IMGVR_UViG_* identifiers), so Source_DB is part of the key.
+            # Link CSVs written before the column was threaded through do not
+            # carry it; select a constant so those remain loadable.
+            _link_cols = _csv_header_columns(phage_host_links_path)
+            source_db_expr = (
+                "Source_DB" if "Source_DB" in _link_cols else "'' AS Source_DB"
+            )
             conn.execute(f"""
             CREATE TABLE dim_phage_host_links AS
             SELECT
                 Phage_ID,
+                {source_db_expr},
                 Host_Species,
                 Host_Full_Name,
                 Assembly_Accession,
@@ -695,6 +1023,7 @@ def create_star_schema_duckdb():
     # Indexes for phage-host links table (if it exists)
     if phage_host_links_count > 0:
         conn.execute("CREATE INDEX idx_phage_host_phage ON dim_phage_host_links(Phage_ID)")
+        conn.execute("CREATE INDEX idx_phage_host_source ON dim_phage_host_links(Source_DB)")
         conn.execute("CREATE INDEX idx_phage_host_assembly ON dim_phage_host_links(Assembly_Accession)")
 
     if _table_exists(conn, "dataset_provenance") and dataset_provenance_count > 0:
@@ -929,51 +1258,33 @@ def create_star_schema_duckdb():
         ORDER BY Species_Name
         """)
 
-    conn.execute("DROP VIEW IF EXISTS phage_host_associations")
-    if _table_exists(conn, "dim_hosts"):
-        has_public_links = _table_exists(conn, "dim_phage_host_links")
-        has_private_links = _table_exists(conn, "private_phage_host_associations")
-        if has_public_links and has_private_links:
-            conn.execute("""
-            CREATE VIEW phage_host_associations AS
-            SELECT DISTINCT
-                phl.Phage_ID,
-                h.Host_ID
-            FROM dim_phage_host_links phl
-            JOIN dim_hosts h ON phl.Assembly_Accession = h.Assembly_Accession
-            WHERE phl.Phage_ID IS NOT NULL AND h.Host_ID IS NOT NULL
-            UNION
-            SELECT DISTINCT
-                Phage_ID,
-                Host_ID
-            FROM private_phage_host_associations
-            """)
-        elif has_public_links:
-            conn.execute("""
-            CREATE VIEW phage_host_associations AS
-            SELECT DISTINCT
-                phl.Phage_ID,
-                h.Host_ID
-            FROM dim_phage_host_links phl
-            JOIN dim_hosts h ON phl.Assembly_Accession = h.Assembly_Accession
-            WHERE phl.Phage_ID IS NOT NULL AND h.Host_ID IS NOT NULL
-            """)
-        elif has_private_links:
-            conn.execute("""
-            CREATE VIEW phage_host_associations AS
-            SELECT DISTINCT
-                Phage_ID,
-                Host_ID
-            FROM private_phage_host_associations
-            """)
-        else:
-            conn.execute("""
-            CREATE VIEW phage_host_associations AS
-            SELECT NULL::VARCHAR AS Phage_ID, NULL::VARCHAR AS Host_ID
-            WHERE FALSE
-            """)
-            # Placeholder empty view keeps downstream queries stable when no associations exist.
-        logging.info("✅ Created phage_host_associations view (public + private)")
+    # Provenance must exist before the view, which LEFT JOINs it.
+    host_provenance_count = _create_host_provenance_table(conn, host_provenance_csv)
+    if host_provenance_count:
+        conn.execute(
+            "CREATE INDEX idx_host_prov_key ON dim_host_provenance(Phage_ID, Source_DB)"
+        )
+        conn.execute(
+            "CREATE INDEX idx_host_prov_evidence ON dim_host_provenance(Host_Evidence)"
+        )
+
+    _create_phage_host_associations_view(conn)
+
+    relabelled = _normalize_source_type_labels(conn)
+    for table, n in relabelled.items():
+        logging.info(f"   source_type normalised to public/private in {table}: {n:,} rows")
+
+    # Only describe the host-provenance snapshot when this build loaded one: a summary left on disk by an
+    # earlier build must not be credited to a build that ran with provenance off.
+    build_record = _create_database_build_provenance_table(
+        conn,
+        str(host_provenance_cfg.get("reconciliation_summary_output", "") or "") if host_provenance_count else "",
+    )
+    logging.info(
+        "✅ Stamped database_build_provenance: pbi %s, commit %s",
+        build_record["pbi_version"] or "?",
+        (build_record["git_commit"] or "?")[:12],
+    )
 
     conn.close()
     

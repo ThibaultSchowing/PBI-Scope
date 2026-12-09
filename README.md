@@ -30,7 +30,7 @@ PBI-Scope builds a unified data product from:
 - Optional private datasets from `private_data/` (validated and merged by source)
 - Host genomes resolved from NCBI RefSeq
 
-> **Note**: PBI-Scope is dependent on PhageScope as its primary data source. Regarding data such as Host range or lifestyle, part of the data were predicted using various tools (e.g. DeepHost). Refer to [the publication](https://academic.oup.com/nar/article/52/D1/D756/7334092) for more information.
+> **Note**: PBI-Scope is dependent on PhageScope as its primary data source. Regarding data such as Host range or lifestyle, part of the data were predicted using various tools (e.g. DeepHost). Refer to [the publication](https://academic.oup.com/nar/article/52/D1/D756/7334092) for more information. With the default configuration, each host annotation carries the PhageScope provenance label (`Host_Evidence`: predicted, source-provided or missing), so predictions can be filtered out — see [Host Resolution](https://thibaultschowing.github.io/PBI-Scope/database/host-resolution/#host-evidence-provenance).
 
 Outputs are stored in a shared Docker volume and exposed through:
 
@@ -56,7 +56,8 @@ Direct entry points:
 
 - **Home**: https://thibaultschowing.github.io/PBI-Scope/
 - **Installation**: https://thibaultschowing.github.io/PBI-Scope/guides/installation/
-- **Story (one-read walkthrough)**: https://thibaultschowing.github.io/PBI-Scope/guides/storytelling/
+- **How it works**: https://thibaultschowing.github.io/PBI-Scope/guides/how-it-works/
+- **Notebooks (which one answers your question)**: https://thibaultschowing.github.io/PBI-Scope/notebooks/
 - **Private data handling**: https://thibaultschowing.github.io/PBI-Scope/guides/private-data-ingestion/
 - **Analysis container**: https://thibaultschowing.github.io/PBI-Scope/guides/analysis-guide/
 
@@ -64,7 +65,15 @@ Direct entry points:
 
 ## 🚀 Quick Start
 
-**It is as simple as this!** Only these few commands can get you started provided you have docker and docker compose installed and ~12 hours of building time. 
+**It is as simple as this!** Only these few commands can get you started provided you have docker and docker compose installed and ~12 hours of building time.
+
+**What you need to build it yourself** (measured on a full build — see
+[Requirements](https://thibaultschowing.github.io/PBI-Scope/guides/installation/#requirements)):
+2 processor cores, **64 GB of RAM**, **420 GB of free disk space** during the build and **280 GB
+kept** afterwards (146 GB without the local BLAST databases), ~55 GB downloaded, and about 17
+unattended hours — most of it waiting on NCBI, so a free NCBI API key helps far more than extra
+cores. **Using** a finished database is much lighter: 0.7 GB of RAM for metadata queries, 1.4 GB
+with phage sequences.
 
 ```bash
 git clone https://github.com/ThibaultSchowing/PBI-Scope.git
@@ -172,3 +181,7 @@ See also [`CITATION.cff`](CITATION.cff).
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+Exception: `workflow/resources/host_provenance/` contains a reduced copy of the PhageScope
+host-provenance snapshot (2 December 2026), © the PhageScope authors, redistributed with their
+permission under the Apache License 2.0 — see the `LICENSE` and `NOTICE` files in that directory, and the top-level [NOTICE](NOTICE).
