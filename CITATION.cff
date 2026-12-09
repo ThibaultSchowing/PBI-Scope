@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 type: software
-title: "Phage Bacteria Interaction pipeline"
+title: "PBI-Scope: Dockerized Phage Bacteria Interactions toolkit based on PhageScope"
 version: 0.8.0
 date-released: 2026-12-09
 authors:
