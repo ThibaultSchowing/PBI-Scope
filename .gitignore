@@ -148,6 +148,7 @@ profile_default/
 ipython_config.py
 
 
+notebooks/.bash_history
 notebooks/.config/
 notebooks/.jupyter/
 notebooks/.local/
