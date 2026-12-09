@@ -78,7 +78,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#pipeline-logs-reference" class="md-skip">
+        <a href="#pipeline-logs" class="md-skip">
           Skip to content
         </a>
       
@@ -272,7 +272,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="../analysis-guide/" class="md-tabs__link">
+        <a href="../pbi-package/" class="md-tabs__link">
           
   
   
@@ -523,14 +523,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../storytelling/" class="md-nav__link">
+      <a href="../how-it-works/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Story (One Read)
+    How It Works
   
 
     
@@ -551,14 +551,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../how-it-works/" class="md-nav__link">
+      <a href="../../notebooks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    How It Works
+    Notebooks
   
 
     
@@ -643,6 +643,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../pbi-package/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PBI Package
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../machine-learning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Machine-Learning Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../analysis-guide/" class="md-nav__link">
         
   
@@ -679,62 +735,6 @@
     
   
     Building Custom Containers
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../pbi-package/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    PBI Package
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../machine-learning/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Machine Learning
   
 
     
@@ -1519,6 +1519,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../developer/benchmarking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../developer/ai-workflow/" class="md-nav__link">
         
   
@@ -1962,7 +1990,7 @@
   
 
 
-<h1 id="pipeline-logs-reference">Pipeline Logs Reference<a class="headerlink" href="#pipeline-logs-reference" title="Permanent link">&para;</a></h1>
+<h1 id="pipeline-logs">Pipeline logs<a class="headerlink" href="#pipeline-logs" title="Permanent link">&para;</a></h1>
 <p>All files produced by the PBI-Scope pipeline that are useful for monitoring and post-run analysis are written under <strong><code>pipeline_logs/</code></strong> (bind-mounted from <code>./pipeline_logs</code> in the repository root to <code>/pipeline-logs</code> inside the container).</p>
 <p>The directory is organised into three sub-directories:</p>
 <table>
@@ -1987,6 +2015,18 @@
 </tr>
 </tbody>
 </table>
+<div class="admonition tip">
+<p class="admonition-title">Let notebook 00 read them for you</p>
+<p><a href="https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/00_pipeline_logs.ipynb"><code>00_pipeline_logs</code></a>
+parses these files, cross-checks the numbers different steps report, and flags disagreements.
+The <a href="#quick-reference-table">quick-reference table</a> at the end lists every file and the rule
+that writes it.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Back up <code>pipeline_logs/</code> before re-running the pipeline</p>
+<p>Snakemake deletes a rule's outputs before running it again, so a rebuild replaces the previous
+run's logs, reports and CSVs.</p>
+</div>
 <blockquote>
 <p><strong>Local runs (without Docker)</strong> — the <code>PBI_LOGS_DIR</code> environment variable controls where these files land.  When unset, the Snakefile falls back to the value of <code>PBI_DATA_DIR</code> (default: <code>data/</code>), so the same relative paths appear under <code>data/</code> instead of <code>pipeline_logs/</code>.</p>
 </blockquote>
@@ -2271,7 +2311,13 @@
 <hr />
 <h3 id="phage_host_linkscsv"><code>phage_host_links.csv</code><a class="headerlink" href="#phage_host_linkscsv" title="Permanent link">&para;</a></h3>
 <p><strong>Config key</strong>: <code>phage_host_links_output</code></p>
-<p>Flat mapping of phage → assembly accession links.  One row per unique <code>(Phage_ID, Assembly_Accession)</code> pair.  This is the authoritative table loaded into DuckDB to build the phage–host relationship.</p>
+<p>Flat mapping of phage → assembly accession links.  One row per unique <code>(Phage_ID, Source_DB, Assembly_Accession)</code> triple.  This is the authoritative table loaded into DuckDB to build the phage–host relationship.</p>
+<div class="admonition note">
+<p class="admonition-title"><code>Source_DB</code> is part of the key</p>
+<p><code>Phage_ID</code> is not globally unique — IMGVR and MetaVR share <code>IMGVR_UViG_*</code> identifiers — so the
+source database is part of the key here and in <code>dim_phage_host_links</code> / <code>phage_host_associations</code>.
+Deduplicating on <code>Phage_ID</code> alone merges two distinct phages.</p>
+</div>
 <p>Key columns:</p>
 <table>
 <thead>
@@ -2283,7 +2329,11 @@
 <tbody>
 <tr>
 <td><code>Phage_ID</code></td>
-<td>Phage identifier</td>
+<td>Phage identifier (not globally unique on its own)</td>
+</tr>
+<tr>
+<td><code>Source_DB</code></td>
+<td>Source database; completes the composite key</td>
 </tr>
 <tr>
 <td><code>Assembly_Accession</code></td>
@@ -2302,7 +2352,7 @@
 <hr />
 <h3 id="phage_host_candidatescsv"><code>phage_host_candidates.csv</code><a class="headerlink" href="#phage_host_candidatescsv" title="Permanent link">&para;</a></h3>
 <p><strong>Config key</strong>: <code>phage_host_candidates_output</code></p>
-<p>Lossless, auditable record of every host token parsed from the phage metadata.  One row per <code>(Phage_ID, token)</code> pair — this is the input to the resolution step.</p>
+<p>Lossless, auditable record of every host token parsed from the phage metadata.  One row per <code>(Phage_ID, Source_DB, token)</code> triple — this is the input to the resolution step.</p>
 <p>Key columns:</p>
 <table>
 <thead>
@@ -2374,7 +2424,7 @@
 </tr>
 <tr>
 <td><code>Ambiguous</code></td>
-<td><code>True</code> when multiple equally-plausible hits exist</td>
+<td>reserved; currently always <code>False</code> — see the note below</td>
 </tr>
 </tbody>
 </table>
@@ -2383,19 +2433,22 @@
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
 <a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="c1"># Resolution source distribution</span>
 <a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="nb">print</span><span class="p">(</span><span class="n">assemblies</span><span class="p">[</span><span class="s2">"Resolution_Source"</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">())</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="c1"># Ambiguous resolutions</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="nb">print</span><span class="p">(</span><span class="n">assemblies</span><span class="p">[</span><span class="n">assemblies</span><span class="p">[</span><span class="s2">"Ambiguous"</span><span class="p">]</span> <span class="o">==</span> <span class="kc">True</span><span class="p">][[</span><span class="s2">"Phage_ID"</span><span class="p">,</span> <span class="s2">"Host_Token"</span><span class="p">,</span> <span class="s2">"Ambiguity_Reason"</span><span class="p">]])</span>
 </code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">Ambiguity is not detected yet</p>
+<p>Each host token is resolved to its single best-ranked assembly, so <code>Ambiguous</code> is never set and
+discarded alternatives are not kept. The "Name is ambiguous (multiple taxa)" lines in
+<code>host_download.log</code> are part of a generic list of possible causes printed when <em>no</em> assembly is
+found — they do not report a detected ambiguity. <code>Confidence</code> measures how the host string was
+parsed, not how good the evidence for the host is; for that, use <code>Host_Evidence</code>
+(<a href="../../database/host-resolution/#host-evidence-provenance">Host Resolution</a>).</p>
+</div>
 <hr />
 <h3 id="host_token_resolution_cachejson"><code>host_token_resolution_cache.json</code><a class="headerlink" href="#host_token_resolution_cachejson" title="Permanent link">&para;</a></h3>
 <p><strong>Config key</strong>: <code>host_resolution_cache_output</code></p>
 <p>Persistent JSON cache mapping host tokens to their resolved NCBI assembly accessions.  Reused across reruns when <code>reuse_host_resolution_cache: true</code> (the default), so expensive NCBI taxonomy/assembly lookups are not repeated for tokens that have already been resolved.</p>
-<p>To force a full re-resolution pass (ignoring this cache):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>snakemake<span class="w"> </span>--cores<span class="w"> </span><span class="m">4</span><span class="w"> </span>--use-conda<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span>--forcerun<span class="w"> </span>download_host_genomes<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span>--config<span class="w"> </span><span class="nv">reuse_host_resolution_cache</span><span class="o">=</span><span class="nb">false</span>
-</code></pre></div>
+<p>A cache file older than 120 days is ignored and every token is resolved again. To force that
+sooner, delete the file or see <a href="../../reference/commands/#running-the-pipeline">Command reference</a>.</p>
 <p>The cache is a plain JSON object and can be inspected or edited manually if needed.</p>
 <hr />
 <h3 id="public_data_manifestjson-and-public_data_manifestcsv"><code>public_data_manifest.json</code> and <code>public_data_manifest.csv</code><a class="headerlink" href="#public_data_manifestjson-and-public_data_manifestcsv" title="Permanent link">&para;</a></h3>
@@ -2419,6 +2472,36 @@
 <li><code>public_data_provenance.pipeline_run_provenance_csv_output</code></li>
 </ul>
 <p>Run-level provenance snapshot that captures pinned provider metadata for the pipeline run (<code>provider_release</code>, <code>provider_snapshot_date</code>, <code>provider_schema_profile</code>, <code>git_commit</code>, <code>pbi_version</code>).</p>
+<div class="admonition tip">
+<p class="admonition-title">Stamping the code revision</p>
+<p>The pipeline image contains no <code>.git</code> directory, so <code>git rev-parse</code> cannot run inside the
+container. Export the two variables before building to get a fully traceable data product:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">PBI_GIT_COMMIT</span><span class="o">=</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span>HEAD<span class="k">)</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">PBI_VERSION</span><span class="o">=</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^__version__ *= *"\(.*\)"/\1/p'</span><span class="w"> </span>src/pbi/__init__.py<span class="k">)</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>docker<span class="w"> </span>compose<span class="w"> </span>build<span class="w"> </span>pipeline
+</code></pre></div>
+<p>Both are passed through as build arguments and baked into the image. Left unset at build
+time, <code>pbi_version</code> falls back to parsing <code>src/pbi/__init__.py</code> and <code>git_commit</code> is written
+empty, with a warning in the <code>build_public_data_provenance_manifest</code> log.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Partial rebuilds: <code>database_build_provenance</code></p>
+<p><code>pipeline_run_provenance</code> describes the last <strong>full</strong> run. Snakemake reruns only what changed,
+so a database-only rebuild by newer code keeps that run's record. <code>create_duckdb</code> therefore
+also writes a one-row <code>database_build_provenance</code> table: <code>database_build_timestamp</code>,
+<code>pbi_version</code>, <code>git_commit</code> (resolved exactly as above), the <code>pipeline_run_timestamp</code> of the run
+whose inputs it used, the host-provenance profile, snapshot date and upstream checksum, and the
+DuckDB and Python versions. The validation report shows both records and flags a partial
+rebuild when their commits differ.</p>
+<p>To re-stamp a run without rebuilding, pass the variable <strong>explicitly</strong> on the run:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-e<span class="w"> </span><span class="nv">PBI_GIT_COMMIT</span><span class="o">=</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span>HEAD<span class="k">)</span><span class="w"> </span>pipeline
+</code></pre></div>
+<p><code>docker-compose.yml</code> deliberately does <strong>not</strong> list these two under <code>environment:</code>. Both
+spellings blank them: <code>PBI_VERSION=${PBI_VERSION:-}</code> always resolves to <code>""</code>, and a valueless
+<code>- PBI_VERSION</code> also yields <code>""</code> when the variable is unset on the host (Compose v2 /
+Docker 29). Either way the empty value shadows what was baked into the image, and the run
+records no revision — which is the whole point of these fields.</p>
+</div>
 <hr />
 <h3 id="private_manifestjson"><code>private_manifest.json</code><a class="headerlink" href="#private_manifestjson" title="Permanent link">&para;</a></h3>
 <p><strong>Config key</strong>: <code>private_manifest_output</code></p>

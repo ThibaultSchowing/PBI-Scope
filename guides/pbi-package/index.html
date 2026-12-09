@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://ThibaultSchowing.github.io/PBI-Scope/guides/pbi-package/">
       
       
-        <link rel="prev" href="../custom-containers/">
+        <link rel="prev" href="../../notebooks/">
       
       
         <link rel="next" href="../machine-learning/">
@@ -272,7 +272,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="../analysis-guide/" class="md-tabs__link">
+        <a href="./" class="md-tabs__link">
           
   
   
@@ -523,14 +523,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../storytelling/" class="md-nav__link">
+      <a href="../how-it-works/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Story (One Read)
+    How It Works
   
 
     
@@ -551,14 +551,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../how-it-works/" class="md-nav__link">
+      <a href="../../notebooks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    How It Works
+    Notebooks
   
 
     
@@ -635,62 +635,6 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../analysis-guide/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Analysis Container
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../custom-containers/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Building Custom Containers
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
             
               
                 
@@ -880,6 +824,17 @@
     <span class="md-ellipsis">
       
         Combined Phage-Host Metadata
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#filtering-by-host-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Filtering by host evidence
       
     </span>
   </a>
@@ -1113,7 +1068,63 @@
   <span class="md-ellipsis">
     
   
-    Machine Learning
+    Machine-Learning Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../analysis-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Analysis Container
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../custom-containers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building Custom Containers
   
 
     
@@ -1536,6 +1547,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../developer/benchmarking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../developer/ai-workflow/" class="md-nav__link">
         
   
@@ -1766,6 +1805,17 @@
     <span class="md-ellipsis">
       
         Combined Phage-Host Metadata
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#filtering-by-host-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Filtering by host evidence
       
     </span>
   </a>
@@ -2011,10 +2061,14 @@
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="c1"># Connect to database (automatically uses correct paths in Docker)</span>
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">retriever</span> <span class="o">=</span> <span class="n">quick_connect</span><span class="p">()</span>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="c1"># Get database statistics</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="n">stats</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_stats</span><span class="p">()</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Total phages: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'database'</span><span class="p">][</span><span class="s1">'phages'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="c1"># Metadata queries only touch DuckDB: fast, and little memory</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="n">refseq</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_metadata</span><span class="p">(</span><span class="s2">"Source_DB = 'RefSeq'"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span>
 </code></pre></div>
+<p>Nothing heavy happens until you ask for sequences: the phage index (~1.4 GB of RAM, about a minute)
+and the protein index (~43 GB, about 17 minutes) are loaded the first time a method needs them, and
+then kept. Measured costs are in <a href="../installation/#to-use-a-database-somebody-else-built">Installation → Requirements</a>.
+See notebook <a href="https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/02_sequence_retrieval.ipynb"><code>02_sequence_retrieval</code></a>
+for every method below run on a real build.</p>
 <h2 id="core-classes">Core Classes<a class="headerlink" href="#core-classes" title="Permanent link">&para;</a></h2>
 <h3 id="sequenceretriever">SequenceRetriever<a class="headerlink" href="#sequenceretriever" title="Permanent link">&para;</a></h3>
 <p>The main class for interacting with the database and retrieving sequences.</p>
@@ -2043,7 +2097,7 @@
 <a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="p">)</span>
 </code></pre></div>
 <h3 id="blastsearcher">BlastSearcher<a class="headerlink" href="#blastsearcher" title="Permanent link">&para;</a></h3>
-<p>For sequence similarity search against the pre-built BLAST databases (<code>phages</code>, <code>proteins</code>, <code>hosts</code>, <code>private</code>, <code>combined</code>). Databases are built by the pipeline (see <a href="../how-it-works/#pipeline-stages">How It Works</a>) — searches fail if they have not been built yet.</p>
+<p>For sequence similarity search against the pre-built BLAST databases (<code>phages</code>, <code>proteins</code>, <code>hosts</code>, <code>private</code>, <code>combined</code>). Databases are built by the pipeline (see <a href="../how-it-works/#what-the-pipeline-does">How It Works</a>) — searches fail if they have not been built yet.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pbi</span><span class="w"> </span><span class="kn">import</span> <span class="n">BlastSearcher</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">searcher</span> <span class="o">=</span> <span class="n">BlastSearcher</span><span class="p">()</span>  <span class="c1"># auto-detects the BLAST database directory</span>
@@ -2056,6 +2110,17 @@
 <a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="n">hits</span> <span class="o">=</span> <span class="n">searcher</span><span class="o">.</span><span class="n">search_sequence</span><span class="p">(</span><span class="s2">"ATGCGTTTACG..."</span><span class="p">,</span> <span class="n">program</span><span class="o">=</span><span class="s2">"blastn"</span><span class="p">,</span> <span class="n">db</span><span class="o">=</span><span class="s2">"phages"</span><span class="p">)</span>
 <a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="nb">print</span><span class="p">(</span><span class="n">hits</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
 </code></pre></div>
+<p>Two things to know about the hit table:</p>
+<ul>
+<li><strong>Subject identifiers come from the first token of the FASTA header.</strong> Phage databases are headed
+  <code>&gt;Phage_ID Source_DB</code>, so <code>sseqid</code> is the <code>Phage_ID</code> — but it is not unique across sources, so
+  resolve a hit by joining <code>(Phage_ID, Source_DB)</code>. The protein database is headed
+  <code>&gt;Phage_ID Protein_ID Source_DB</code>, so protein hits are labelled with the <strong>phage</strong> identifier;
+  trace a protein hit through <code>dim_proteins</code> using the alignment coordinates.</li>
+<li><code>search_and_annotate()</code> adds a <code>source_db</code> column <strong>guessed</strong> from the subject identifier, not
+  looked up: an accession with no source name in it reads <code>Unknown</code>, and the accessions IMG/VR and
+  MetaVR share always read <code>IMGVR</code>.</li>
+</ul>
 <p>See notebook <code>09_blast_search.ipynb</code> for a full walkthrough, including protein searches (<code>blastp</code> against <code>proteins</code>), timeouts, and threading for large databases.</p>
 <h3 id="gff3retriever-and-apiclient">GFF3Retriever and APIClient<a class="headerlink" href="#gff3retriever-and-apiclient" title="Permanent link">&para;</a></h3>
 <ul>
@@ -2065,32 +2130,32 @@
 <h2 id="retrieving-metadata">Retrieving Metadata<a class="headerlink" href="#retrieving-metadata" title="Permanent link">&para;</a></h2>
 <h3 id="phage-metadata">Phage Metadata<a class="headerlink" href="#phage-metadata" title="Permanent link">&para;</a></h3>
 <p>Get metadata for phages without retrieving sequences:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># Get all phage metadata</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># All phage metadata (about 1.35 million rows)</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">metadata</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_metadata</span><span class="p">()</span>
 <a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>
 <a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="c1"># Filter by source database</span>
 <a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="n">phagesdb</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_metadata</span><span class="p">(</span><span class="s2">"Source_DB = 'PhagesDB'"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span>
 <a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>
 <a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="c1"># Filter by lifestyle</span>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="n">lytic_phages</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_metadata</span><span class="p">(</span><span class="s2">"Lifestyle = 'Lytic'"</span><span class="p">)</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="n">virulent</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_metadata</span><span class="p">(</span><span class="s2">"Lifestyle = 'virulent'"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span>
 <a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>
 <a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="c1"># Filter by completeness</span>
-<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="n">complete</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_metadata</span><span class="p">(</span><span class="s2">"Completeness = 'Complete'"</span><span class="p">)</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="n">complete</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_metadata</span><span class="p">(</span><span class="s2">"Completeness = 'Complete'"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span>
 <a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a>
 <a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="c1"># Combine filters</span>
-<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="n">large_lytic</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_metadata</span><span class="p">(</span>
-<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>    <span class="s2">"Lifestyle = 'Lytic' AND Length &gt; 100000"</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="n">large_virulent</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_metadata</span><span class="p">(</span>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>    <span class="s2">"Lifestyle = 'virulent' AND Length &gt; 100000"</span>
 <a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="p">)</span>
 </code></pre></div>
 <p><strong>Available Metadata Fields:</strong>
-- <code>Phage_ID</code> - Unique identifier
-- <code>Source_DB</code> - Source database (RefSeq, GenBank, PhagesDB, etc.)
+- <code>Phage_ID</code> - Identifier — unique only together with <code>Source_DB</code>
+- <code>Source_DB</code> - Source database (<code>RefSeq</code>, <code>Genbank</code>, <code>PhagesDB</code>, <code>IMGVR</code>, <code>MetaVR</code>, …)
 - <code>Length</code> - Genome length in base pairs
 - <code>GC_content</code> - GC content percentage
 - <code>Taxonomy</code> - Taxonomic classification
-- <code>Completeness</code> - Genome completeness status
-- <code>Host</code> - Host organism name
-- <code>Lifestyle</code> - Temperate/Lytic/Unknown
+- <code>Completeness</code> - <code>Complete</code>, <code>High-quality</code>, <code>Medium-quality</code>, <code>Low-quality</code>, <code>Not-determined</code>
+- <code>Host</code> - Host name as given upstream (free text)
+- <code>Lifestyle</code> - <code>virulent</code> or <code>temperate</code>; some MetaVR records have <code>-</code> (no call) or <code>filtered</code>
 - <code>Cluster</code> - Cluster assignment
 - <code>Subcluster</code> - Subcluster assignment</p>
 <h3 id="host-metadata">Host Metadata<a class="headerlink" href="#host-metadata" title="Permanent link">&para;</a></h3>
@@ -2133,16 +2198,30 @@
 <a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="p">)</span>
 <a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>
 <a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="c1"># Filter by lifestyle</span>
-<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="n">lytic_pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_metadata</span><span class="p">(</span><span class="s2">"p.Lifestyle = 'Lytic'"</span><span class="p">)</span>
+<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="n">virulent_pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_metadata</span><span class="p">(</span><span class="s2">"p.Lifestyle = 'virulent'"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span>
 <a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>
 <a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="c1"># Complex filters</span>
 <a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="n">quality_pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_metadata</span><span class="p">(</span>
 <a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a>    <span class="s2">"p.Completeness = 'Complete' AND h.Assembly_Level = 'Complete Genome'"</span>
 <a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a><span class="p">)</span>
+<a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a>
+<a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a><span class="c1"># Only hosts given by the source database, not predicted by BLAST/DeepHost</span>
+<a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a><span class="n">reported</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_metadata</span><span class="p">(</span>
+<a id="__codelineno-7-20" name="__codelineno-7-20" href="#__codelineno-7-20"></a>    <span class="n">host_evidence</span><span class="o">=</span><span class="p">[</span><span class="s2">"source_provided_unspecified"</span><span class="p">],</span> <span class="n">limit</span><span class="o">=</span><span class="mi">1000</span>
+<a id="__codelineno-7-21" name="__codelineno-7-21" href="#__codelineno-7-21"></a><span class="p">)</span>
 </code></pre></div>
-<p><strong>Available Fields:</strong>
-- All phage metadata fields (prefixed with <code>Phage_</code>)
-- All host metadata fields (prefixed with <code>Host_</code>)</p>
+<p>In <code>where_clause</code>, <code>pha</code> is the association, <code>p</code> the phage and <code>h</code> the host.</p>
+<p><strong>Returned columns:</strong> <code>Phage_ID</code>, <code>Host_ID</code>, <code>Phage_Source</code> (the phage's <code>Source_DB</code>),
+<code>Phage_Source_Type</code>, phage fields prefixed <code>Phage_</code> (<code>Length</code>, <code>GC</code>, <code>Taxonomy</code>, <code>Completeness</code>,
+<code>Lifestyle</code>, <code>Cluster</code>, <code>Subcluster</code>), host fields prefixed <code>Host_</code> (<code>Species</code>, <code>Strain</code>, <code>Assembly</code>,
+<code>Assembly_Level</code>, <code>Length</code>, <code>GC</code>, <code>RefSeq_Category</code>, <code>Source</code>), and <code>Host_Evidence</code> / <code>Host_Method</code>.</p>
+<h3 id="filtering-by-host-evidence">Filtering by host evidence<a class="headerlink" href="#filtering-by-host-evidence" title="Permanent link">&para;</a></h3>
+<p>About two thirds of the associations were predicted upstream (BLAST or DeepHost) rather than
+reported by the source. <code>host_evidence=</code> keeps only the kinds you list — <code>predicted</code>,
+<code>source_provided_unspecified</code>, <code>private_user_supplied</code>, <code>missing</code> — on <code>get_phage_host_metadata</code>,
+<code>get_phage_host_pairs</code>, <code>get_phage_host_pairs_iterator</code> and both dataset classes. <code>None</code> (the
+default) keeps everything. Read <a href="../machine-learning/#1-choose-positives-by-evidence">Machine-learning datasets</a>
+before relying on it.</p>
 <h2 id="retrieving-sequences">Retrieving Sequences<a class="headerlink" href="#retrieving-sequences" title="Permanent link">&para;</a></h2>
 <h3 id="phage-sequences">Phage Sequences<a class="headerlink" href="#phage-sequences" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># Query-based retrieval</span>
@@ -2151,11 +2230,16 @@
 <a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>    <span class="n">limit</span><span class="o">=</span><span class="mi">100</span>
 <a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="p">)</span>
 <a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>
-<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="c1"># Direct ID-based retrieval</span>
-<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="n">sequences</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_sequences_by_ids</span><span class="p">(</span>
-<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a>    <span class="n">phage_ids</span><span class="o">=</span><span class="p">[</span><span class="s1">'NC_000866'</span><span class="p">,</span> <span class="s1">'NC_001416'</span><span class="p">],</span>
-<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a>    <span class="n">sequence_type</span><span class="o">=</span><span class="s1">'phage'</span>
-<a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="p">)</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="c1"># Retrieval for a known list of identifiers: still a query, so the</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="c1"># metadata come back with the sequences</span>
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="n">ids</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'NC_000866.4'</span><span class="p">,</span> <span class="s1">'NC_001416.1'</span><span class="p">]</span>
+<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="n">quoted</span> <span class="o">=</span> <span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">'"</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">ids</span><span class="p">)</span>
+<a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="n">sequences</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_sequences</span><span class="p">(</span>
+<a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a>    <span class="sa">f</span><span class="s2">"SELECT Phage_ID FROM fact_phages WHERE Phage_ID IN (</span><span class="si">{</span><span class="n">quoted</span><span class="si">}</span><span class="s2">)"</span>
+<a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a><span class="p">)</span>
+<a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a>
+<a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a><span class="c1"># One sequence as a plain string</span>
+<a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a><span class="n">sequence</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_sequence</span><span class="p">(</span><span class="s1">'NC_000866.4'</span><span class="p">)</span>
 </code></pre></div>
 <h3 id="protein-sequences">Protein Sequences<a class="headerlink" href="#protein-sequences" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># Get proteins by query</span>
@@ -2164,9 +2248,18 @@
 <a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>    <span class="n">limit</span><span class="o">=</span><span class="mi">100</span>
 <a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="p">)</span>
 <a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>
-<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="c1"># Get proteins for a specific phage</span>
-<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="n">proteins</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_protein_sequences_by_phage</span><span class="p">(</span><span class="s1">'NC_000866'</span><span class="p">)</span>
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="c1"># Get the proteins of one phage record</span>
+<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="n">proteins</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_protein_sequences</span><span class="p">(</span>
+<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a>    <span class="s2">"SELECT Protein_ID FROM dim_proteins "</span>
+<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a>    <span class="s2">"WHERE Phage_ID = 'NC_000866.4' AND Source_DB = 'RefSeq'"</span>
+<a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="p">)</span>
 </code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The first protein call loads the 70-million-record protein index (~43 GB of RAM, ~17 minutes).
+<code>Protein_ID</code> values shared by IMG/VR and MetaVR are served from the IMG/VR copy; see
+<a href="../../database/overview/#identifiers-shared-between-sources">Identifiers shared between sources</a>.</p>
+</div>
 <h3 id="host-sequences">Host Sequences<a class="headerlink" href="#host-sequences" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1"># Get host sequences</span>
 <a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="n">hosts</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_host_sequences</span><span class="p">(</span>
@@ -2238,32 +2331,25 @@ parameter for inline use:</p>
 </table>
 <h3 id="phage-host-pairs-with-sequences">Phage-Host Pairs with Sequences<a class="headerlink" href="#phage-host-pairs-with-sequences" title="Permanent link">&para;</a></h3>
 <p>Get interaction pairs with both sequences and metadata:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1"># Get all pairs (default – returns full host genomes via contig concatenation)</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="n">pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs</span><span class="p">()</span>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="c1"># Full host genome even for fragmented (scaffold-level) assemblies</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="n">pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs</span><span class="p">(</span><span class="n">host_contig_mode</span><span class="o">=</span><span class="s2">"concat"</span><span class="p">)</span>
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>
-<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="c1"># Filter by phage source</span>
-<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="n">pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs</span><span class="p">(</span>
-<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>    <span class="s2">"p.Source_DB = 'PhagesDB'"</span><span class="p">,</span>
-<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a>    <span class="n">limit</span><span class="o">=</span><span class="mi">1000</span>
-<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a><span class="p">)</span>
-<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a>
-<a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a><span class="c1"># Filter by lifestyle</span>
-<a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a><span class="n">pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs</span><span class="p">(</span><span class="s2">"p.Lifestyle = 'Lytic'"</span><span class="p">)</span>
-<a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a>
-<a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a><span class="c1"># Filter by host assembly quality</span>
-<a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="n">pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs</span><span class="p">(</span>
-<a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a>    <span class="s2">"h.Assembly_Level = 'Complete Genome'"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1"># Always set a limit or a filter: each pair carries a whole host genome,</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="c1"># and there are over a million pairs</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="n">pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs</span><span class="p">(</span><span class="n">limit</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span>   <span class="c1"># full host genomes (contigs concatenated)</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="c1"># Full host genome even for fragmented (scaffold-level) assemblies</span>
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="n">pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs</span><span class="p">(</span><span class="n">host_contig_mode</span><span class="o">=</span><span class="s2">"concat"</span><span class="p">)</span>
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>
+<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="c1"># Filter by phage source</span>
+<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="n">pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs</span><span class="p">(</span>
+<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a>    <span class="s2">"p.Source_DB = 'PhagesDB'"</span><span class="p">,</span>
+<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a>    <span class="n">limit</span><span class="o">=</span><span class="mi">1000</span>
+<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a><span class="p">)</span>
+<a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a>
+<a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a><span class="c1"># Several filters, source-provided hosts only</span>
+<a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="n">pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs</span><span class="p">(</span>
+<a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a>    <span class="s2">"p.Lifestyle = 'virulent' AND p.Length &gt; 50000 AND h.Assembly_Level = 'Complete Genome'"</span><span class="p">,</span>
+<a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a>    <span class="n">limit</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span>
+<a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a>    <span class="n">host_evidence</span><span class="o">=</span><span class="p">[</span><span class="s2">"source_provided_unspecified"</span><span class="p">],</span>
 <a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a><span class="p">)</span>
-<a id="__codelineno-14-20" name="__codelineno-14-20" href="#__codelineno-14-20"></a>
-<a id="__codelineno-14-21" name="__codelineno-14-21" href="#__codelineno-14-21"></a><span class="c1"># Multiple filters + concatenated host genome</span>
-<a id="__codelineno-14-22" name="__codelineno-14-22" href="#__codelineno-14-22"></a><span class="n">pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs</span><span class="p">(</span>
-<a id="__codelineno-14-23" name="__codelineno-14-23" href="#__codelineno-14-23"></a>    <span class="s2">"p.Lifestyle = 'Lytic' AND p.Length &gt; 50000 AND h.Assembly_Level = 'Complete Genome'"</span><span class="p">,</span>
-<a id="__codelineno-14-24" name="__codelineno-14-24" href="#__codelineno-14-24"></a>    <span class="n">limit</span><span class="o">=</span><span class="mi">5000</span><span class="p">,</span>
-<a id="__codelineno-14-25" name="__codelineno-14-25" href="#__codelineno-14-25"></a>    <span class="n">host_contig_mode</span><span class="o">=</span><span class="s2">"concat"</span><span class="p">,</span>
-<a id="__codelineno-14-26" name="__codelineno-14-26" href="#__codelineno-14-26"></a><span class="p">)</span>
 </code></pre></div>
 <h3 id="memory-efficient-batch-iteration-with-full-genomes">Memory-Efficient Batch Iteration with Full Genomes<a class="headerlink" href="#memory-efficient-batch-iteration-with-full-genomes" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1"># Iterator default (single contig per host)</span>
@@ -2280,93 +2366,103 @@ parameter for inline use:</p>
 </code></pre></div>
 <p><strong>Returned DataFrame includes:</strong>
 - Sequences: <code>Phage_Sequence</code>, <code>Host_Sequence</code>
-- Metadata: <code>Phage_Source</code>, <code>Phage_Taxonomy</code>, <code>Phage_Completeness</code>, <code>Phage_Lifestyle</code>, 
-  <code>Phage_Cluster</code>, <code>Phage_Subcluster</code>, <code>Species_Name</code>, <code>Host_Assembly_Level</code>, 
-  <code>Host_RefSeq_Category</code>
+- Metadata: <code>Phage_Source</code>, <code>Phage_Source_Type</code>, <code>Phage_Taxonomy</code>, <code>Phage_Completeness</code>,
+  <code>Phage_Lifestyle</code>, <code>Phage_Cluster</code>, <code>Phage_Subcluster</code>, <code>Species_Name</code>, <code>Host_Assembly_Level</code>,
+  <code>Host_RefSeq_Category</code>, <code>Host_Evidence</code>, <code>Host_Method</code>
 - Metrics: <code>Phage_Length</code>, <code>Phage_GC</code>, <code>Host_Length</code>, <code>Host_GC</code></p>
+<p>Pairs whose phage or host sequence cannot be found are dropped with a warning. Note that the
+species column is <code>Species_Name</code> here but <code>Host_Species</code> in <code>get_phage_host_metadata</code>.</p>
+<p>For more pairs than fit in memory, or to feed PyTorch, use the streaming datasets — see
+<a href="../machine-learning/#4-feed-sequences-to-a-model">Machine-learning datasets</a>.</p>
 <h2 id="exporting-data">Exporting Data<a class="headerlink" href="#exporting-data" title="Permanent link">&para;</a></h2>
 <h3 id="export-to-fasta">Export to FASTA<a class="headerlink" href="#export-to-fasta" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="c1"># Export phages to FASTA</span>
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="n">retriever</span><span class="o">.</span><span class="n">export_fasta</span><span class="p">(</span>
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>    <span class="n">phages_df</span><span class="p">,</span> 
-<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>    <span class="s2">"output_phages.fasta"</span><span class="p">,</span> 
-<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>    <span class="n">id_col</span><span class="o">=</span><span class="s1">'Phage_ID'</span>
-<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="p">)</span>
-<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>
-<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="c1"># Export proteins to FASTA</span>
-<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="n">retriever</span><span class="o">.</span><span class="n">export_fasta</span><span class="p">(</span>
-<a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a>    <span class="n">proteins_df</span><span class="p">,</span> 
-<a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a>    <span class="s2">"output_proteins.fasta"</span><span class="p">,</span>
-<a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a>    <span class="n">id_col</span><span class="o">=</span><span class="s1">'Protein_ID'</span>
-<a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a><span class="p">)</span>
+<p>The retriever returns DataFrames, so writing FASTA is a few lines rather than a method:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">write_fasta</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">id_col</span><span class="o">=</span><span class="s1">'Phage_ID'</span><span class="p">,</span> <span class="n">seq_col</span><span class="o">=</span><span class="s1">'Sequence'</span><span class="p">):</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s1">'w'</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>        <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>            <span class="n">handle</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s2">"&gt;</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="n">id_col</span><span class="p">]</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="n">seq_col</span><span class="p">]</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="n">write_fasta</span><span class="p">(</span><span class="n">phages_df</span><span class="p">,</span> <span class="s2">"output_phages.fasta"</span><span class="p">)</span>
+<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="n">write_fasta</span><span class="p">(</span><span class="n">proteins_df</span><span class="p">,</span> <span class="s2">"output_proteins.fasta"</span><span class="p">,</span> <span class="n">id_col</span><span class="o">=</span><span class="s1">'Protein_ID'</span><span class="p">)</span>
 </code></pre></div>
+<p>The REST API can also return FASTA directly — <code>POST /phages/fasta</code> and <code>POST /proteins/fasta</code>
+with a <code>phage_ids</code> / <code>protein_ids</code> list (see <a href="../../api/overview/">REST API</a>).</p>
 <h2 id="database-statistics">Database Statistics<a class="headerlink" href="#database-statistics" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="n">stats</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_stats</span><span class="p">()</span>
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="c1"># Access statistics</span>
-<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Phages in database: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'database'</span><span class="p">][</span><span class="s1">'phages'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Proteins in database: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'database'</span><span class="p">][</span><span class="s1">'proteins'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Hosts in database: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'database'</span><span class="p">][</span><span class="s1">'hosts'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Phage-host associations: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'database'</span><span class="p">][</span><span class="s1">'phage_host_associations'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a>
-<a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Phages in FASTA: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'fasta'</span><span class="p">][</span><span class="s1">'phages'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Proteins in FASTA: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'fasta'</span><span class="p">][</span><span class="s1">'proteins'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-17-11" name="__codelineno-17-11" href="#__codelineno-17-11"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Hosts in FASTA: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'fasta'</span><span class="p">][</span><span class="s1">'hosts'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<p>Counts are one SQL query away and cost nothing:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="n">retriever</span><span class="o">.</span><span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"""</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="s2">    SELECT Source_DB, COUNT(*) AS phages FROM fact_phages GROUP BY 1 ORDER BY 2 DESC</span>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="s2">"""</span><span class="p">)</span><span class="o">.</span><span class="n">fetchdf</span><span class="p">()</span>
+</code></pre></div>
+<p><code>get_stats()</code> also reports how many records each FASTA index holds, and to do so it <strong>loads both
+indexes — including the ~43 GB protein index</strong>. Call it only when you need those numbers:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="n">stats</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_stats</span><span class="p">()</span>
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="c1"># Access statistics</span>
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Phages in database: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'database'</span><span class="p">][</span><span class="s1">'phages'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Proteins in database: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'database'</span><span class="p">][</span><span class="s1">'proteins'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Hosts in database: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'database'</span><span class="p">][</span><span class="s1">'hosts'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Phage-host associations: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'database'</span><span class="p">][</span><span class="s1">'phage_host_associations'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a>
+<a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Phages in FASTA: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'fasta'</span><span class="p">][</span><span class="s1">'phages'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Proteins in FASTA: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'fasta'</span><span class="p">][</span><span class="s1">'proteins'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Hosts in FASTA: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'fasta'</span><span class="p">][</span><span class="s1">'hosts'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </code></pre></div>
 <h2 id="advanced-sql-queries">Advanced SQL Queries<a class="headerlink" href="#advanced-sql-queries" title="Permanent link">&para;</a></h2>
 <p>You can use SQL queries directly for complex filtering:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="c1"># Complex phage query</span>
-<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="n">query</span> <span class="o">=</span> <span class="s2">"""</span>
-<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="s2">SELECT Phage_ID </span>
-<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="s2">FROM fact_phages </span>
-<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="s2">WHERE Length &gt; 50000 </span>
-<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="s2">  AND GC_content BETWEEN 40 AND 60</span>
-<a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="s2">  AND Lifestyle = 'Lytic'</span>
-<a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="s2">  AND Source_DB IN ('PhagesDB', 'RefSeq')</span>
-<a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="s2">"""</span>
-<a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="n">phages</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_sequences</span><span class="p">(</span><span class="n">query</span><span class="p">)</span>
-<a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a>
-<a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a><span class="c1"># Complex protein query</span>
-<a id="__codelineno-18-13" name="__codelineno-18-13" href="#__codelineno-18-13"></a><span class="n">query</span> <span class="o">=</span> <span class="s2">"""</span>
-<a id="__codelineno-18-14" name="__codelineno-18-14" href="#__codelineno-18-14"></a><span class="s2">SELECT p.Protein_ID</span>
-<a id="__codelineno-18-15" name="__codelineno-18-15" href="#__codelineno-18-15"></a><span class="s2">FROM dim_proteins p</span>
-<a id="__codelineno-18-16" name="__codelineno-18-16" href="#__codelineno-18-16"></a><span class="s2">JOIN fact_phages ph ON p.Phage_ID = ph.Phage_ID</span>
-<a id="__codelineno-18-17" name="__codelineno-18-17" href="#__codelineno-18-17"></a><span class="s2">WHERE p.Molecular_weight &gt; 50000</span>
-<a id="__codelineno-18-18" name="__codelineno-18-18" href="#__codelineno-18-18"></a><span class="s2">  AND ph.Source_DB = 'PhagesDB'</span>
-<a id="__codelineno-18-19" name="__codelineno-18-19" href="#__codelineno-18-19"></a><span class="s2">"""</span>
-<a id="__codelineno-18-20" name="__codelineno-18-20" href="#__codelineno-18-20"></a><span class="n">proteins</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_protein_sequences</span><span class="p">(</span><span class="n">query</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="c1"># Complex phage query</span>
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="n">query</span> <span class="o">=</span> <span class="s2">"""</span>
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="s2">SELECT Phage_ID </span>
+<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="s2">FROM fact_phages </span>
+<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="s2">WHERE Length &gt; 50000 </span>
+<a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="s2">  AND GC_content BETWEEN 40 AND 60</span>
+<a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="s2">  AND Lifestyle = 'virulent'</span>
+<a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="s2">  AND Source_DB IN ('PhagesDB', 'RefSeq')</span>
+<a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a><span class="s2">"""</span>
+<a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a><span class="n">phages</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_sequences</span><span class="p">(</span><span class="n">query</span><span class="p">)</span>
+<a id="__codelineno-19-11" name="__codelineno-19-11" href="#__codelineno-19-11"></a>
+<a id="__codelineno-19-12" name="__codelineno-19-12" href="#__codelineno-19-12"></a><span class="c1"># Complex protein query</span>
+<a id="__codelineno-19-13" name="__codelineno-19-13" href="#__codelineno-19-13"></a><span class="n">query</span> <span class="o">=</span> <span class="s2">"""</span>
+<a id="__codelineno-19-14" name="__codelineno-19-14" href="#__codelineno-19-14"></a><span class="s2">SELECT p.Protein_ID</span>
+<a id="__codelineno-19-15" name="__codelineno-19-15" href="#__codelineno-19-15"></a><span class="s2">FROM dim_proteins p</span>
+<a id="__codelineno-19-16" name="__codelineno-19-16" href="#__codelineno-19-16"></a><span class="s2">JOIN fact_phages ph ON p.Phage_ID = ph.Phage_ID AND p.Source_DB = ph.Source_DB</span>
+<a id="__codelineno-19-17" name="__codelineno-19-17" href="#__codelineno-19-17"></a><span class="s2">WHERE p.Molecular_weight &gt; 50000</span>
+<a id="__codelineno-19-18" name="__codelineno-19-18" href="#__codelineno-19-18"></a><span class="s2">  AND ph.Source_DB = 'PhagesDB'</span>
+<a id="__codelineno-19-19" name="__codelineno-19-19" href="#__codelineno-19-19"></a><span class="s2">"""</span>
+<a id="__codelineno-19-20" name="__codelineno-19-20" href="#__codelineno-19-20"></a><span class="n">proteins</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_protein_sequences</span><span class="p">(</span><span class="n">query</span><span class="p">)</span>
 </code></pre></div>
+<p>Join on <code>(Phage_ID, Source_DB)</code> whenever a query crosses tables: joining on <code>Phage_ID</code> alone pairs
+the IMG/VR and MetaVR copies of 22,720 shared identifiers with each other.</p>
 <h2 id="working-with-dataframes">Working with DataFrames<a class="headerlink" href="#working-with-dataframes" title="Permanent link">&para;</a></h2>
 <p>All retrieval methods return pandas DataFrames for easy data manipulation:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>
-<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="c1"># Get metadata</span>
-<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="n">phages</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_metadata</span><span class="p">()</span>
-<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a>
-<a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="c1"># Filter and analyze</span>
-<a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="n">lytic</span> <span class="o">=</span> <span class="n">phages</span><span class="p">[</span><span class="n">phages</span><span class="p">[</span><span class="s1">'Lifestyle'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'Lytic'</span><span class="p">]</span>
-<a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Average length of lytic phages: </span><span class="si">{</span><span class="n">lytic</span><span class="p">[</span><span class="s1">'Length'</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> bp"</span><span class="p">)</span>
-<a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a>
-<a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a><span class="c1"># Group by source</span>
-<a id="__codelineno-19-11" name="__codelineno-19-11" href="#__codelineno-19-11"></a><span class="n">by_source</span> <span class="o">=</span> <span class="n">phages</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s1">'Source_DB'</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">({</span>
-<a id="__codelineno-19-12" name="__codelineno-19-12" href="#__codelineno-19-12"></a>    <span class="s1">'Phage_ID'</span><span class="p">:</span> <span class="s1">'count'</span><span class="p">,</span>
-<a id="__codelineno-19-13" name="__codelineno-19-13" href="#__codelineno-19-13"></a>    <span class="s1">'Length'</span><span class="p">:</span> <span class="s1">'mean'</span><span class="p">,</span>
-<a id="__codelineno-19-14" name="__codelineno-19-14" href="#__codelineno-19-14"></a>    <span class="s1">'GC_content'</span><span class="p">:</span> <span class="s1">'mean'</span>
-<a id="__codelineno-19-15" name="__codelineno-19-15" href="#__codelineno-19-15"></a><span class="p">})</span>
-<a id="__codelineno-19-16" name="__codelineno-19-16" href="#__codelineno-19-16"></a><span class="nb">print</span><span class="p">(</span><span class="n">by_source</span><span class="p">)</span>
-<a id="__codelineno-19-17" name="__codelineno-19-17" href="#__codelineno-19-17"></a>
-<a id="__codelineno-19-18" name="__codelineno-19-18" href="#__codelineno-19-18"></a><span class="c1"># Export to CSV</span>
-<a id="__codelineno-19-19" name="__codelineno-19-19" href="#__codelineno-19-19"></a><span class="n">phages</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="s1">'phage_metadata.csv'</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="c1"># Get metadata</span>
+<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="n">phages</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_metadata</span><span class="p">()</span>
+<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a>
+<a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="c1"># Filter and analyze</span>
+<a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="n">virulent</span> <span class="o">=</span> <span class="n">phages</span><span class="p">[</span><span class="n">phages</span><span class="p">[</span><span class="s1">'Lifestyle'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'virulent'</span><span class="p">]</span>
+<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Average length of virulent phages: </span><span class="si">{</span><span class="n">virulent</span><span class="p">[</span><span class="s1">'Length'</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> bp"</span><span class="p">)</span>
+<a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a>
+<a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a><span class="c1"># Group by source</span>
+<a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a><span class="n">by_source</span> <span class="o">=</span> <span class="n">phages</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s1">'Source_DB'</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">({</span>
+<a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a>    <span class="s1">'Phage_ID'</span><span class="p">:</span> <span class="s1">'count'</span><span class="p">,</span>
+<a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a>    <span class="s1">'Length'</span><span class="p">:</span> <span class="s1">'mean'</span><span class="p">,</span>
+<a id="__codelineno-20-14" name="__codelineno-20-14" href="#__codelineno-20-14"></a>    <span class="s1">'GC_content'</span><span class="p">:</span> <span class="s1">'mean'</span>
+<a id="__codelineno-20-15" name="__codelineno-20-15" href="#__codelineno-20-15"></a><span class="p">})</span>
+<a id="__codelineno-20-16" name="__codelineno-20-16" href="#__codelineno-20-16"></a><span class="nb">print</span><span class="p">(</span><span class="n">by_source</span><span class="p">)</span>
+<a id="__codelineno-20-17" name="__codelineno-20-17" href="#__codelineno-20-17"></a>
+<a id="__codelineno-20-18" name="__codelineno-20-18" href="#__codelineno-20-18"></a><span class="c1"># Export to CSV</span>
+<a id="__codelineno-20-19" name="__codelineno-20-19" href="#__codelineno-20-19"></a><span class="n">phages</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="s1">'phage_metadata.csv'</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </code></pre></div>
 <h2 id="error-handling">Error Handling<a class="headerlink" href="#error-handling" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="k">try</span><span class="p">:</span>
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>    <span class="c1"># Attempt to get host data</span>
-<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>    <span class="n">hosts</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_host_metadata</span><span class="p">()</span>
-<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Host data not available: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"Run the host genome download workflow first"</span><span class="p">)</span>
-<a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="k">except</span> <span class="ne">FileNotFoundError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Database file not found: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="k">try</span><span class="p">:</span>
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>    <span class="c1"># Attempt to get host data</span>
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>    <span class="n">hosts</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_host_metadata</span><span class="p">()</span>
+<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Host data not available: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"Run the host genome download workflow first"</span><span class="p">)</span>
+<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="k">except</span> <span class="ne">FileNotFoundError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Database file not found: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </code></pre></div>
 <h2 id="best-practices">Best Practices<a class="headerlink" href="#best-practices" title="Permanent link">&para;</a></h2>
 <ol>
@@ -2376,79 +2472,78 @@ parameter for inline use:</p>
 <li><strong>Limit results during development</strong>: Use <code>limit</code> parameter to test queries</li>
 <li><strong>Close connections</strong>: Call <code>retriever.close()</code> when done</li>
 </ol>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="c1"># Example workflow</span>
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="n">retriever</span> <span class="o">=</span> <span class="n">quick_connect</span><span class="p">()</span>
-<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>
-<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="k">try</span><span class="p">:</span>
-<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a>    <span class="c1"># Explore metadata first</span>
-<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a>    <span class="n">meta</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_metadata</span><span class="p">(</span><span class="s2">"Source_DB = 'PhagesDB'"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
-<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Found </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">meta</span><span class="p">)</span><span class="si">}</span><span class="s2"> phages"</span><span class="p">)</span>
-<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a>
-<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a>    <span class="c1"># Get specific IDs</span>
-<a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a>    <span class="n">phage_ids</span> <span class="o">=</span> <span class="n">meta</span><span class="p">[</span><span class="s1">'Phage_ID'</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
-<a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a>
-<a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a>    <span class="c1"># Retrieve sequences only for needed phages</span>
-<a id="__codelineno-21-13" name="__codelineno-21-13" href="#__codelineno-21-13"></a>    <span class="n">sequences</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_sequences_by_ids</span><span class="p">(</span><span class="n">phage_ids</span><span class="p">,</span> <span class="n">sequence_type</span><span class="o">=</span><span class="s1">'phage'</span><span class="p">)</span>
-<a id="__codelineno-21-14" name="__codelineno-21-14" href="#__codelineno-21-14"></a>
-<a id="__codelineno-21-15" name="__codelineno-21-15" href="#__codelineno-21-15"></a>    <span class="c1"># Export results</span>
-<a id="__codelineno-21-16" name="__codelineno-21-16" href="#__codelineno-21-16"></a>    <span class="n">retriever</span><span class="o">.</span><span class="n">export_fasta</span><span class="p">(</span><span class="n">sequences</span><span class="p">,</span> <span class="s2">"selected_phages.fasta"</span><span class="p">)</span>
-<a id="__codelineno-21-17" name="__codelineno-21-17" href="#__codelineno-21-17"></a>
-<a id="__codelineno-21-18" name="__codelineno-21-18" href="#__codelineno-21-18"></a><span class="k">finally</span><span class="p">:</span>
-<a id="__codelineno-21-19" name="__codelineno-21-19" href="#__codelineno-21-19"></a>    <span class="n">retriever</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="c1"># Example workflow</span>
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="n">retriever</span> <span class="o">=</span> <span class="n">quick_connect</span><span class="p">()</span>
+<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>
+<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="k">try</span><span class="p">:</span>
+<a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a>    <span class="c1"># Explore metadata first</span>
+<a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a>    <span class="n">meta</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_metadata</span><span class="p">(</span><span class="s2">"Source_DB = 'PhagesDB'"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+<a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Found </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">meta</span><span class="p">)</span><span class="si">}</span><span class="s2"> phages"</span><span class="p">)</span>
+<a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a>
+<a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a>    <span class="c1"># Get specific IDs</span>
+<a id="__codelineno-22-10" name="__codelineno-22-10" href="#__codelineno-22-10"></a>    <span class="n">phage_ids</span> <span class="o">=</span> <span class="n">meta</span><span class="p">[</span><span class="s1">'Phage_ID'</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+<a id="__codelineno-22-11" name="__codelineno-22-11" href="#__codelineno-22-11"></a>
+<a id="__codelineno-22-12" name="__codelineno-22-12" href="#__codelineno-22-12"></a>    <span class="c1"># Retrieve sequences only for needed phages</span>
+<a id="__codelineno-22-13" name="__codelineno-22-13" href="#__codelineno-22-13"></a>    <span class="n">quoted</span> <span class="o">=</span> <span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">'"</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">phage_ids</span><span class="p">)</span>
+<a id="__codelineno-22-14" name="__codelineno-22-14" href="#__codelineno-22-14"></a>    <span class="n">sequences</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_sequences</span><span class="p">(</span>
+<a id="__codelineno-22-15" name="__codelineno-22-15" href="#__codelineno-22-15"></a>        <span class="sa">f</span><span class="s2">"SELECT Phage_ID FROM fact_phages WHERE Phage_ID IN (</span><span class="si">{</span><span class="n">quoted</span><span class="si">}</span><span class="s2">)"</span>
+<a id="__codelineno-22-16" name="__codelineno-22-16" href="#__codelineno-22-16"></a>    <span class="p">)</span>
+<a id="__codelineno-22-17" name="__codelineno-22-17" href="#__codelineno-22-17"></a>
+<a id="__codelineno-22-18" name="__codelineno-22-18" href="#__codelineno-22-18"></a>    <span class="c1"># Export results</span>
+<a id="__codelineno-22-19" name="__codelineno-22-19" href="#__codelineno-22-19"></a>    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="s2">"selected_phages.fasta"</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+<a id="__codelineno-22-20" name="__codelineno-22-20" href="#__codelineno-22-20"></a>        <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">sequences</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
+<a id="__codelineno-22-21" name="__codelineno-22-21" href="#__codelineno-22-21"></a>            <span class="n">handle</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s2">"&gt;</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'Phage_ID'</span><span class="p">]</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'Sequence'</span><span class="p">]</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-22-22" name="__codelineno-22-22" href="#__codelineno-22-22"></a>
+<a id="__codelineno-22-23" name="__codelineno-22-23" href="#__codelineno-22-23"></a><span class="k">finally</span><span class="p">:</span>
+<a id="__codelineno-22-24" name="__codelineno-22-24" href="#__codelineno-22-24"></a>    <span class="n">retriever</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
 </code></pre></div>
 <h2 id="complete-example">Complete Example<a class="headerlink" href="#complete-example" title="Permanent link">&para;</a></h2>
 <p>Here's a complete example workflow:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pbi</span><span class="w"> </span><span class="kn">import</span> <span class="n">quick_connect</span>
-<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>
-<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="c1"># Connect</span>
-<a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a><span class="n">retriever</span> <span class="o">=</span> <span class="n">quick_connect</span><span class="p">()</span>
-<a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a>
-<a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a><span class="c1"># Get statistics</span>
-<a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a><span class="n">stats</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_stats</span><span class="p">()</span>
-<a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Database contains </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'database'</span><span class="p">][</span><span class="s1">'phages'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> phages"</span><span class="p">)</span>
-<a id="__codelineno-22-10" name="__codelineno-22-10" href="#__codelineno-22-10"></a>
-<a id="__codelineno-22-11" name="__codelineno-22-11" href="#__codelineno-22-11"></a><span class="c1"># Explore phage metadata</span>
-<a id="__codelineno-22-12" name="__codelineno-22-12" href="#__codelineno-22-12"></a><span class="n">phages</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_metadata</span><span class="p">()</span>
-<a id="__codelineno-22-13" name="__codelineno-22-13" href="#__codelineno-22-13"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Source distribution:"</span><span class="p">)</span>
-<a id="__codelineno-22-14" name="__codelineno-22-14" href="#__codelineno-22-14"></a><span class="nb">print</span><span class="p">(</span><span class="n">phages</span><span class="p">[</span><span class="s1">'Source_DB'</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">())</span>
-<a id="__codelineno-22-15" name="__codelineno-22-15" href="#__codelineno-22-15"></a>
-<a id="__codelineno-22-16" name="__codelineno-22-16" href="#__codelineno-22-16"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Lifestyle distribution:"</span><span class="p">)</span>
-<a id="__codelineno-22-17" name="__codelineno-22-17" href="#__codelineno-22-17"></a><span class="nb">print</span><span class="p">(</span><span class="n">phages</span><span class="p">[</span><span class="s1">'Lifestyle'</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">())</span>
-<a id="__codelineno-22-18" name="__codelineno-22-18" href="#__codelineno-22-18"></a>
-<a id="__codelineno-22-19" name="__codelineno-22-19" href="#__codelineno-22-19"></a><span class="c1"># Get high-quality phage-host pairs</span>
-<a id="__codelineno-22-20" name="__codelineno-22-20" href="#__codelineno-22-20"></a><span class="n">pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs</span><span class="p">(</span>
-<a id="__codelineno-22-21" name="__codelineno-22-21" href="#__codelineno-22-21"></a>    <span class="n">where_clause</span><span class="o">=</span><span class="s2">"""</span>
-<a id="__codelineno-22-22" name="__codelineno-22-22" href="#__codelineno-22-22"></a><span class="s2">        p.Completeness = 'Complete' </span>
-<a id="__codelineno-22-23" name="__codelineno-22-23" href="#__codelineno-22-23"></a><span class="s2">        AND p.Lifestyle = 'Lytic'</span>
-<a id="__codelineno-22-24" name="__codelineno-22-24" href="#__codelineno-22-24"></a><span class="s2">        AND h.Assembly_Level = 'Complete Genome'</span>
-<a id="__codelineno-22-25" name="__codelineno-22-25" href="#__codelineno-22-25"></a><span class="s2">    """</span><span class="p">,</span>
-<a id="__codelineno-22-26" name="__codelineno-22-26" href="#__codelineno-22-26"></a>    <span class="n">limit</span><span class="o">=</span><span class="mi">1000</span>
-<a id="__codelineno-22-27" name="__codelineno-22-27" href="#__codelineno-22-27"></a><span class="p">)</span>
-<a id="__codelineno-22-28" name="__codelineno-22-28" href="#__codelineno-22-28"></a>
-<a id="__codelineno-22-29" name="__codelineno-22-29" href="#__codelineno-22-29"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Found </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">pairs</span><span class="p">)</span><span class="si">}</span><span class="s2"> high-quality pairs"</span><span class="p">)</span>
-<a id="__codelineno-22-30" name="__codelineno-22-30" href="#__codelineno-22-30"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unique phages: </span><span class="si">{</span><span class="n">pairs</span><span class="p">[</span><span class="s1">'Phage_ID'</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-22-31" name="__codelineno-22-31" href="#__codelineno-22-31"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unique hosts: </span><span class="si">{</span><span class="n">pairs</span><span class="p">[</span><span class="s1">'Host_ID'</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-22-32" name="__codelineno-22-32" href="#__codelineno-22-32"></a>
-<a id="__codelineno-22-33" name="__codelineno-22-33" href="#__codelineno-22-33"></a><span class="c1"># Export pairs</span>
-<a id="__codelineno-22-34" name="__codelineno-22-34" href="#__codelineno-22-34"></a><span class="n">pairs</span><span class="p">[[</span><span class="s1">'Phage_ID'</span><span class="p">,</span> <span class="s1">'Host_ID'</span><span class="p">,</span> <span class="s1">'Phage_Source'</span><span class="p">,</span> <span class="s1">'Species_Name'</span><span class="p">]]</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span>
-<a id="__codelineno-22-35" name="__codelineno-22-35" href="#__codelineno-22-35"></a>    <span class="s1">'phage_host_pairs.csv'</span><span class="p">,</span>
-<a id="__codelineno-22-36" name="__codelineno-22-36" href="#__codelineno-22-36"></a>    <span class="n">index</span><span class="o">=</span><span class="kc">False</span>
-<a id="__codelineno-22-37" name="__codelineno-22-37" href="#__codelineno-22-37"></a><span class="p">)</span>
-<a id="__codelineno-22-38" name="__codelineno-22-38" href="#__codelineno-22-38"></a>
-<a id="__codelineno-22-39" name="__codelineno-22-39" href="#__codelineno-22-39"></a><span class="c1"># Close connection</span>
-<a id="__codelineno-22-40" name="__codelineno-22-40" href="#__codelineno-22-40"></a><span class="n">retriever</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-<a id="__codelineno-22-41" name="__codelineno-22-41" href="#__codelineno-22-41"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">✅ Done!"</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pbi</span><span class="w"> </span><span class="kn">import</span> <span class="n">quick_connect</span>
+<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a>
+<a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="c1"># Connect</span>
+<a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a><span class="n">retriever</span> <span class="o">=</span> <span class="n">quick_connect</span><span class="p">()</span>
+<a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a>
+<a id="__codelineno-23-7" name="__codelineno-23-7" href="#__codelineno-23-7"></a><span class="c1"># Explore phage metadata: let DuckDB count</span>
+<a id="__codelineno-23-8" name="__codelineno-23-8" href="#__codelineno-23-8"></a><span class="nb">print</span><span class="p">(</span><span class="n">retriever</span><span class="o">.</span><span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+<a id="__codelineno-23-9" name="__codelineno-23-9" href="#__codelineno-23-9"></a>    <span class="s2">"SELECT Source_DB, Lifestyle, COUNT(*) AS n FROM fact_phages GROUP BY ALL ORDER BY n DESC"</span>
+<a id="__codelineno-23-10" name="__codelineno-23-10" href="#__codelineno-23-10"></a><span class="p">)</span><span class="o">.</span><span class="n">fetchdf</span><span class="p">())</span>
+<a id="__codelineno-23-11" name="__codelineno-23-11" href="#__codelineno-23-11"></a>
+<a id="__codelineno-23-12" name="__codelineno-23-12" href="#__codelineno-23-12"></a><span class="c1"># Get high-quality phage-host pairs with source-provided hosts</span>
+<a id="__codelineno-23-13" name="__codelineno-23-13" href="#__codelineno-23-13"></a><span class="n">pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs</span><span class="p">(</span>
+<a id="__codelineno-23-14" name="__codelineno-23-14" href="#__codelineno-23-14"></a>    <span class="n">where_clause</span><span class="o">=</span><span class="s2">"""</span>
+<a id="__codelineno-23-15" name="__codelineno-23-15" href="#__codelineno-23-15"></a><span class="s2">        p.Completeness = 'Complete'</span>
+<a id="__codelineno-23-16" name="__codelineno-23-16" href="#__codelineno-23-16"></a><span class="s2">        AND p.Lifestyle = 'virulent'</span>
+<a id="__codelineno-23-17" name="__codelineno-23-17" href="#__codelineno-23-17"></a><span class="s2">        AND h.Assembly_Level = 'Complete Genome'</span>
+<a id="__codelineno-23-18" name="__codelineno-23-18" href="#__codelineno-23-18"></a><span class="s2">    """</span><span class="p">,</span>
+<a id="__codelineno-23-19" name="__codelineno-23-19" href="#__codelineno-23-19"></a>    <span class="n">host_evidence</span><span class="o">=</span><span class="p">[</span><span class="s2">"source_provided_unspecified"</span><span class="p">],</span>
+<a id="__codelineno-23-20" name="__codelineno-23-20" href="#__codelineno-23-20"></a>    <span class="n">limit</span><span class="o">=</span><span class="mi">1000</span>
+<a id="__codelineno-23-21" name="__codelineno-23-21" href="#__codelineno-23-21"></a><span class="p">)</span>
+<a id="__codelineno-23-22" name="__codelineno-23-22" href="#__codelineno-23-22"></a>
+<a id="__codelineno-23-23" name="__codelineno-23-23" href="#__codelineno-23-23"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Found </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">pairs</span><span class="p">)</span><span class="si">}</span><span class="s2"> high-quality pairs"</span><span class="p">)</span>
+<a id="__codelineno-23-24" name="__codelineno-23-24" href="#__codelineno-23-24"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unique phages: </span><span class="si">{</span><span class="n">pairs</span><span class="p">[</span><span class="s1">'Phage_ID'</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-23-25" name="__codelineno-23-25" href="#__codelineno-23-25"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unique hosts: </span><span class="si">{</span><span class="n">pairs</span><span class="p">[</span><span class="s1">'Host_ID'</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-23-26" name="__codelineno-23-26" href="#__codelineno-23-26"></a>
+<a id="__codelineno-23-27" name="__codelineno-23-27" href="#__codelineno-23-27"></a><span class="c1"># Export pairs</span>
+<a id="__codelineno-23-28" name="__codelineno-23-28" href="#__codelineno-23-28"></a><span class="n">pairs</span><span class="p">[[</span><span class="s1">'Phage_ID'</span><span class="p">,</span> <span class="s1">'Host_ID'</span><span class="p">,</span> <span class="s1">'Phage_Source'</span><span class="p">,</span> <span class="s1">'Species_Name'</span><span class="p">]]</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span>
+<a id="__codelineno-23-29" name="__codelineno-23-29" href="#__codelineno-23-29"></a>    <span class="s1">'phage_host_pairs.csv'</span><span class="p">,</span>
+<a id="__codelineno-23-30" name="__codelineno-23-30" href="#__codelineno-23-30"></a>    <span class="n">index</span><span class="o">=</span><span class="kc">False</span>
+<a id="__codelineno-23-31" name="__codelineno-23-31" href="#__codelineno-23-31"></a><span class="p">)</span>
+<a id="__codelineno-23-32" name="__codelineno-23-32" href="#__codelineno-23-32"></a>
+<a id="__codelineno-23-33" name="__codelineno-23-33" href="#__codelineno-23-33"></a><span class="c1"># Close connection</span>
+<a id="__codelineno-23-34" name="__codelineno-23-34" href="#__codelineno-23-34"></a><span class="n">retriever</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+<a id="__codelineno-23-35" name="__codelineno-23-35" href="#__codelineno-23-35"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">✅ Done!"</span><span class="p">)</span>
 </code></pre></div>
 <h2 id="getting-help">Getting Help<a class="headerlink" href="#getting-help" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="c1"># Print available methods and examples</span>
-<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="n">retriever</span><span class="o">.</span><span class="n">help</span><span class="p">()</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="c1"># Print available methods and examples</span>
+<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="n">retriever</span><span class="o">.</span><span class="n">help</span><span class="p">()</span>
 </code></pre></div>
 <h2 id="next-steps">Next Steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li>See <a href="../machine-learning/">Machine Learning Guide</a> for ML dataset preparation</li>
 <li>See <a href="../analysis-guide/">Analysis Guide</a> for Jupyter notebook usage</li>
-<li>Check example notebooks in the <code>notebooks/</code> directory</li>
+<li>Find a worked example on the <a href="../../notebooks/">Notebooks</a> page</li>
 <li>Refer to the <a href="../../database/overview/">Database Schema</a> for available tables and fields</li>
 </ul>
 

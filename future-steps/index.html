@@ -270,7 +270,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../guides/analysis-guide/" class="md-tabs__link">
+        <a href="../guides/pbi-package/" class="md-tabs__link">
           
   
   
@@ -523,14 +523,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../guides/storytelling/" class="md-nav__link">
+      <a href="../guides/how-it-works/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Story (One Read)
+    How It Works
   
 
     
@@ -551,14 +551,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../guides/how-it-works/" class="md-nav__link">
+      <a href="../notebooks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    How It Works
+    Notebooks
   
 
     
@@ -640,6 +640,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../guides/pbi-package/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PBI Package
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/machine-learning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Machine-Learning Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../guides/analysis-guide/" class="md-nav__link">
         
   
@@ -676,62 +732,6 @@
     
   
     Building Custom Containers
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../guides/pbi-package/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    PBI Package
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../guides/machine-learning/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Machine Learning
   
 
     
@@ -1154,6 +1154,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../developer/benchmarking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../developer/ai-workflow/" class="md-nav__link">
         
   
@@ -1437,6 +1465,50 @@
     <span class="md-ellipsis">
       
         Database Improvements
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#build-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build Configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#automatic-retention-of-run-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Automatic Retention of Run Evidence
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sequence-encoding-and-framework-interoperability" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sequence Encoding and Framework Interoperability
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#private-data-enrichment-and-ingestion-experience" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Private Data: Enrichment and Ingestion Experience
       
     </span>
   </a>
@@ -1799,6 +1871,50 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#build-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build Configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#automatic-retention-of-run-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Automatic Retention of Run Evidence
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sequence-encoding-and-framework-interoperability" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sequence Encoding and Framework Interoperability
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#private-data-enrichment-and-ingestion-experience" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Private Data: Enrichment and Ingestion Experience
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#user-interface" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1921,10 +2037,14 @@
 <p>This page outlines planned improvements and future development directions for the PBI project.</p>
 <h2 id="docker-security-improvements">Docker Security Improvements<a class="headerlink" href="#docker-security-improvements" title="Permanent link">&para;</a></h2>
 <h3 id="user-management">User Management<a class="headerlink" href="#user-management" title="Permanent link">&para;</a></h3>
+<p>Compose already runs the pipeline and analysis services as the host user
+(<code>user: "${UID:-1000}:${GID:-1000}"</code>), which is what keeps the data volumes owned correctly. Still
+wanted:</p>
 <ul>
-<li>Implement non-root user execution within containers</li>
-<li>Add proper user permission management for data volumes</li>
-<li>Configure read-only file systems where appropriate</li>
+<li>A <code>USER</code> directive in the images themselves, so they are non-root by default even when run
+  directly with <code>docker run</code> rather than through compose</li>
+<li>Configure read-only file systems where appropriate (the <code>api</code> service already mounts its data
+  read-only)</li>
 </ul>
 <h3 id="container-security">Container Security<a class="headerlink" href="#container-security" title="Permanent link">&para;</a></h3>
 <ul>
@@ -1948,11 +2068,12 @@
 </ul>
 <h2 id="cicd-pipeline-preparation">CI/CD Pipeline Preparation<a class="headerlink" href="#cicd-pipeline-preparation" title="Permanent link">&para;</a></h2>
 <h3 id="continuous-integration">Continuous Integration<a class="headerlink" href="#continuous-integration" title="Permanent link">&para;</a></h3>
+<p>Already in place: the unit suite, the CI pipeline subset, the pipeline and API image builds and the
+<code>mkdocs --strict</code> build all run on every pull request to <code>main</code> (<code>.github/workflows/ci.yml</code> and
+<code>deploy-mkdocs.yml</code>). Still wanted:</p>
 <ul>
-<li>Automated testing on pull requests</li>
-<li>Code quality checks and linting</li>
-<li>Documentation build verification</li>
-<li>Container image build validation</li>
+<li>Code quality checks and linting (ruff / black, currently run by hand)</li>
+<li>Documentation link validation</li>
 </ul>
 <h3 id="continuous-deployment">Continuous Deployment<a class="headerlink" href="#continuous-deployment" title="Permanent link">&para;</a></h3>
 <ul>
@@ -1962,10 +2083,11 @@
 <li>Documentation deployment automation</li>
 </ul>
 <h3 id="quality-assurance">Quality Assurance<a class="headerlink" href="#quality-assurance" title="Permanent link">&para;</a></h3>
+<p>The API endpoints and the database contract are both covered — <code>tests/test_api.py</code>,
+<code>scripts/ci_api_smoke.py</code> and the data-contract tests run against a real CI build, and
+<code>validate_db.py</code> reports on every build. Still wanted:</p>
 <ul>
-<li>Integration tests for API endpoints</li>
-<li>Database integrity tests</li>
-<li>Performance regression testing</li>
+<li>Performance regression testing — the benchmark harness measures a run but nothing compares runs</li>
 <li>Documentation link validation</li>
 </ul>
 <h2 id="specialized-container-development">Specialized Container Development<a class="headerlink" href="#specialized-container-development" title="Permanent link">&para;</a></h2>
@@ -2005,8 +2127,14 @@
 - Data transformation tools</p>
 <h2 id="additional-features">Additional Features<a class="headerlink" href="#additional-features" title="Permanent link">&para;</a></h2>
 <h3 id="api-enhancements">API Enhancements<a class="headerlink" href="#api-enhancements" title="Permanent link">&para;</a></h3>
+<p>API-key authentication exists (<code>PBI_API_KEY</code>, enforced on every non-exempt route) and long BLAST
+searches already run as asynchronous jobs. Still wanted:</p>
 <ul>
-<li>Authentication and authorization (JWT, OAuth)</li>
+<li>Richer authentication and authorization (JWT, OAuth) for multi-user deployments</li>
+<li>Serving private sequences: the <code>api</code> service mounts only <code>pbi-data:/data:ro</code>, so private phage and
+  host sequences are invisible over HTTP even when the database rows are there. Two lines of
+  <code>docker-compose.yml</code> fix it; it is left as a deployment decision because it widens what the API
+  exposes.</li>
 <li>Rate limiting and quota management</li>
 <li>Advanced query builder interface</li>
 <li>GraphQL endpoint</li>
@@ -2020,6 +2148,135 @@
 <li>Advanced indexing strategies</li>
 <li>Query optimization</li>
 <li>Materialized views for common queries</li>
+</ul>
+<h3 id="build-configuration">Build Configuration<a class="headerlink" href="#build-configuration" title="Permanent link">&para;</a></h3>
+<p>The three items below are all about the same thing: a build currently costs 82 GiB of RAM and
+413 GiB of disk at peak because it always does everything. Most users want a subset, and each
+switch below removes a large, well-understood chunk of that cost.</p>
+<ul>
+<li>
+<p><strong>Replace the per-source data-profiling reports with a marker file.</strong> <code>reports/&lt;feature&gt;_report.html</code>
+  is the heaviest stage of the whole build at 52 GiB of RAM per task — the profiling of ~50,000
+  sampled phages is what drives the peak — and the reports were only ever a convenient intermediate
+  check. They cannot simply be dropped, because they are listed in <code>rule all</code> where they also
+  <em>trigger</em> the download and merge of the metadata tables. The fix is to invert that: have <code>rule all</code>
+  request the <code>&lt;feature&gt;_merged_output</code> files directly and let the profiling stage write a cheap
+  <code>.done</code> marker (or a small summary, JSON or a few lines of text) instead of a full HTML profile.
+  A <code>reports.enabled: true|false</code> key in <code>workflow/config/config.yaml</code> would then make the HTML
+  opt-in rather than mandatory. This alone takes the build's memory requirement from 64 GB to 48 GB.
+  See <a href="../guides/installation/#requirements">Requirements</a>.</p>
+</li>
+<li>
+<p><strong>A switch for building the BLAST databases.</strong> The BLAST databases are <strong>132.2 GiB of the 278 GiB
+  retained product</strong> — by far the largest single item, and useless to anyone who only wants
+  metadata, sequences or machine-learning datasets. A <code>blast.enabled</code> key (default <code>true</code>, so
+  current behaviour is unchanged), with per-database granularity if it is cheap —
+  <code>blast.phages</code> / <code>blast.proteins</code> / <code>blast.hosts</code> — would let a build finish at 146 GiB. The local
+  host-range screening features must then fail with a clear message naming the switch, rather than
+  a missing-file error.</p>
+</li>
+<li>
+<p><strong>A switch for the protein sequences, so a build can be DNA-only.</strong> The protein side is the other
+  large cost: 70.5 million records, a 26.8 GiB BLAST database, and a protein lookup table that needs
+  <strong>42.8 GiB of RAM and 17 minutes</strong> to build when it is first used. A user studying genomes does not
+  need any of it. A <code>proteins.enabled</code> key (default <code>true</code>) should skip the protein downloads, the
+  protein merge, the protein index and the protein BLAST database, and the <code>pbi</code> package should
+  avoid materialising the protein lookup table unless a protein method is actually called —
+  reporting a clear "this build has no protein data" error otherwise. Worth measuring separately:
+  how much of the 82 GiB peak is protein handling, so the DNA-only requirement can be stated rather
+  than estimated.</p>
+</li>
+</ul>
+<h3 id="automatic-retention-of-run-evidence">Automatic Retention of Run Evidence<a class="headerlink" href="#automatic-retention-of-run-evidence" title="Permanent link">&para;</a></h3>
+<p>Snakemake deletes a rule's outputs before re-running it. That is correct behaviour, but it means a
+partial or exploratory re-run can destroy the logs, reports and CSV summaries of the previous
+build, which are the only record of what that build contained. Several of them are not
+reproducible without re-running the whole pipeline: <code>reports/host_status_report.csv</code>,
+<code>csv/host_metadata.csv</code>, <code>csv/assembly_metadata.csv</code> and <code>csv/pipeline_run_provenance.csv</code>.</p>
+<p><strong>Today this is a human convention, not a feature.</strong> Nothing in the workflow copies, rotates or
+protects <code>pipeline_logs/</code>; the operator is expected to remember. No rule declares <code>protected()</code>
+either, and <code>protected()</code> would be the wrong tool anyway — it makes an output read-only, which
+blocks the re-run instead of preserving the evidence.</p>
+<p><strong>Proposed:</strong> an <code>onstart</code> handler that, before any job runs, copies the current <code>pipeline_logs/</code>
+to a timestamped directory under a configurable retention root, and prunes to the last <em>N</em> runs.
+Points to settle when implementing:</p>
+<ul>
+<li><strong>Cost.</strong> A full <code>pipeline_logs/</code> is on the order of 1 GB per run, so retention has to be
+  bounded and the root should be configurable (and ideally outside the repository).</li>
+<li><strong>Scope.</strong> Copy everything, or only the evidence files that cannot be regenerated cheaply? The
+  second is smaller but needs a maintained list, which will drift.</li>
+<li><strong>When not to run.</strong> A dry run must not take a copy, and a no-op invocation should not either —
+  <code>onstart</code> fires only when jobs will actually execute, which is close to the right condition but
+  worth verifying.</li>
+<li><strong>Reporting.</strong> The run's log should say where the copy went, so the path is discoverable
+  afterwards rather than from memory.</li>
+</ul>
+<h3 id="sequence-encoding-and-framework-interoperability">Sequence Encoding and Framework Interoperability<a class="headerlink" href="#sequence-encoding-and-framework-interoperability" title="Permanent link">&para;</a></h3>
+<p>Models do not consume DNA as text. Every project that trains on PBI-Scope output therefore writes
+the same conversion layer, and today that layer is entirely the user's to write.</p>
+<p><strong>What the package does today</strong></p>
+<ul>
+<li><code>PhageHostStreamingDataset</code> and <code>PhageHostIndexedDataset</code> both accept a <code>transform=</code> callable,
+  applied to each sample as it is produced. The hook exists and works.</li>
+<li><code>phage_host_collate_fn</code> assembles a batch by grouping each field into a list, which is what lets
+  a batch hold mixed types (identifiers, metadata, sequences of different lengths).</li>
+<li>Sequences therefore reach the model as <strong>variable-length strings</strong>, and the batch as <strong>lists of
+  Python objects</strong>.</li>
+</ul>
+<p><strong>What the package does not do</strong></p>
+<ul>
+<li><strong>No encoders ship.</strong> There is no one-hot encoder, no k-mer counter, no integer encoding, and no
+  reverse-complement augmentation. <code>transform=</code> is an empty socket.</li>
+<li><strong>No fixed-shape batching.</strong> Nothing pads or truncates to a declared length, and the collate
+  function returns lists rather than arrays or tensors, so there is no path to a rectangular batch
+  without writing one.</li>
+<li><strong>No TensorFlow or Keras path.</strong> Both dataset classes derive from <code>torch.utils.data</code>, and the
+  documented usage is PyTorch's <code>DataLoader</code>.</li>
+</ul>
+<p><strong>Proposed</strong></p>
+<ol>
+<li><strong>An encoding module</strong> (<code>pbi.encoding</code>), a few composable callables usable directly as
+   <code>transform=</code>, each documenting its output shape and dtype: one-hot over an explicit <code>A, C, G, T</code>
+   order with a zero vector for unknown bases and padding; k-mer frequency vectors; ordinal
+   encoding; optional reverse-complement augmentation. The alphabet order must be part of the
+   documented contract, since a model trained under one order silently misreads data encoded under
+   another.</li>
+<li><strong>A fixed-shape batch assembler</strong>, offered as an alternative collate function: pad or truncate
+   to a declared maximum length and emit arrays or tensors. <strong>Whether an over-long sequence is
+   truncated or dropped must be an explicit, logged choice</strong>, not an implementation detail — a
+   quiet truncation changes what the model is trained on without changing any visible count.</li>
+<li><strong>A TensorFlow/Keras equivalent</strong>, if it can be done without a hard dependency. The retrieval
+   layer is framework-agnostic; only the dataset wrappers are not. The natural form is
+   <code>tf.data.Dataset.from_generator</code> over the same iterator with an explicit <code>output_signature</code>,
+   with TensorFlow kept an optional extra so a PyTorch-only or framework-free install is unaffected.</li>
+<li><strong>Document the memory arithmetic</strong>, because it decides what is feasible. A dense one-hot
+   encoding of a 7 Mbp bacterial genome in <code>float32</code> is about 112 MB <strong>per sample</strong>, so even a
+   small batch exceeds what most machines will hold; <code>int8</code> cuts that to 28 MB, and packed or
+   sparse representations further. Whole-genome dense encoding is a design choice with a price
+   attached, and the documentation should state the price rather than let a user discover it.</li>
+</ol>
+<h3 id="private-data-enrichment-and-ingestion-experience">Private Data: Enrichment and Ingestion Experience<a class="headerlink" href="#private-data-enrichment-and-ingestion-experience" title="Permanent link">&para;</a></h3>
+<p>Private sources are ingested with the identifiers, host names, labels and basic sequence statistics
+(length, GC content, contig count, measured at ingestion since v0.8.0), but none of the annotation
+that public records inherit from PhageScope: no gene calls, protein functions, lifestyle,
+completeness, terminators or tRNAs. Anything that filters or groups on those fields therefore
+leaves private records out.</p>
+<ul>
+<li><strong>A pleasant way to add features on the fly.</strong> A declarative, opt-in enrichment step — "annotate
+  these private sources with X" — rather than a hand-written script per dataset.</li>
+<li><strong>Default to the tools PhageScope uses</strong>, so private and public annotations are comparable rather
+  than merely co-located (gene calling, protein function, lifestyle, completeness, terminators, tRNAs;
+  see the PhageScope papers for the current set). Each enrichment should record which tool and version
+  produced it, in the same spirit as the host-evidence provenance.</li>
+<li><strong>Clearer ingestion documentation</strong>, with worked examples of the directory layout, a minimal
+  <code>metadata.csv</code>, the phage-only case, and what each column does to the resulting rows.</li>
+<li><strong>Invalidate the manifest automatically when private data change.</strong> <code>private_manifest.json</code>
+  currently persists after files are edited, so a stale fingerprint can describe data that no longer
+  matches; it should be detected and refreshed (or removed) as part of ingestion.</li>
+<li><strong>A machine-readable guide for AI agents</strong> (a descriptive Markdown file shipped with the private-data
+  documentation) describing the expected layout, column semantics and validation rules, so an agent
+  asked to clean or reformat someone's dataset for ingestion has the contract in front of it instead
+  of inferring it from the code.</li>
 </ul>
 <h3 id="user-interface">User Interface<a class="headerlink" href="#user-interface" title="Permanent link">&para;</a></h3>
 <ul>
@@ -2042,6 +2299,11 @@
 <li>API usage examples in multiple languages</li>
 <li>Best practices guide</li>
 <li>Troubleshooting knowledge base</li>
+<li><strong>Rewrite <code>notebooks/04_data_release_exploration.ipynb</code> after the next data release.</strong> The notebook
+  demonstrates exploring a published release archive — the database without the sequence files — and
+  the release layout has changed enough since it was written that it is better redone against the
+  next archive than patched now. It is the one notebook still committed with failed cells
+  (<code>tests/test_notebooks_committed.py</code> lists it as a known failure).</li>
 </ul>
 <h3 id="community-engagement">Community Engagement<a class="headerlink" href="#community-engagement" title="Permanent link">&para;</a></h3>
 <ul>

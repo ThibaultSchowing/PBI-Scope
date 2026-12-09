@@ -270,7 +270,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../guides/analysis-guide/" class="md-tabs__link">
+        <a href="../../guides/pbi-package/" class="md-tabs__link">
           
   
   
@@ -523,14 +523,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guides/storytelling/" class="md-nav__link">
+      <a href="../../guides/how-it-works/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Story (One Read)
+    How It Works
   
 
     
@@ -551,14 +551,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guides/how-it-works/" class="md-nav__link">
+      <a href="../../notebooks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    How It Works
+    Notebooks
   
 
     
@@ -640,6 +640,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/pbi-package/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PBI Package
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/machine-learning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Machine-Learning Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/analysis-guide/" class="md-nav__link">
         
   
@@ -676,62 +732,6 @@
     
   
     Building Custom Containers
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guides/pbi-package/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    PBI Package
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guides/machine-learning/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Machine Learning
   
 
     
@@ -1077,6 +1077,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#identifiers-shared-between-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Identifiers shared between sources
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#hostprivate-link-files" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1259,6 +1270,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../developer/benchmarking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../developer/ai-workflow/" class="md-nav__link">
         
   
@@ -1401,6 +1440,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#identifiers-shared-between-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Identifiers shared between sources
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#hostprivate-link-files" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1449,6 +1499,7 @@
 <p>For a quick visual overview of all PhageScope tables and data quality, see the <a href="../../reports/database_validation.html">Database Validation Report</a> and <a href="../../reports/phage_metadata_report.html">Phage Metadata Report</a>.</p>
 </div>
 <h2 id="current-statistics">Current Statistics<a class="headerlink" href="#current-statistics" title="Permanent link">&para;</a></h2>
+<p>Figures from the 2026-12 build (public sources plus the five-record synthetic <code>test_private</code> set).</p>
 <table>
 <thead>
 <tr>
@@ -1458,35 +1509,41 @@
 </thead>
 <tbody>
 <tr>
-<td>Phages in DB</td>
-<td>1,350,644</td>
+<td>Phage records in DB <code>(Phage_ID, Source_DB)</code></td>
+<td>1,350,640</td>
 </tr>
 <tr>
-<td>Proteins in DB</td>
+<td>Protein records in DB</td>
 <td>71,971,209</td>
 </tr>
 <tr>
-<td>Hosts in DB</td>
-<td>5,529</td>
+<td>Host genomes in DB</td>
+<td>5,530 (5,527 public, 3 private)</td>
 </tr>
 <tr>
-<td>Phage-Host Associations</td>
-<td>1,241,301</td>
+<td>Phage–host associations</td>
+<td>1,252,358</td>
 </tr>
 <tr>
-<td>Phage sequences</td>
+<td>Phage sequences (indexed)</td>
 <td>1,327,915</td>
 </tr>
 <tr>
-<td>Protein sequences</td>
-<td>71,969,191</td>
+<td>Protein sequences (indexed)</td>
+<td>70,523,353</td>
 </tr>
 <tr>
-<td>Host sequences</td>
-<td>5,517</td>
+<td>Public host genomes (indexed FASTA)</td>
+<td>5,515</td>
 </tr>
 </tbody>
 </table>
+<p>Fewer sequences than records is expected: sequences are stored once per identifier, see
+<a href="#identifiers-shared-between-sources">Identifiers shared between sources</a>. Notebook
+<a href="https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/00_pipeline_logs.ipynb"><code>00_pipeline_logs</code></a>
+reconciles every count on this page from the build's logs, and
+<a href="https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/01_database_exploration.ipynb"><code>01_database_exploration</code></a>
+walks through the structure below.</p>
 <h2 id="core-structure">Core structure<a class="headerlink" href="#core-structure" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>DuckDB</strong>: phage-centric star schema for analytical metadata queries</li>
@@ -1496,18 +1553,74 @@
 <li><strong>Link/mapping files</strong>: host and private-source resolution paths</li>
 </ul>
 <h2 id="schema-duckdb">Schema (DuckDB)<a class="headerlink" href="#schema-duckdb" title="Permanent link">&para;</a></h2>
+<p>Every table that describes a phage is keyed on <strong><code>(Phage_ID, Source_DB)</code></strong> — never <code>Phage_ID</code> alone.
+Every table with a <code>source_type</code> column uses exactly two values, <code>public</code> and <code>private</code> (databases built
+before 2026-12-04 label public dimension rows and hosts <code>phagescope</code>; <code>pbi</code> treats anything other than
+<code>private</code> as public).</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>                     dim_proteins -------------------+
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>                  dim_terminators -------------------+
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>                  dim_anti_crispr -------------------+
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>             dim_virulent_factors -------------------+
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>             dim_virulent_factors -------------------+   (Phage_ID, Source_DB)
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>       dim_transmembrane_proteins -------------------+--&gt; fact_phages
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>                   dim_trna_tmrna -------------------+
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>dim_antimicrobial_resistance_genes ------------------+
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>                  dim_crispr_array ------------------+
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>               dataset_provenance -------------------+
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>          pipeline_run_provenance -------------------+
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>                 dim_crispr_arrays ------------------+
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>             dim_phage_host_links -------------------+
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>              dim_host_provenance -------------------+
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>VIEW phage_host_associations (Phage_ID, Source_DB, Host_ID, Host_Evidence, Host_Method)
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>        └── Host_ID ──&gt; dim_hosts ── Assembly_Accession ──&gt; dim_assembly_metadata
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>dataset_provenance, pipeline_run_provenance,     (build identity; see notebook 06_reproducibility)
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>database_build_provenance
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>private_interactions, private_phage_host_associations, private_entity_attributes
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>  (private_phage_host_associations.asserts_interaction = false keeps a tested
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>   non-interaction out of phage_host_associations; the row is still recorded)
 </code></pre></div>
-<p>Host data is <strong>not</strong> a DuckDB dimension table. Host sequences are stored as FASTA files and linked via mapping files.</p>
+<p>Host genome <strong>metadata</strong> is in <code>dim_hosts</code>; host <strong>sequences</strong> stay in indexed FASTA files, located through
+<code>host_fasta_mapping.json</code>.</p>
+<h2 id="identifiers-shared-between-sources">Identifiers shared between sources<a class="headerlink" href="#identifiers-shared-between-sources" title="Permanent link">&para;</a></h2>
+<p>IMG/VR and MetaVR distribute 22,720 genomes under the same <code>IMGVR_UViG_*</code> accessions. They are kept as
+separate records — their metadata and host evidence differ — so always join on <code>(Phage_ID, Source_DB)</code>.
+Sequences are stored once per identifier in the merged FASTA, with the first copy kept (IMG/VR precedes
+MetaVR in the merge order):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Shared identifiers</th>
+<th>Identical sequences</th>
+<th>Different sequences</th>
+<th>Served sequence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Phage genomes</td>
+<td>22,720</td>
+<td>22,720</td>
+<td>0</td>
+<td>the common sequence — correct for both records</td>
+</tr>
+<tr>
+<td>Proteins</td>
+<td>1,445,838</td>
+<td>6,797</td>
+<td>1,439,041</td>
+<td>IMG/VR's</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition warning">
+<p class="admonition-title">Known limitation: MetaVR proteins of shared genomes</p>
+<p>The two sources' protein sets for a shared genome come from separate gene calls that reuse the same
+identifiers (<code>&lt;accession&gt;_1</code>, <code>_2</code>, …), so most differ. <code>dim_proteins</code> holds both sources' metadata,
+but the protein FASTA serves IMG/VR's sequence for every shared identifier, so a MetaVR protein of a
+shared genome is paired with IMG/VR's sequence. This affects under 2% of genomes. Until protein
+sequences are keyed on <code>(Protein_ID, Source_DB)</code>, exclude <code>Source_DB = 'MetaVR'</code> proteins whose
+<code>Phage_ID</code> also occurs under <code>IMGVR</code> from protein-level work, or use the IMG/VR records. The skipped
+copies are listed in <code>pipeline_logs/reports/all_proteins_duplicates.html</code>.</p>
+</div>
 <h2 id="hostprivate-link-files">Host/private link files<a class="headerlink" href="#hostprivate-link-files" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>phage_host_candidates.csv</code></li>

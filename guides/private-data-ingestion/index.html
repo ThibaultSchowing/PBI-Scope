@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://ThibaultSchowing.github.io/PBI-Scope/guides/private-data-ingestion/">
       
       
-        <link rel="prev" href="../machine-learning/">
+        <link rel="prev" href="../custom-containers/">
       
       
         <link rel="next" href="../logging/">
@@ -272,7 +272,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="../analysis-guide/" class="md-tabs__link">
+        <a href="../pbi-package/" class="md-tabs__link">
           
   
   
@@ -523,14 +523,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../storytelling/" class="md-nav__link">
+      <a href="../how-it-works/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Story (One Read)
+    How It Works
   
 
     
@@ -551,14 +551,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../how-it-works/" class="md-nav__link">
+      <a href="../../notebooks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    How It Works
+    Notebooks
   
 
     
@@ -643,6 +643,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../pbi-package/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PBI Package
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../machine-learning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Machine-Learning Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../analysis-guide/" class="md-nav__link">
         
   
@@ -679,62 +735,6 @@
     
   
     Building Custom Containers
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../pbi-package/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    PBI Package
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../machine-learning/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Machine Learning
   
 
     
@@ -944,6 +944,34 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Validate what was ingested">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-private-rows-carry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What private rows carry
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#labels-that-deny-an-interaction" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Labels that deny an interaction
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1359,6 +1387,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../developer/benchmarking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../developer/ai-workflow/" class="md-nav__link">
         
   
@@ -1598,6 +1654,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Validate what was ingested">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-private-rows-carry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What private rows carry
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#labels-that-deny-an-interaction" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Labels that deny an interaction
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1651,7 +1735,7 @@
 <div class="admonition warning">
 <p class="admonition-title">Delete the manifest after changing private data</p>
 <p>After adding, removing, or modifying private data sources, you <strong>must</strong> delete the manifest file to force the pipeline to re-scan your data:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>&lt;container_name&gt;<span class="w"> </span>rm<span class="w"> </span>/private-data/private_manifest.json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>rm<span class="w"> </span>private_data/private_manifest.json<span class="w">      </span><span class="c1"># on the host; /private-data/… inside the containers</span>
 </code></pre></div>
 <p>Without this step, the pipeline will reuse the cached manifest and your changes will be ignored.</p>
 </div>
@@ -1700,7 +1784,7 @@
 </tr>
 <tr>
 <td><code>interaction</code></td>
-<td>Either <code>temperate</code> or <code>virulent</code></td>
+<td>Interaction label, free text (lower-cased on ingestion). Use <code>virulent</code> / <code>temperate</code> to match the public <code>Lifestyle</code> values, or your own labels — including explicit negatives such as <code>no_infection</code></td>
 </tr>
 </tbody>
 </table>
@@ -1742,11 +1826,85 @@
 <a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">source_type</span><span class="p">,</span><span class="w"> </span><span class="n">Source_DB</span><span class="p">;</span>
 </code></pre></div>
 <p>If you filter <code>Source_DB = 'test_private'</code> and get <code>0</code>, first check this query to confirm the exact source name currently present (for example <code>test_private_2</code>).</p>
+<h3 id="what-private-rows-carry">What private rows carry<a class="headerlink" href="#what-private-rows-carry" title="Permanent link">&para;</a></h3>
+<p>Ingestion measures the sequences you supply, so a private row is comparable with a public one:</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fact_phages.Length</code>, <code>fact_phages.GC_content</code></td>
+<td>measured from <code>phage.fasta</code></td>
+</tr>
+<tr>
+<td><code>dim_hosts.Genome_Length</code>, <code>dim_hosts.GC_Content</code></td>
+<td>measured from the host's file, <strong>all contigs pooled</strong></td>
+</tr>
+<tr>
+<td><code>dim_hosts.Assembly_Level</code></td>
+<td><code>Complete Genome (private)</code> for a single-record file, <code>Contig (private)</code> otherwise</td>
+</tr>
+<tr>
+<td><code>fact_phages.Taxonomy</code>, <code>Completeness</code>, <code>Cluster</code>, <code>Subcluster</code></td>
+<td><code>NULL</code> (not applicable)</td>
+</tr>
+<tr>
+<td><code>dim_hosts.Assembly_Accession</code>, <code>RefSeq_Category</code></td>
+<td><code>NULL</code> (not an NCBI assembly)</td>
+</tr>
+</tbody>
+</table>
+<p>Length counts every base, ambiguous ones included, and GC is <code>(G + C) / length × 100</code> — the
+convention PhageScope uses for its own <code>GC_content</code>, so the two are on the same scale. Reading the
+files costs a few seconds per gigabyte at ingestion.</p>
+<p>This matters beyond tidiness: the negative generators draw from "every phage that has a length and
+a GC value", so before this was measured no private phage could ever be drawn, and a query filtering
+or ordering on <code>Length</code> or <code>GC_content</code> left private records out without saying so.</p>
+<p>The label is stored as the phage's <code>Lifestyle</code> in <code>fact_phages</code> and as <code>interaction</code> in
+<code>private_interactions</code>. Every private association has <code>Host_Evidence = 'private_user_supplied'</code>, so
+<code>host_evidence=["private_user_supplied"]</code> selects exactly your pairs.</p>
+<h3 id="labels-that-deny-an-interaction">Labels that deny an interaction<a class="headerlink" href="#labels-that-deny-an-interaction" title="Permanent link">&para;</a></h3>
+<p>A label that <em>denies</em> an interaction is not served as one. These labels are read as a denial
+(case, spaces, hyphens and slashes are ignored):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>no_infection   no_interaction   non_host   not_host   no_lysis   no_plaque
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>no_growth      negative         resistant  not_infective  not_susceptible  no  false  0
+</code></pre></div>
+<p>Such a pair is <strong>kept</strong> — in <code>private_interactions</code>, and in
+<code>private_phage_host_associations</code> with <code>asserts_interaction = false</code> — but it is left out of the
+<code>phage_host_associations</code> view, so it is not returned as a positive by <code>get_phage_host_pairs</code> and
+<em>is</em> available to the negative generators. A pair tested more than once counts as an interaction if
+any of its rows asserts one.</p>
+<p>Anything else, including an empty label, is read as an asserted interaction, so a dataset ingested
+before this existed keeps the meaning it had.</p>
+<p>Read your own labels back with <code>get_private_interactions()</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pbi</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">r</span> <span class="o">=</span> <span class="n">pbi</span><span class="o">.</span><span class="n">quick_connect</span><span class="p">()</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">all_rows</span>  <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">get_private_interactions</span><span class="p">(</span><span class="n">source_db</span><span class="o">=</span><span class="s2">"MyLab"</span><span class="p">)</span>                      <span class="c1"># both outcomes</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="n">positives</span> <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">get_private_interactions</span><span class="p">(</span><span class="n">source_db</span><span class="o">=</span><span class="s2">"MyLab"</span><span class="p">,</span> <span class="n">asserts_interaction</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="n">negatives</span> <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">get_private_interactions</span><span class="p">(</span><span class="n">source_db</span><span class="o">=</span><span class="s2">"MyLab"</span><span class="p">,</span> <span class="n">asserts_interaction</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</code></pre></div>
+<p>Laboratory-tested negatives are worth more than sampled ones: they say a phage was <em>tried</em> on a
+strain and failed, which no public phage database records. Train on them in preference to generated
+negatives where you have them — see
+<a href="../machine-learning/">Machine Learning</a>.</p>
 <h2 id="output-mappings">Output mappings<a class="headerlink" href="#output-mappings" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>private_phage_mapping.json</code> routes private phage retrieval</li>
 <li><code>host_fasta_mapping.json</code> includes host paths (public + private)</li>
 </ul>
+<p>Private sequences are read from <code>private_data/</code> itself, which is mounted into the <code>pipeline</code> and
+<code>analysis</code> containers only. The REST API therefore answers metadata queries about private phages but
+returns <code>404</code> for their sequences; notebook
+<a href="https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/08_api_client.ipynb"><code>08_api_client</code></a>
+shows the compose change that enables it. Notebooks
+<a href="https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/02_sequence_retrieval.ipynb"><code>02_sequence_retrieval</code></a>
+and <a href="https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/09_blast_search.ipynb"><code>09_blast_search</code></a>
+use the bundled <code>test_private</code> source.</p>
 <h2 id="logs">Logs<a class="headerlink" href="#logs" title="Permanent link">&para;</a></h2>
 <p>In Docker runs, logs/reports are available in <code>./pipeline_logs/</code>.</p>
 <p>Private-source validation details are written to:</p>
@@ -1762,7 +1920,7 @@
 </ul>
 <p>For provenance/version-pinning details and public-source diagnostics, see:</p>
 <ul>
-<li><a href="../how-it-works/#data-provenance">How It Works</a></li>
+<li><a href="../how-it-works/#what-a-build-records-about-itself">How It Works</a></li>
 </ul>
 
 

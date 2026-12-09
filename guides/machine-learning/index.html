@@ -16,7 +16,7 @@
         <link rel="prev" href="../pbi-package/">
       
       
-        <link rel="next" href="../private-data-ingestion/">
+        <link rel="next" href="../analysis-guide/">
       
       
         
@@ -27,7 +27,7 @@
     
     
       
-        <title>Machine Learning - PBI-Scope Documentation</title>
+        <title>Machine-Learning Datasets - PBI-Scope Documentation</title>
       
     
     
@@ -78,7 +78,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#machine-learning-with-pbi-scope" class="md-skip">
+        <a href="#machine-learning-datasets" class="md-skip">
           Skip to content
         </a>
       
@@ -116,7 +116,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Machine Learning
+              Machine-Learning Datasets
             
           </span>
         </div>
@@ -272,7 +272,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="../analysis-guide/" class="md-tabs__link">
+        <a href="../pbi-package/" class="md-tabs__link">
           
   
   
@@ -523,14 +523,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../storytelling/" class="md-nav__link">
+      <a href="../how-it-works/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Story (One Read)
+    How It Works
   
 
     
@@ -551,14 +551,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../how-it-works/" class="md-nav__link">
+      <a href="../../notebooks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    How It Works
+    Notebooks
   
 
     
@@ -643,62 +643,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../analysis-guide/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Analysis Container
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../custom-containers/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Building Custom Containers
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../pbi-package/" class="md-nav__link">
         
   
@@ -743,7 +687,7 @@
   <span class="md-ellipsis">
     
   
-    Machine Learning
+    Machine-Learning Datasets
   
 
     
@@ -761,7 +705,7 @@
   <span class="md-ellipsis">
     
   
-    Machine Learning
+    Machine-Learning Datasets
   
 
     
@@ -787,694 +731,76 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#quick-start" class="md-nav__link">
+  <a href="#1-choose-positives-by-evidence" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Quick Start
+        1. Choose positives by evidence
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Quick Start">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#1-set-up-your-environment" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        1. Set Up Your Environment
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#2-connect-to-database" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2. Connect to Database
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#3-query-phage-host-pairs" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3. Query Phage-Host Pairs
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#4-generate-training-data" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4. Generate Training Data
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#understanding-the-data" class="md-nav__link">
+  <a href="#2-generate-negatives-and-know-what-they-teach" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Understanding the Data
+        2. Generate negatives — and know what they teach
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Understanding the Data">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#database-schema" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Database Schema
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#key-fields-for-ml" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Key Fields for ML
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Key Fields for ML">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#phage-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phage Features
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#host-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Host Features
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#data-access-patterns" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Data Access Patterns
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Data Access Patterns">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#query-specific-phages" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Query Specific Phages
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#get-host-by-phage" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Get Host by Phage
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#get-phage-host-pairs-with-filters" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Get Phage-Host Pairs with Filters
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#feature-engineering-guide" class="md-nav__link">
+  <a href="#3-split-so-the-test-set-is-genuinely-unseen" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Feature Engineering Guide
+        3. Split so the test set is genuinely unseen
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Feature Engineering Guide">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#basic-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Basic Features
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#k-mer-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        K-mer Features
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#sequence-composition-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Sequence Composition Features
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#protein-based-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Protein-Based Features
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#generating-training-data" class="md-nav__link">
+  <a href="#4-feed-sequences-to-a-model" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Generating Training Data
+        4. Feed sequences to a model
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Generating Training Data">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#negative-example-strategies" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Negative Example Strategies
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Negative Example Strategies">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#1-random-negatives" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        1. Random Negatives
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#2-gc-based-negatives" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2. GC-Based Negatives
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#3-taxonomy-based-negatives" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3. Taxonomy-Based Negatives
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#4-mixed-strategy-recommended" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4. Mixed Strategy (Recommended)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#model-selection" class="md-nav__link">
+  <a href="#measure-what-your-negatives-are-worth" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Model Selection
+        Measure what your negatives are worth
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Model Selection">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#traditional-ml-models" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Traditional ML Models
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Traditional ML Models">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#random-forest" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Random Forest
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#gradient-boosting-xgboost" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Gradient Boosting (XGBoost)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#deep-learning-models" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Deep Learning Models
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Deep Learning Models">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#sequence-cnn" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Sequence CNN
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#lstm-for-sequential-patterns" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        LSTM for Sequential Patterns
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#example-projects" class="md-nav__link">
+  <a href="#checklist-before-reporting-a-result" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Example Projects
+        Checklist before reporting a result
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Example Projects">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#1-host-range-prediction" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        1. Host Range Prediction
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#2-therapeutic-candidate-identification" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2. Therapeutic Candidate Identification
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#3-lifestyle-classification" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3. Lifestyle Classification
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#best-practices" class="md-nav__link">
+  <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Best Practices
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Best Practices">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#data-splitting" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Data Splitting
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#cross-validation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Cross-Validation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#handling-imbalanced-data" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Handling Imbalanced Data
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#model-evaluation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Model Evaluation
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#common-pitfalls" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Common Pitfalls
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Common Pitfalls">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#1-data-leakage" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        1. Data Leakage
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#2-overfitting" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2. Overfitting
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#3-imbalanced-negatives" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3. Imbalanced Negatives
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#4-ignoring-sequence-context" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4. Ignoring Sequence Context
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#advanced-topics" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Advanced Topics
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Advanced Topics">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#transfer-learning" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Transfer Learning
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#interpretability" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Interpretability
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#ensemble-methods" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Ensemble Methods
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#resources" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Resources
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Resources">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#documentation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Documentation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#related-papers" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Related Papers
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#tools" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Tools
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#getting-help" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Getting Help
+        See also
       
     </span>
   </a>
@@ -1485,6 +811,62 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../analysis-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Analysis Container
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../custom-containers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building Custom Containers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1899,6 +1281,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../developer/benchmarking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../developer/ai-workflow/" class="md-nav__link">
         
   
@@ -2008,694 +1418,76 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#quick-start" class="md-nav__link">
+  <a href="#1-choose-positives-by-evidence" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Quick Start
+        1. Choose positives by evidence
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Quick Start">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#1-set-up-your-environment" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        1. Set Up Your Environment
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#2-connect-to-database" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2. Connect to Database
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#3-query-phage-host-pairs" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3. Query Phage-Host Pairs
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#4-generate-training-data" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4. Generate Training Data
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#understanding-the-data" class="md-nav__link">
+  <a href="#2-generate-negatives-and-know-what-they-teach" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Understanding the Data
+        2. Generate negatives — and know what they teach
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Understanding the Data">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#database-schema" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Database Schema
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#key-fields-for-ml" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Key Fields for ML
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Key Fields for ML">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#phage-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phage Features
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#host-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Host Features
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#data-access-patterns" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Data Access Patterns
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Data Access Patterns">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#query-specific-phages" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Query Specific Phages
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#get-host-by-phage" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Get Host by Phage
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#get-phage-host-pairs-with-filters" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Get Phage-Host Pairs with Filters
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#feature-engineering-guide" class="md-nav__link">
+  <a href="#3-split-so-the-test-set-is-genuinely-unseen" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Feature Engineering Guide
+        3. Split so the test set is genuinely unseen
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Feature Engineering Guide">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#basic-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Basic Features
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#k-mer-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        K-mer Features
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#sequence-composition-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Sequence Composition Features
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#protein-based-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Protein-Based Features
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#generating-training-data" class="md-nav__link">
+  <a href="#4-feed-sequences-to-a-model" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Generating Training Data
+        4. Feed sequences to a model
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Generating Training Data">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#negative-example-strategies" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Negative Example Strategies
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Negative Example Strategies">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#1-random-negatives" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        1. Random Negatives
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#2-gc-based-negatives" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2. GC-Based Negatives
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#3-taxonomy-based-negatives" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3. Taxonomy-Based Negatives
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#4-mixed-strategy-recommended" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4. Mixed Strategy (Recommended)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#model-selection" class="md-nav__link">
+  <a href="#measure-what-your-negatives-are-worth" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Model Selection
+        Measure what your negatives are worth
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Model Selection">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#traditional-ml-models" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Traditional ML Models
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Traditional ML Models">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#random-forest" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Random Forest
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#gradient-boosting-xgboost" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Gradient Boosting (XGBoost)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#deep-learning-models" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Deep Learning Models
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Deep Learning Models">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#sequence-cnn" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Sequence CNN
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#lstm-for-sequential-patterns" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        LSTM for Sequential Patterns
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#example-projects" class="md-nav__link">
+  <a href="#checklist-before-reporting-a-result" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Example Projects
+        Checklist before reporting a result
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Example Projects">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#1-host-range-prediction" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        1. Host Range Prediction
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#2-therapeutic-candidate-identification" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2. Therapeutic Candidate Identification
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#3-lifestyle-classification" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3. Lifestyle Classification
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#best-practices" class="md-nav__link">
+  <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Best Practices
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Best Practices">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#data-splitting" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Data Splitting
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#cross-validation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Cross-Validation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#handling-imbalanced-data" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Handling Imbalanced Data
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#model-evaluation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Model Evaluation
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#common-pitfalls" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Common Pitfalls
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Common Pitfalls">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#1-data-leakage" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        1. Data Leakage
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#2-overfitting" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2. Overfitting
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#3-imbalanced-negatives" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3. Imbalanced Negatives
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#4-ignoring-sequence-context" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4. Ignoring Sequence Context
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#advanced-topics" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Advanced Topics
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Advanced Topics">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#transfer-learning" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Transfer Learning
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#interpretability" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Interpretability
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#ensemble-methods" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Ensemble Methods
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#resources" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Resources
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Resources">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#documentation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Documentation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#related-papers" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Related Papers
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#tools" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Tools
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#getting-help" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Getting Help
+        See also
       
     </span>
   </a>
@@ -2722,647 +1514,296 @@
   
 
 
-<h1 id="machine-learning-with-pbi-scope">Machine Learning with PBI-Scope<a class="headerlink" href="#machine-learning-with-pbi-scope" title="Permanent link">&para;</a></h1>
-<p>Comprehensive guide for using the PBI-Scope database to build machine learning models for phage-host interaction prediction and other bioinformatics tasks.</p>
-<h2 id="quick-start">Quick Start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
-<h3 id="1-set-up-your-environment">1. Set Up Your Environment<a class="headerlink" href="#1-set-up-your-environment" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># Add the `pbi` package to path</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="s1">'src'</span><span class="p">))</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pbi</span><span class="w"> </span><span class="kn">import</span> <span class="n">quick_connect</span><span class="p">,</span> <span class="n">NegativeExampleGenerator</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<h1 id="machine-learning-datasets">Machine-learning datasets<a class="headerlink" href="#machine-learning-datasets" title="Permanent link">&para;</a></h1>
+<p>PBI-Scope does not train models. It hands you <strong>phage–host pairs, negatives and sequences</strong> in a
+form a model can consume, and it records enough about each pair for you to choose them carefully.
+This page covers the three decisions that matter more than the model, then how to feed the result
+to PyTorch without loading it all into memory.</p>
+<div class="admonition tip">
+<p class="admonition-title">Worked example</p>
+<p>Notebook <a href="https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/03_ml_streaming.ipynb"><code>03_ml_streaming.ipynb</code></a>
+runs every step below on the real database and <strong>measures</strong> the traps described here rather
+than asserting them. Read it alongside this page.</p>
+</div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pbi</span><span class="w"> </span><span class="kn">import</span> <span class="n">quick_connect</span><span class="p">,</span> <span class="n">NegativeExampleGenerator</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">retriever</span> <span class="o">=</span> <span class="n">quick_connect</span><span class="p">()</span>
 </code></pre></div>
-<h3 id="2-connect-to-database">2. Connect to Database<a class="headerlink" href="#2-connect-to-database" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Quick connection with all data</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">retriever</span> <span class="o">=</span> <span class="n">quick_connect</span><span class="p">()</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># Get statistics</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">stats</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_stats</span><span class="p">()</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Phages: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'database'</span><span class="p">][</span><span class="s1">'phages'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Hosts: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'database'</span><span class="p">][</span><span class="s1">'hosts'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Phage-Host Associations: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'database'</span><span class="p">][</span><span class="s1">'phage_host_associations'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<h2 id="1-choose-positives-by-evidence">1. Choose positives by evidence<a class="headerlink" href="#1-choose-positives-by-evidence" title="Permanent link">&para;</a></h2>
+<p>Every row of <code>phage_host_associations</code> is a <em>recorded</em> host, but most were <strong>predicted upstream</strong>
+by PhageScope (BLAST or DeepHost) rather than reported by the source database. Each pair says
+which, in two columns:</p>
+<table>
+<thead>
+<tr>
+<th><code>Host_Evidence</code></th>
+<th>Meaning</th>
+<th>Share of associations</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>source_provided_unspecified</code></td>
+<td>host given by the source database; how it was established is not recorded</td>
+<td>~36%</td>
+</tr>
+<tr>
+<td><code>predicted</code></td>
+<td>assigned by BLAST or DeepHost (<code>Host_Method</code> says which)</td>
+<td>~64%</td>
+</tr>
+<tr>
+<td><code>private_user_supplied</code></td>
+<td>from your own private data</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>missing</code></td>
+<td>no usable host string upstream</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>Shares are from the current build; notebook 03 section 2 prints the exact figures.</p>
+<p>Pass <code>host_evidence=</code> to keep only the kinds you want. It is accepted by
+<code>get_phage_host_pairs</code>, <code>get_phage_host_pairs_iterator</code>, <code>get_phage_host_metadata</code>, both dataset
+classes, the matching <code>APIClient</code> methods and the <code>/phage-host-pairs</code> and <code>/phage-host-metadata</code>
+endpoints (repeat the query parameter for several values).</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">positives</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_metadata</span><span class="p">(</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="n">where_clause</span><span class="o">=</span><span class="s2">"p.Completeness IN ('Complete', 'High-quality')"</span><span class="p">,</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    <span class="n">host_evidence</span><span class="o">=</span><span class="p">[</span><span class="s2">"source_provided_unspecified"</span><span class="p">,</span> <span class="s2">"private_user_supplied"</span><span class="p">],</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    <span class="n">limit</span><span class="o">=</span><span class="mi">5000</span><span class="p">,</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="p">)</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="c1"># get_phage_host_metadata names the species column Host_Species; the negative generators and</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="c1"># get_phage_host_pairs call it Species_Name. Align them before concatenating.</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="n">positives</span> <span class="o">=</span> <span class="n">positives</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"Host_Species"</span><span class="p">:</span> <span class="s2">"Species_Name"</span><span class="p">})</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="n">positives</span><span class="p">[</span><span class="s2">"Label"</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="n">positives</span><span class="p">[[</span><span class="s2">"Phage_ID"</span><span class="p">,</span> <span class="s2">"Phage_Source"</span><span class="p">,</span> <span class="s2">"Host_ID"</span><span class="p">,</span> <span class="s2">"Species_Name"</span><span class="p">,</span> <span class="s2">"Host_Evidence"</span><span class="p">,</span> <span class="s2">"Host_Method"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
 </code></pre></div>
-<h3 id="3-query-phage-host-pairs">3. Query Phage-Host Pairs<a class="headerlink" href="#3-query-phage-host-pairs" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Get positive interaction examples</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">positive_pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs</span><span class="p">(</span><span class="n">limit</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span>
+<p>The default, <code>None</code>, keeps every pair.</p>
+<div class="admonition warning">
+<p class="admonition-title">Three things to know before filtering</p>
+<ul>
+<li><strong><code>source_provided_unspecified</code> is not "experimental".</strong> The upstream snapshot records no
+  per-association experimental evidence, so there is no <code>experimental</code> value — passing one
+  raises.</li>
+<li><strong>Evidence is not <code>Confidence</code></strong>, and the two are close to anti-correlated: every predicted
+  host resolves at confidence 0.70, while the low-confidence fallback path is almost entirely
+  source-provided. Filtering on confidence alone keeps every prediction.</li>
+<li><strong>A database built without host provenance raises</strong> rather than returning an empty result.</li>
+</ul>
+<p>If you train on unfiltered pairs, say so: the model is partly learning BLAST's and DeepHost's
+decision boundaries. Background in <a href="../../database/host-resolution/#host-evidence-provenance">Host Resolution</a>.</p>
+</div>
+<p><strong>Identify a phage by <code>(Phage_ID, Source_DB)</code></strong>, never <code>Phage_ID</code> alone: IMG/VR and MetaVR share
+22,720 <code>IMGVR_UViG_*</code> identifiers, often with different hosts and evidence. The <code>pbi</code> methods
+already join this way; your own SQL must too.</p>
+<p><strong>Lifestyle</strong> takes the values <code>virulent</code> and <code>temperate</code>, plus <code>-</code> (no call) and <code>filtered</code> for
+some MetaVR records. Filter on <code>Lifestyle IN ('virulent', 'temperate')</code> when you need a binary
+label.</p>
+<h2 id="2-generate-negatives-and-know-what-they-teach">2. Generate negatives — and know what they teach<a class="headerlink" href="#2-generate-negatives-and-know-what-they-teach" title="Permanent link">&para;</a></h2>
+<p>No <em>public</em> database records which phages do not infect a host, so negatives are sampled.
+<code>NegativeExampleGenerator</code> checks every candidate against <strong>all</strong> recorded associations, not only
+the positives you pass, so a real interaction you filtered out of the positives can never come back
+as a negative.</p>
+<div class="admonition tip">
+<p class="admonition-title">Laboratory-tested negatives beat sampled ones — use them if you have them</p>
+<p>A private dataset can state that a phage was tried on a strain and failed. Label those pairs
+<code>no_infection</code> (or another label from the denial list in
+<a href="../private-data-ingestion/#labels-that-deny-an-interaction">Private Data Ingestion</a>) and read
+them back with <code>get_private_interactions(asserts_interaction=False)</code>. They are not sampled, so
+none of the caveats below apply to them: no risk of an untested true interaction among them, and
+no sampling rule for a model to rediscover. Prefer them, and fall back to sampling for whatever
+they do not cover.</p>
+</div>
+<table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Method</th>
+<th>How a negative is drawn</th>
+<th>What to watch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Random</td>
+<td><code>generate_random_negatives</code></td>
+<td>any phage × any host not recorded together</td>
+<td>some may be untested true interactions</td>
+</tr>
+<tr>
+<td>GC-based</td>
+<td><code>generate_gc_based_negatives(min_gc_difference=20.0)</code></td>
+<td>host GC differs from the phage's by ≥ the threshold</td>
+<td><strong>easy by construction</strong> — see below</td>
+</tr>
+<tr>
+<td>Taxonomy</td>
+<td><code>generate_taxonomy_based_negatives</code></td>
+<td>host species differs from the phage's known hosts</td>
+<td>inherits any bias in the recorded hosts</td>
+</tr>
+<tr>
+<td>Mixed</td>
+<td><code>generate_balanced_dataset(strategy='mixed')</code></td>
+<td>a third of each</td>
+<td>mixes the caveats too</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Seed it.</strong> Pass <code>seed=</code> to the generator (or per call) and the same inputs give the same
+negatives; <code>generate_balanced_dataset</code> defaults to <code>seed=42</code>. Without a seed every run differs.</p>
+<p><strong>Always pass <code>positive_pairs</code>.</strong> Called without them, <code>generate_balanced_dataset</code> fetches <em>every</em>
+association with full phage and host sequences — over a million pairs.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">gen</span> <span class="o">=</span> <span class="n">NegativeExampleGenerator</span><span class="p">(</span><span class="n">retriever</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">negatives</span> <span class="o">=</span> <span class="n">gen</span><span class="o">.</span><span class="n">generate_random_negatives</span><span class="p">(</span><span class="n">positives</span><span class="p">,</span> <span class="n">ratio</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>   <span class="c1"># Label = 0</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c1"># Inspect data</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="nb">print</span><span class="p">(</span><span class="n">positive_pairs</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="nb">print</span><span class="p">(</span><span class="n">positive_pairs</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c1"># or positives and negatives in one call, shuffled and labelled</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="n">dataset</span> <span class="o">=</span> <span class="n">gen</span><span class="o">.</span><span class="n">generate_balanced_dataset</span><span class="p">(</span><span class="n">positive_pairs</span><span class="o">=</span><span class="n">positives</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="s2">"random"</span><span class="p">)</span>
 </code></pre></div>
-<h3 id="4-generate-training-data">4. Generate Training Data<a class="headerlink" href="#4-generate-training-data" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># Initialize negative example generator</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">neg_gen</span> <span class="o">=</span> <span class="n">NegativeExampleGenerator</span><span class="p">(</span><span class="n">retriever</span><span class="p">)</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="c1"># Create balanced dataset</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="n">dataset</span> <span class="o">=</span> <span class="n">neg_gen</span><span class="o">.</span><span class="n">generate_balanced_dataset</span><span class="p">(</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>    <span class="n">positive_pairs</span><span class="o">=</span><span class="n">positive_pairs</span><span class="p">,</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    <span class="n">strategy</span><span class="o">=</span><span class="s1">'mixed'</span><span class="p">,</span>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="n">positive_ratio</span><span class="o">=</span><span class="mf">0.5</span>
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="p">)</span>
-<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>
-<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Dataset size: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">dataset</span><span class="p">)</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Positives: </span><span class="si">{</span><span class="p">(</span><span class="n">dataset</span><span class="p">[</span><span class="s1">'Label'</span><span class="p">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Negatives: </span><span class="si">{</span><span class="p">(</span><span class="n">dataset</span><span class="p">[</span><span class="s1">'Label'</span><span class="p">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<div class="admonition danger">
+<p class="admonition-title">GC-based negatives + GC features = a model that learns the sampling rule</p>
+<p>Recorded phage–host pairs have similar GC content; GC-based negatives, by construction, do not.
+Any feature carrying GC difference then separates the classes almost perfectly. In notebook 03,
+the same model on GC-based negatives scores ROC-AUC <strong>≈ 1.00 with GC features and ≈ 0.71
+without</strong> — the first number measures the sampling rule, not biology. Either use another
+strategy, or leave GC features out and report it.</p>
+</div>
+<h2 id="3-split-so-the-test-set-is-genuinely-unseen">3. Split so the test set is genuinely unseen<a class="headerlink" href="#3-split-so-the-test-set-is-genuinely-unseen" title="Permanent link">&para;</a></h2>
+<p>A random train/test split puts pairs of the same host species on both sides, and the model is
+rewarded for recognising the host rather than the interaction. Split by group instead — host
+species is the simplest:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.model_selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">GroupShuffleSplit</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">split</span> <span class="o">=</span> <span class="n">GroupShuffleSplit</span><span class="p">(</span><span class="n">n_splits</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">test_size</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">train_idx</span><span class="p">,</span> <span class="n">test_idx</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">split</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">dataset</span><span class="p">[</span><span class="s2">"Label"</span><span class="p">],</span> <span class="n">groups</span><span class="o">=</span><span class="n">dataset</span><span class="p">[</span><span class="s2">"Species_Name"</span><span class="p">]))</span>
 </code></pre></div>
-<h2 id="understanding-the-data">Understanding the Data<a class="headerlink" href="#understanding-the-data" title="Permanent link">&para;</a></h2>
-<h3 id="database-schema">Database Schema<a class="headerlink" href="#database-schema" title="Permanent link">&para;</a></h3>
-<p>The PBI-Scope database uses a star schema:</p>
-<p><strong>Fact Tables:</strong>
-- <code>fact_phages</code> - Core phage metadata (Phage_ID, Length, GC_content, Host, Lifestyle)</p>
-<p><strong>Dimension Tables:</strong>
-- <code>dim_proteins</code> - Protein annotations
-- <code>dim_hosts</code> - Host bacterial genomes
-- <code>dim_terminators</code> - Transcription terminators
-- <code>dim_anti_crispr</code> - Anti-CRISPR proteins
-- <code>dim_virulent_factors</code> - Virulence factors
-- <code>dim_transmembrane_proteins</code> - Transmembrane proteins
-- <code>dim_trna_tmrna</code> - tRNA/tmRNA annotations
-- <code>dim_antimicrobial_resistance_genes</code> - AMR genes
-- <code>dim_crispr_arrays</code> - CRISPR arrays</p>
-<p><strong>Association Tables/Views:</strong>
-- <code>phage_host_associations</code> - View linking phages to their hosts (joins <code>dim_phage_host_links</code> and <code>dim_hosts</code> via Assembly_Accession)</p>
-<h3 id="key-fields-for-ml">Key Fields for ML<a class="headerlink" href="#key-fields-for-ml" title="Permanent link">&para;</a></h3>
-<h4 id="phage-features">Phage Features<a class="headerlink" href="#phage-features" title="Permanent link">&para;</a></h4>
+<p>In notebook 03 the same features score 0.04–0.06 ROC-AUC higher on a random split than on a
+host-disjoint one, for nothing. The notebook also shows the split expressed in SQL
+(<code>hash(h.Species_Name) % 5 = 0</code>), which works for datasets too large for a DataFrame.</p>
+<p>Splitting on phage similarity matters too. <code>Cluster</code> / <code>Subcluster</code> are available but coarse;
+species-level phage groupings (vOTUs) are not ingested yet — see <a href="../../future-steps/">Future Steps</a>.</p>
+<h2 id="4-feed-sequences-to-a-model">4. Feed sequences to a model<a class="headerlink" href="#4-feed-sequences-to-a-model" title="Permanent link">&para;</a></h2>
+<p>Metadata queries are cheap. Sequences are not — a pair carries a full host genome of several
+megabases — so for anything beyond a few thousand pairs, stream.</p>
+<table>
+<thead>
+<tr>
+<th>You want</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a DataFrame of pairs with sequences, small</td>
+<td><code>get_phage_host_pairs(where_clause, limit=…, host_evidence=…)</code></td>
+</tr>
+<tr>
+<td>fixed-size DataFrame batches</td>
+<td><code>get_phage_host_pairs_iterator(batch_size=…)</code></td>
+</tr>
+<tr>
+<td>a PyTorch <code>IterableDataset</code> (one pass, constant memory)</td>
+<td><code>retriever.create_streaming_dataset(...)</code></td>
+</tr>
+<tr>
+<td>a PyTorch <code>Dataset</code> (random access, shuffling, metadata cached)</td>
+<td><code>retriever.create_indexed_dataset(...)</code></td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">torch.utils.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataLoader</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">test_ds</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">create_indexed_dataset</span><span class="p">(</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>    <span class="n">where_clause</span><span class="o">=</span><span class="s2">"hash(h.Species_Name) % 5 = 0"</span><span class="p">,</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>    <span class="n">host_evidence</span><span class="o">=</span><span class="p">[</span><span class="s2">"source_provided_unspecified"</span><span class="p">],</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    <span class="n">transform</span><span class="o">=</span><span class="n">kmer_profile</span><span class="p">,</span>                 <span class="c1"># optional: sample dict -&gt; features</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>    <span class="n">missing_hosts_csv</span><span class="o">=</span><span class="s2">"skipped_pairs.csv"</span><span class="p">,</span>  <span class="c1"># records every pair that could not be served</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="p">)</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="n">loader</span> <span class="o">=</span> <span class="n">DataLoader</span><span class="p">(</span><span class="n">test_ds</span><span class="p">,</span> <span class="n">batch_size</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
 <ul>
-<li><code>Phage_ID</code> - Unique identifier</li>
-<li><code>Length</code> - Genome length (bp)</li>
-<li><code>GC_content</code> - GC percentage</li>
-<li><code>Taxonomy</code> - Taxonomic classification</li>
-<li><code>Lifestyle</code> - Lytic, lysogenic, or temperate</li>
-<li><code>Cluster</code> - Phage cluster</li>
-<li><code>Phage_Sequence</code> - DNA sequence</li>
+<li><strong>Transforms</strong> turn each sample into model input as it is produced, so whole genomes never
+  accumulate. Notebook 03 section 6 has a 3-mer profile transform you can copy.</li>
+<li><strong>Missing sequences are skipped with a warning, not an error.</strong> Pass <code>missing_hosts_csv</code> and read
+  it after an epoch rather than trusting the sample count.</li>
+<li><code>get_phage_host_pairs</code> returns the whole host genome by default (<code>host_contig_mode="concat"</code>);
+  <strong>the streaming dataset and the iterator return the longest contig only</strong> unless you ask for
+  <code>"concat"</code>. That is the whole genome for a complete assembly, which most public host genomes are —
+  but on a draft assembly it is a fraction of one: over the 200 draft assemblies of an external
+  laboratory dataset the longest contig was a median 10.6% of the genome. A warning is now logged
+  the first time each multi-contig host is truncated this way.</li>
 </ul>
-<h4 id="host-features">Host Features<a class="headerlink" href="#host-features" title="Permanent link">&para;</a></h4>
+<p>Columns returned with each pair: <code>Phage_ID</code>, <code>Host_ID</code>, <code>Phage_Source</code>, <code>Phage_Source_Type</code>,
+<code>Phage_Length</code>, <code>Phage_GC</code>, <code>Phage_Taxonomy</code>, <code>Phage_Completeness</code>, <code>Phage_Lifestyle</code>,
+<code>Phage_Cluster</code>, <code>Phage_Subcluster</code>, <code>Species_Name</code>, <code>Host_Assembly_Level</code>, <code>Host_Length</code>,
+<code>Host_GC</code>, <code>Host_RefSeq_Category</code>, <code>Host_Evidence</code>, <code>Host_Method</code>, plus <code>Phage_Sequence</code> and
+<code>Host_Sequence</code>.</p>
+<div class="admonition note">
+<p class="admonition-title">Private data</p>
+<p>Private phages and host strains are measured at ingestion, so they carry <code>Length</code> and GC like
+public rows and the negative generators can draw them. The generators still sample over the
+<em>whole</em> database, so a draw of a few hundred negatives from 1.35 M phages will rarely land on
+your own records: restrict the pool yourself if you want negatives inside your dataset — or,
+better, supply laboratory-tested ones. See
+<a href="../private-data-ingestion/">Private Data Ingestion</a>.</p>
+</div>
+<h2 id="measure-what-your-negatives-are-worth">Measure what your negatives are worth<a class="headerlink" href="#measure-what-your-negatives-are-worth" title="Permanent link">&para;</a></h2>
+<p>If you have a dataset of laboratory-tested pairs with <strong>both</strong> outcomes, ingested through the
+private-data path, <code>scripts/compare_negative_strategies.py</code> holds the positives, features, model and
+splitting rule fixed and varies only the negatives — laboratory-verified, GC-sampled, random:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>python<span class="w"> </span>scripts/compare_negative_strategies.py<span class="w"> </span>--source-db<span class="w"> </span>MyLab
+</code></pre></div>
+<p>On a published panel of 105 <em>Klebsiella</em> phages against 200 clinical strains (10,006 tested pairs,
+333 interactions), with the GC and length columns as features and host-disjoint 5-fold grouping:</p>
+<table>
+<thead>
+<tr>
+<th>Negatives</th>
+<th>Random forest ROC-AUC</th>
+<th>Logistic regression</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Laboratory-verified non-interactions</td>
+<td><strong>0.693 ± 0.057</strong></td>
+<td>0.650 ± 0.055</td>
+</tr>
+<tr>
+<td>GC-sampled (≥ 10 points apart)</td>
+<td>0.902 ± 0.014</td>
+<td>0.835 ± 0.019</td>
+</tr>
+<tr>
+<td>Random</td>
+<td>0.676 ± 0.056</td>
+<td>0.616 ± 0.054</td>
+</tr>
+</tbody>
+</table>
+<p>Two things to take from it. GC-based sampling added <strong>0.21 ROC-AUC</strong> over real negatives — the model
+was largely recovering the sampling rule. Random sampling landed within noise of the real negatives,
+which is why it is the safer default. And the generator's own default threshold of 20 points
+produced <strong>no candidate pair at all</strong> here: within one host genus the largest phage–host GC
+difference available was 18.2 points. A heuristic that only fires across distant GC regimes cannot
+make negatives for the within-genus problem host-range prediction usually is.</p>
+<h2 id="checklist-before-reporting-a-result">Checklist before reporting a result<a class="headerlink" href="#checklist-before-reporting-a-result" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>Host_ID</code> - Unique identifier</li>
-<li><code>Species_Name</code> - Host species</li>
-<li><code>Genome_Length</code> - Host genome size</li>
-<li><code>GC_Content</code> - Host GC percentage</li>
-<li><code>Assembly_Level</code> - Genome completeness</li>
-<li><code>RefSeq_Category</code> - Reference status</li>
-<li><code>Host_Sequence</code> - DNA sequence</li>
+<li>[ ] Which <code>host_evidence</code> values were kept, and why</li>
+<li>[ ] Negative strategy, its parameters and the seed</li>
+<li>[ ] GC features excluded if negatives were GC-based</li>
+<li>[ ] Split grouped by host (and ideally by phage similarity), not random</li>
+<li>[ ] Phages identified by <code>(Phage_ID, Source_DB)</code></li>
+<li>[ ] The build used — <code>pbi_version</code>, <code>git_commit</code> and snapshot date, see
+      <a href="https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/06_reproducibility.ipynb">notebook 06</a></li>
 </ul>
-<h3 id="data-access-patterns">Data Access Patterns<a class="headerlink" href="#data-access-patterns" title="Permanent link">&para;</a></h3>
-<h4 id="query-specific-phages">Query Specific Phages<a class="headerlink" href="#query-specific-phages" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># Get phages by query</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">query</span> <span class="o">=</span> <span class="s2">"""</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="s2">SELECT Phage_ID </span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="s2">FROM fact_phages </span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="s2">WHERE Lifestyle = 'Lytic' </span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="s2">    AND Length &gt; 50000</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="s2">LIMIT 100</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="s2">"""</span>
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="n">phages</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_sequences</span><span class="p">(</span><span class="n">query</span><span class="p">)</span>
-</code></pre></div>
-<h4 id="get-host-by-phage">Get Host by Phage<a class="headerlink" href="#get-host-by-phage" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># Find host for a specific phage</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">host</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_host_by_phage</span><span class="p">(</span><span class="s2">"NC_000866"</span><span class="p">)</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="nb">print</span><span class="p">(</span><span class="n">host</span><span class="p">[[</span><span class="s1">'Host_ID'</span><span class="p">,</span> <span class="s1">'Species_Name'</span><span class="p">,</span> <span class="s1">'Genome_Length'</span><span class="p">]])</span>
-</code></pre></div>
-<h4 id="get-phage-host-pairs-with-filters">Get Phage-Host Pairs with Filters<a class="headerlink" href="#get-phage-host-pairs-with-filters" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># Get pairs with specific criteria</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">pairs</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs</span><span class="p">(</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>    <span class="n">where_clause</span><span class="o">=</span><span class="s2">"p.Lifestyle = 'Lytic' AND h.Species_Name LIKE '</span><span class="si">%E</span><span class="s2">scherichia%'"</span><span class="p">,</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>    <span class="n">limit</span><span class="o">=</span><span class="mi">500</span>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="p">)</span>
-</code></pre></div>
-<h2 id="feature-engineering-guide">Feature Engineering Guide<a class="headerlink" href="#feature-engineering-guide" title="Permanent link">&para;</a></h2>
-<h3 id="basic-features">Basic Features<a class="headerlink" href="#basic-features" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">engineer_basic_features</span><span class="p">(</span><span class="n">df</span><span class="p">):</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span><span class="sd">"""Create basic features from phage-host pairs"""</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>    <span class="n">features</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>    <span class="c1"># GC content features</span>
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>    <span class="n">features</span><span class="p">[</span><span class="s1">'GC_Difference'</span><span class="p">]</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">features</span><span class="p">[</span><span class="s1">'Phage_GC'</span><span class="p">]</span> <span class="o">-</span> <span class="n">features</span><span class="p">[</span><span class="s1">'Host_GC'</span><span class="p">])</span>
-<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>    <span class="n">features</span><span class="p">[</span><span class="s1">'GC_Ratio'</span><span class="p">]</span> <span class="o">=</span> <span class="n">features</span><span class="p">[</span><span class="s1">'Phage_GC'</span><span class="p">]</span> <span class="o">/</span> <span class="p">(</span><span class="n">features</span><span class="p">[</span><span class="s1">'Host_GC'</span><span class="p">]</span> <span class="o">+</span> <span class="mf">1e-6</span><span class="p">)</span>
-<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>    <span class="n">features</span><span class="p">[</span><span class="s1">'GC_Sum'</span><span class="p">]</span> <span class="o">=</span> <span class="n">features</span><span class="p">[</span><span class="s1">'Phage_GC'</span><span class="p">]</span> <span class="o">+</span> <span class="n">features</span><span class="p">[</span><span class="s1">'Host_GC'</span><span class="p">]</span>
-<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>    <span class="n">features</span><span class="p">[</span><span class="s1">'GC_Product'</span><span class="p">]</span> <span class="o">=</span> <span class="n">features</span><span class="p">[</span><span class="s1">'Phage_GC'</span><span class="p">]</span> <span class="o">*</span> <span class="n">features</span><span class="p">[</span><span class="s1">'Host_GC'</span><span class="p">]</span>
-<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>
-<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>    <span class="c1"># Length features</span>
-<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>    <span class="n">features</span><span class="p">[</span><span class="s1">'Length_Ratio'</span><span class="p">]</span> <span class="o">=</span> <span class="n">features</span><span class="p">[</span><span class="s1">'Phage_Length'</span><span class="p">]</span> <span class="o">/</span> <span class="p">(</span><span class="n">features</span><span class="p">[</span><span class="s1">'Host_Length'</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
-<a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a>    <span class="n">features</span><span class="p">[</span><span class="s1">'Log_Phage_Length'</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="n">features</span><span class="p">[</span><span class="s1">'Phage_Length'</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
-<a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a>    <span class="n">features</span><span class="p">[</span><span class="s1">'Log_Host_Length'</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="n">features</span><span class="p">[</span><span class="s1">'Host_Length'</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
-<a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a>    <span class="n">features</span><span class="p">[</span><span class="s1">'Length_Difference'</span><span class="p">]</span> <span class="o">=</span> <span class="n">features</span><span class="p">[</span><span class="s1">'Host_Length'</span><span class="p">]</span> <span class="o">-</span> <span class="n">features</span><span class="p">[</span><span class="s1">'Phage_Length'</span><span class="p">]</span>
-<a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a>
-<a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a>    <span class="c1"># Interaction features</span>
-<a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a>    <span class="n">features</span><span class="p">[</span><span class="s1">'GC_x_Length_Ratio'</span><span class="p">]</span> <span class="o">=</span> <span class="n">features</span><span class="p">[</span><span class="s1">'GC_Ratio'</span><span class="p">]</span> <span class="o">*</span> <span class="n">features</span><span class="p">[</span><span class="s1">'Length_Ratio'</span><span class="p">]</span>
-<a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a>
-<a id="__codelineno-7-20" name="__codelineno-7-20" href="#__codelineno-7-20"></a>    <span class="k">return</span> <span class="n">features</span>
-</code></pre></div>
-<h3 id="k-mer-features">K-mer Features<a class="headerlink" href="#k-mer-features" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="k">def</span><span class="w"> </span><span class="nf">calculate_kmer_frequencies</span><span class="p">(</span><span class="n">sequence</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">4</span><span class="p">):</span>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">    </span><span class="sd">"""Calculate k-mer frequencies for a sequence"""</span>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>    <span class="n">kmers</span> <span class="o">=</span> <span class="p">[</span><span class="n">sequence</span><span class="p">[</span><span class="n">i</span><span class="p">:</span><span class="n">i</span><span class="o">+</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">sequence</span><span class="p">)</span> <span class="o">-</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)]</span>
-<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>    <span class="n">kmer_counts</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">(</span><span class="n">kmers</span><span class="p">)</span>
-<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>    <span class="n">total</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">kmer_counts</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
-<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>    <span class="k">return</span> <span class="p">{</span><span class="n">kmer</span><span class="p">:</span> <span class="n">count</span><span class="o">/</span><span class="n">total</span> <span class="k">for</span> <span class="n">kmer</span><span class="p">,</span> <span class="n">count</span> <span class="ow">in</span> <span class="n">kmer_counts</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
-<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a>
-<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="k">def</span><span class="w"> </span><span class="nf">kmer_similarity</span><span class="p">(</span><span class="n">seq1</span><span class="p">,</span> <span class="n">seq2</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="mi">4</span><span class="p">):</span>
-<a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="w">    </span><span class="sd">"""Calculate k-mer similarity between two sequences"""</span>
-<a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a>    <span class="n">kmers1</span> <span class="o">=</span> <span class="n">calculate_kmer_frequencies</span><span class="p">(</span><span class="n">seq1</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
-<a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a>    <span class="n">kmers2</span> <span class="o">=</span> <span class="n">calculate_kmer_frequencies</span><span class="p">(</span><span class="n">seq2</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
-<a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a>
-<a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a>    <span class="n">all_kmers</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">kmers1</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">kmers2</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
-<a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a>
-<a id="__codelineno-8-17" name="__codelineno-8-17" href="#__codelineno-8-17"></a>    <span class="c1"># Calculate cosine similarity</span>
-<a id="__codelineno-8-18" name="__codelineno-8-18" href="#__codelineno-8-18"></a>    <span class="n">dot_product</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">kmers1</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">kmer</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">*</span> <span class="n">kmers2</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">kmer</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="k">for</span> <span class="n">kmer</span> <span class="ow">in</span> <span class="n">all_kmers</span><span class="p">)</span>
-<a id="__codelineno-8-19" name="__codelineno-8-19" href="#__codelineno-8-19"></a>    <span class="n">norm1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">v</span><span class="o">**</span><span class="mi">2</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">kmers1</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
-<a id="__codelineno-8-20" name="__codelineno-8-20" href="#__codelineno-8-20"></a>    <span class="n">norm2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">v</span><span class="o">**</span><span class="mi">2</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">kmers2</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
-<a id="__codelineno-8-21" name="__codelineno-8-21" href="#__codelineno-8-21"></a>
-<a id="__codelineno-8-22" name="__codelineno-8-22" href="#__codelineno-8-22"></a>    <span class="k">return</span> <span class="n">dot_product</span> <span class="o">/</span> <span class="p">(</span><span class="n">norm1</span> <span class="o">*</span> <span class="n">norm2</span><span class="p">)</span> <span class="k">if</span> <span class="n">norm1</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">norm2</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mf">0.0</span>
-<a id="__codelineno-8-23" name="__codelineno-8-23" href="#__codelineno-8-23"></a>
-<a id="__codelineno-8-24" name="__codelineno-8-24" href="#__codelineno-8-24"></a><span class="c1"># Apply to dataset</span>
-<a id="__codelineno-8-25" name="__codelineno-8-25" href="#__codelineno-8-25"></a><span class="n">dataset</span><span class="p">[</span><span class="s1">'Kmer_Similarity_4'</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span>
-<a id="__codelineno-8-26" name="__codelineno-8-26" href="#__codelineno-8-26"></a>    <span class="k">lambda</span> <span class="n">row</span><span class="p">:</span> <span class="n">kmer_similarity</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s1">'Phage_Sequence'</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s1">'Host_Sequence'</span><span class="p">],</span> <span class="n">k</span><span class="o">=</span><span class="mi">4</span><span class="p">),</span>
-<a id="__codelineno-8-27" name="__codelineno-8-27" href="#__codelineno-8-27"></a>    <span class="n">axis</span><span class="o">=</span><span class="mi">1</span>
-<a id="__codelineno-8-28" name="__codelineno-8-28" href="#__codelineno-8-28"></a><span class="p">)</span>
-</code></pre></div>
-<h3 id="sequence-composition-features">Sequence Composition Features<a class="headerlink" href="#sequence-composition-features" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">Bio.SeqUtils</span><span class="w"> </span><span class="kn">import</span> <span class="n">molecular_weight</span><span class="p">,</span> <span class="n">gc_fraction</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">Bio.Seq</span><span class="w"> </span><span class="kn">import</span> <span class="n">Seq</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="k">def</span><span class="w"> </span><span class="nf">calculate_composition_features</span><span class="p">(</span><span class="n">sequence</span><span class="p">):</span>
-<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">    </span><span class="sd">"""Calculate sequence composition features"""</span>
-<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>    <span class="n">seq_obj</span> <span class="o">=</span> <span class="n">Seq</span><span class="p">(</span><span class="n">sequence</span><span class="p">)</span>
-<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>
-<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>    <span class="n">features</span> <span class="o">=</span> <span class="p">{</span>
-<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a>        <span class="s1">'Length'</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">seq_obj</span><span class="p">),</span>
-<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a>        <span class="s1">'GC_Content'</span><span class="p">:</span> <span class="n">gc_fraction</span><span class="p">(</span><span class="n">seq_obj</span><span class="p">)</span> <span class="o">*</span> <span class="mi">100</span><span class="p">,</span>
-<a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a>        <span class="s1">'AT_Content'</span><span class="p">:</span> <span class="mi">100</span> <span class="o">-</span> <span class="n">gc_fraction</span><span class="p">(</span><span class="n">seq_obj</span><span class="p">)</span> <span class="o">*</span> <span class="mi">100</span><span class="p">,</span>
-<a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a>        <span class="s1">'A_Count'</span><span class="p">:</span> <span class="n">seq_obj</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s1">'A'</span><span class="p">),</span>
-<a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a>        <span class="s1">'T_Count'</span><span class="p">:</span> <span class="n">seq_obj</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s1">'T'</span><span class="p">),</span>
-<a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a>        <span class="s1">'G_Count'</span><span class="p">:</span> <span class="n">seq_obj</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s1">'G'</span><span class="p">),</span>
-<a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a>        <span class="s1">'C_Count'</span><span class="p">:</span> <span class="n">seq_obj</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s1">'C'</span><span class="p">),</span>
-<a id="__codelineno-9-16" name="__codelineno-9-16" href="#__codelineno-9-16"></a>        <span class="s1">'Purine_Content'</span><span class="p">:</span> <span class="p">(</span><span class="n">seq_obj</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s1">'A'</span><span class="p">)</span> <span class="o">+</span> <span class="n">seq_obj</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s1">'G'</span><span class="p">))</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">seq_obj</span><span class="p">),</span>
-<a id="__codelineno-9-17" name="__codelineno-9-17" href="#__codelineno-9-17"></a>        <span class="s1">'Pyrimidine_Content'</span><span class="p">:</span> <span class="p">(</span><span class="n">seq_obj</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s1">'T'</span><span class="p">)</span> <span class="o">+</span> <span class="n">seq_obj</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s1">'C'</span><span class="p">))</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">seq_obj</span><span class="p">),</span>
-<a id="__codelineno-9-18" name="__codelineno-9-18" href="#__codelineno-9-18"></a>    <span class="p">}</span>
-<a id="__codelineno-9-19" name="__codelineno-9-19" href="#__codelineno-9-19"></a>
-<a id="__codelineno-9-20" name="__codelineno-9-20" href="#__codelineno-9-20"></a>    <span class="k">return</span> <span class="n">features</span>
-</code></pre></div>
-<h3 id="protein-based-features">Protein-Based Features<a class="headerlink" href="#protein-based-features" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1"># Get protein features for phages</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="n">query</span> <span class="o">=</span> <span class="s2">"""</span>
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="s2">SELECT </span>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="s2">    p.Phage_ID,</span>
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="s2">    COUNT(DISTINCT pr.Protein_ID) as Protein_Count,</span>
-<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="s2">    AVG(pr.Molecular_weight) as Avg_Protein_MW,</span>
-<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="s2">    AVG(pr.Aromaticity) as Avg_Aromaticity,</span>
-<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="s2">    AVG(pr.Isoelectric_point) as Avg_pI,</span>
-<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="s2">    SUM(CASE WHEN pr.Protein_classification LIKE '</span><span class="si">%s</span><span class="s2">tructural%' THEN 1 ELSE 0 END) as Structural_Proteins</span>
-<a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="s2">FROM fact_phages p</span>
-<a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="s2">LEFT JOIN dim_proteins pr ON p.Phage_ID = pr.Phage_ID</span>
-<a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="s2">GROUP BY p.Phage_ID</span>
-<a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a><span class="s2">"""</span>
-<a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a>
-<a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a><span class="n">protein_features</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">query</span><span class="p">)</span><span class="o">.</span><span class="n">fetchdf</span><span class="p">()</span>
-</code></pre></div>
-<h2 id="generating-training-data">Generating Training Data<a class="headerlink" href="#generating-training-data" title="Permanent link">&para;</a></h2>
-<h3 id="negative-example-strategies">Negative Example Strategies<a class="headerlink" href="#negative-example-strategies" title="Permanent link">&para;</a></h3>
-<h4 id="1-random-negatives">1. Random Negatives<a class="headerlink" href="#1-random-negatives" title="Permanent link">&para;</a></h4>
-<p>Best for: General-purpose models</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">negatives</span> <span class="o">=</span> <span class="n">neg_gen</span><span class="o">.</span><span class="n">generate_random_negatives</span><span class="p">(</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>    <span class="n">positive_pairs</span><span class="p">,</span>
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>    <span class="n">ratio</span><span class="o">=</span><span class="mf">1.0</span>  <span class="c1"># 1:1 ratio</span>
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="p">)</span>
-</code></pre></div>
-<p><strong>Pros:</strong>
-- Simple and fast
-- Unbiased sampling
-- Good for large datasets</p>
-<p><strong>Cons:</strong>
-- May include biologically plausible pairs
-- Doesn't target hard negatives</p>
-<h4 id="2-gc-based-negatives">2. GC-Based Negatives<a class="headerlink" href="#2-gc-based-negatives" title="Permanent link">&para;</a></h4>
-<p>Best for: Emphasizing GC content mismatch</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">negatives</span> <span class="o">=</span> <span class="n">neg_gen</span><span class="o">.</span><span class="n">generate_gc_based_negatives</span><span class="p">(</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>    <span class="n">positive_pairs</span><span class="p">,</span>
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>    <span class="n">ratio</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
-<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>    <span class="n">min_gc_difference</span><span class="o">=</span><span class="mf">20.0</span>  <span class="c1"># &gt;20% GC difference</span>
-<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="p">)</span>
-</code></pre></div>
-<p><strong>Pros:</strong>
-- Biologically informed
-- Captures GC compatibility importance
-- Creates clear decision boundaries</p>
-<p><strong>Cons:</strong>
-- May oversimplify host-phage compatibility
-- Doesn't capture other interaction factors</p>
-<h4 id="3-taxonomy-based-negatives">3. Taxonomy-Based Negatives<a class="headerlink" href="#3-taxonomy-based-negatives" title="Permanent link">&para;</a></h4>
-<p>Best for: Leveraging phylogenetic distance</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">negatives</span> <span class="o">=</span> <span class="n">neg_gen</span><span class="o">.</span><span class="n">generate_taxonomy_based_negatives</span><span class="p">(</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>    <span class="n">positive_pairs</span><span class="p">,</span>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>    <span class="n">ratio</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>    <span class="n">exclude_species</span><span class="o">=</span><span class="p">[</span><span class="s1">'Escherichia coli'</span><span class="p">,</span> <span class="s1">'Salmonella enterica'</span><span class="p">]</span>
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="p">)</span>
-</code></pre></div>
-<p><strong>Pros:</strong>
-- Leverages evolutionary relationships
-- Avoids closely related hosts
-- Biologically meaningful</p>
-<p><strong>Cons:</strong>
-- Limited by taxonomy completeness
-- May miss cross-genus infections</p>
-<h4 id="4-mixed-strategy-recommended">4. Mixed Strategy (Recommended)<a class="headerlink" href="#4-mixed-strategy-recommended" title="Permanent link">&para;</a></h4>
-<p>Best for: Robust, generalizable models</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">dataset</span> <span class="o">=</span> <span class="n">neg_gen</span><span class="o">.</span><span class="n">generate_balanced_dataset</span><span class="p">(</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>    <span class="n">positive_pairs</span><span class="o">=</span><span class="n">positive_pairs</span><span class="p">,</span>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>    <span class="n">strategy</span><span class="o">=</span><span class="s1">'mixed'</span><span class="p">,</span>  <span class="c1"># Combines all strategies</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>    <span class="n">positive_ratio</span><span class="o">=</span><span class="mf">0.5</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="p">)</span>
-</code></pre></div>
-<p><strong>Pros:</strong>
-- Diverse negative examples
-- Balanced representation
-- Robust to overfitting</p>
-<p><strong>Cons:</strong>
-- Slightly slower to generate
-- More complex to interpret</p>
-<h2 id="model-selection">Model Selection<a class="headerlink" href="#model-selection" title="Permanent link">&para;</a></h2>
-<h3 id="traditional-ml-models">Traditional ML Models<a class="headerlink" href="#traditional-ml-models" title="Permanent link">&para;</a></h3>
-<h4 id="random-forest">Random Forest<a class="headerlink" href="#random-forest" title="Permanent link">&para;</a></h4>
-<p>Best for: Feature importance analysis, baseline models</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.ensemble</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomForestClassifier</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.preprocessing</span><span class="w"> </span><span class="kn">import</span> <span class="n">StandardScaler</span>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="c1"># Prepare features</span>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="n">feature_cols</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'Phage_Length'</span><span class="p">,</span> <span class="s1">'Phage_GC'</span><span class="p">,</span> <span class="s1">'Host_Length'</span><span class="p">,</span> <span class="s1">'Host_GC'</span><span class="p">,</span> 
-<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>                <span class="s1">'GC_Difference'</span><span class="p">,</span> <span class="s1">'Length_Ratio'</span><span class="p">]</span>
-<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="n">X</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="n">feature_cols</span><span class="p">]</span>
-<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="n">y</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="s1">'Label'</span><span class="p">]</span>
-<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a>
-<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="c1"># Standardize</span>
-<a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="n">scaler</span> <span class="o">=</span> <span class="n">StandardScaler</span><span class="p">()</span>
-<a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a><span class="n">X_scaled</span> <span class="o">=</span> <span class="n">scaler</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<a id="__codelineno-15-13" name="__codelineno-15-13" href="#__codelineno-15-13"></a>
-<a id="__codelineno-15-14" name="__codelineno-15-14" href="#__codelineno-15-14"></a><span class="c1"># Train</span>
-<a id="__codelineno-15-15" name="__codelineno-15-15" href="#__codelineno-15-15"></a><span class="n">rf</span> <span class="o">=</span> <span class="n">RandomForestClassifier</span><span class="p">(</span><span class="n">n_estimators</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">max_depth</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
-<a id="__codelineno-15-16" name="__codelineno-15-16" href="#__codelineno-15-16"></a><span class="n">rf</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_scaled</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
-<a id="__codelineno-15-17" name="__codelineno-15-17" href="#__codelineno-15-17"></a>
-<a id="__codelineno-15-18" name="__codelineno-15-18" href="#__codelineno-15-18"></a><span class="c1"># Feature importance</span>
-<a id="__codelineno-15-19" name="__codelineno-15-19" href="#__codelineno-15-19"></a><span class="n">importance</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-<a id="__codelineno-15-20" name="__codelineno-15-20" href="#__codelineno-15-20"></a>    <span class="s1">'Feature'</span><span class="p">:</span> <span class="n">feature_cols</span><span class="p">,</span>
-<a id="__codelineno-15-21" name="__codelineno-15-21" href="#__codelineno-15-21"></a>    <span class="s1">'Importance'</span><span class="p">:</span> <span class="n">rf</span><span class="o">.</span><span class="n">feature_importances_</span>
-<a id="__codelineno-15-22" name="__codelineno-15-22" href="#__codelineno-15-22"></a><span class="p">})</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s1">'Importance'</span><span class="p">,</span> <span class="n">ascending</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</code></pre></div>
-<p><strong>Pros:</strong>
-- Handles non-linear relationships
-- Feature importance analysis
-- Robust to overfitting
-- No extensive hyperparameter tuning needed</p>
-<p><strong>Cons:</strong>
-- Can be slow with large datasets
-- Less interpretable than linear models
-- May not capture sequential patterns</p>
-<h4 id="gradient-boosting-xgboost">Gradient Boosting (XGBoost)<a class="headerlink" href="#gradient-boosting-xgboost" title="Permanent link">&para;</a></h4>
-<p>Best for: Maximum performance, competitions</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">xgboost</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">xgb</span>
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="c1"># Prepare data</span>
-<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="n">dtrain</span> <span class="o">=</span> <span class="n">xgb</span><span class="o">.</span><span class="n">DMatrix</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">y_train</span><span class="p">)</span>
-<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="n">dtest</span> <span class="o">=</span> <span class="n">xgb</span><span class="o">.</span><span class="n">DMatrix</span><span class="p">(</span><span class="n">X_test</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">y_test</span><span class="p">)</span>
-<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>
-<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="c1"># Parameters</span>
-<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="n">params</span> <span class="o">=</span> <span class="p">{</span>
-<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a>    <span class="s1">'objective'</span><span class="p">:</span> <span class="s1">'binary:logistic'</span><span class="p">,</span>
-<a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a>    <span class="s1">'max_depth'</span><span class="p">:</span> <span class="mi">6</span><span class="p">,</span>
-<a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a>    <span class="s1">'learning_rate'</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">,</span>
-<a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a>    <span class="s1">'eval_metric'</span><span class="p">:</span> <span class="s1">'auc'</span>
-<a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a><span class="p">}</span>
-<a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a>
-<a id="__codelineno-16-15" name="__codelineno-16-15" href="#__codelineno-16-15"></a><span class="c1"># Train</span>
-<a id="__codelineno-16-16" name="__codelineno-16-16" href="#__codelineno-16-16"></a><span class="n">model</span> <span class="o">=</span> <span class="n">xgb</span><span class="o">.</span><span class="n">train</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">dtrain</span><span class="p">,</span> <span class="n">num_boost_round</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
-<a id="__codelineno-16-17" name="__codelineno-16-17" href="#__codelineno-16-17"></a>                 <span class="n">evals</span><span class="o">=</span><span class="p">[(</span><span class="n">dtest</span><span class="p">,</span> <span class="s1">'test'</span><span class="p">)],</span>
-<a id="__codelineno-16-18" name="__codelineno-16-18" href="#__codelineno-16-18"></a>                 <span class="n">early_stopping_rounds</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
-</code></pre></div>
-<p><strong>Pros:</strong>
-- State-of-the-art performance
-- Handles missing data
-- Built-in regularization
-- Feature importance</p>
-<p><strong>Cons:</strong>
-- Requires careful tuning
-- Can overfit easily
-- Slower training</p>
-<h3 id="deep-learning-models">Deep Learning Models<a class="headerlink" href="#deep-learning-models" title="Permanent link">&para;</a></h3>
-<h4 id="sequence-cnn">Sequence CNN<a class="headerlink" href="#sequence-cnn" title="Permanent link">&para;</a></h4>
-<p>Best for: Direct sequence learning</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">tensorflow</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">tf</span>
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">tensorflow.keras</span><span class="w"> </span><span class="kn">import</span> <span class="n">layers</span><span class="p">,</span> <span class="n">models</span>
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>
-<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="k">def</span><span class="w"> </span><span class="nf">create_sequence_cnn</span><span class="p">(</span><span class="n">seq_length</span><span class="p">,</span> <span class="n">vocab_size</span><span class="o">=</span><span class="mi">5</span><span class="p">):</span>
-<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="w">    </span><span class="sd">"""</span>
-<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="sd">    CNN for DNA sequence classification</span>
-<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a>
-<a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a><span class="sd">    Args:</span>
-<a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a><span class="sd">        seq_length: Length of input sequences</span>
-<a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a><span class="sd">        vocab_size: Number of unique characters (A, T, G, C, N)</span>
-<a id="__codelineno-17-11" name="__codelineno-17-11" href="#__codelineno-17-11"></a><span class="sd">    """</span>
-<a id="__codelineno-17-12" name="__codelineno-17-12" href="#__codelineno-17-12"></a>    <span class="n">model</span> <span class="o">=</span> <span class="n">models</span><span class="o">.</span><span class="n">Sequential</span><span class="p">([</span>
-<a id="__codelineno-17-13" name="__codelineno-17-13" href="#__codelineno-17-13"></a>        <span class="n">layers</span><span class="o">.</span><span class="n">Embedding</span><span class="p">(</span><span class="n">vocab_size</span><span class="p">,</span> <span class="mi">64</span><span class="p">,</span> <span class="n">input_length</span><span class="o">=</span><span class="n">seq_length</span><span class="p">),</span>
-<a id="__codelineno-17-14" name="__codelineno-17-14" href="#__codelineno-17-14"></a>        <span class="n">layers</span><span class="o">.</span><span class="n">Conv1D</span><span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="mi">7</span><span class="p">,</span> <span class="n">activation</span><span class="o">=</span><span class="s1">'relu'</span><span class="p">),</span>
-<a id="__codelineno-17-15" name="__codelineno-17-15" href="#__codelineno-17-15"></a>        <span class="n">layers</span><span class="o">.</span><span class="n">MaxPooling1D</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span>
-<a id="__codelineno-17-16" name="__codelineno-17-16" href="#__codelineno-17-16"></a>        <span class="n">layers</span><span class="o">.</span><span class="n">Conv1D</span><span class="p">(</span><span class="mi">256</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="n">activation</span><span class="o">=</span><span class="s1">'relu'</span><span class="p">),</span>
-<a id="__codelineno-17-17" name="__codelineno-17-17" href="#__codelineno-17-17"></a>        <span class="n">layers</span><span class="o">.</span><span class="n">MaxPooling1D</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span>
-<a id="__codelineno-17-18" name="__codelineno-17-18" href="#__codelineno-17-18"></a>        <span class="n">layers</span><span class="o">.</span><span class="n">Conv1D</span><span class="p">(</span><span class="mi">256</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">activation</span><span class="o">=</span><span class="s1">'relu'</span><span class="p">),</span>
-<a id="__codelineno-17-19" name="__codelineno-17-19" href="#__codelineno-17-19"></a>        <span class="n">layers</span><span class="o">.</span><span class="n">GlobalMaxPooling1D</span><span class="p">(),</span>
-<a id="__codelineno-17-20" name="__codelineno-17-20" href="#__codelineno-17-20"></a>        <span class="n">layers</span><span class="o">.</span><span class="n">Dense</span><span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="n">activation</span><span class="o">=</span><span class="s1">'relu'</span><span class="p">),</span>
-<a id="__codelineno-17-21" name="__codelineno-17-21" href="#__codelineno-17-21"></a>        <span class="n">layers</span><span class="o">.</span><span class="n">Dropout</span><span class="p">(</span><span class="mf">0.5</span><span class="p">),</span>
-<a id="__codelineno-17-22" name="__codelineno-17-22" href="#__codelineno-17-22"></a>        <span class="n">layers</span><span class="o">.</span><span class="n">Dense</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">activation</span><span class="o">=</span><span class="s1">'sigmoid'</span><span class="p">)</span>
-<a id="__codelineno-17-23" name="__codelineno-17-23" href="#__codelineno-17-23"></a>    <span class="p">])</span>
-<a id="__codelineno-17-24" name="__codelineno-17-24" href="#__codelineno-17-24"></a>
-<a id="__codelineno-17-25" name="__codelineno-17-25" href="#__codelineno-17-25"></a>    <span class="n">model</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">optimizer</span><span class="o">=</span><span class="s1">'adam'</span><span class="p">,</span>
-<a id="__codelineno-17-26" name="__codelineno-17-26" href="#__codelineno-17-26"></a>                 <span class="n">loss</span><span class="o">=</span><span class="s1">'binary_crossentropy'</span><span class="p">,</span>
-<a id="__codelineno-17-27" name="__codelineno-17-27" href="#__codelineno-17-27"></a>                 <span class="n">metrics</span><span class="o">=</span><span class="p">[</span><span class="s1">'accuracy'</span><span class="p">,</span> <span class="n">tf</span><span class="o">.</span><span class="n">keras</span><span class="o">.</span><span class="n">metrics</span><span class="o">.</span><span class="n">AUC</span><span class="p">()])</span>
-<a id="__codelineno-17-28" name="__codelineno-17-28" href="#__codelineno-17-28"></a>
-<a id="__codelineno-17-29" name="__codelineno-17-29" href="#__codelineno-17-29"></a>    <span class="k">return</span> <span class="n">model</span>
-<a id="__codelineno-17-30" name="__codelineno-17-30" href="#__codelineno-17-30"></a>
-<a id="__codelineno-17-31" name="__codelineno-17-31" href="#__codelineno-17-31"></a><span class="c1"># Encode sequences</span>
-<a id="__codelineno-17-32" name="__codelineno-17-32" href="#__codelineno-17-32"></a><span class="k">def</span><span class="w"> </span><span class="nf">encode_sequence</span><span class="p">(</span><span class="n">seq</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="mi">50000</span><span class="p">):</span>
-<a id="__codelineno-17-33" name="__codelineno-17-33" href="#__codelineno-17-33"></a><span class="w">    </span><span class="sd">"""Encode DNA sequence to integers"""</span>
-<a id="__codelineno-17-34" name="__codelineno-17-34" href="#__codelineno-17-34"></a>    <span class="n">mapping</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'A'</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s1">'T'</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s1">'G'</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span> <span class="s1">'C'</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span> <span class="s1">'N'</span><span class="p">:</span> <span class="mi">0</span><span class="p">}</span>
-<a id="__codelineno-17-35" name="__codelineno-17-35" href="#__codelineno-17-35"></a>    <span class="n">encoded</span> <span class="o">=</span> <span class="p">[</span><span class="n">mapping</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="k">for</span> <span class="n">base</span> <span class="ow">in</span> <span class="n">seq</span><span class="p">[:</span><span class="n">max_length</span><span class="p">]]</span>
-<a id="__codelineno-17-36" name="__codelineno-17-36" href="#__codelineno-17-36"></a>    <span class="c1"># Pad to max_length</span>
-<a id="__codelineno-17-37" name="__codelineno-17-37" href="#__codelineno-17-37"></a>    <span class="n">encoded</span> <span class="o">+=</span> <span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">max_length</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">encoded</span><span class="p">))</span>
-<a id="__codelineno-17-38" name="__codelineno-17-38" href="#__codelineno-17-38"></a>    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">encoded</span><span class="p">)</span>
-<a id="__codelineno-17-39" name="__codelineno-17-39" href="#__codelineno-17-39"></a>
-<a id="__codelineno-17-40" name="__codelineno-17-40" href="#__codelineno-17-40"></a><span class="c1"># Train</span>
-<a id="__codelineno-17-41" name="__codelineno-17-41" href="#__codelineno-17-41"></a><span class="n">model</span> <span class="o">=</span> <span class="n">create_sequence_cnn</span><span class="p">(</span><span class="n">seq_length</span><span class="o">=</span><span class="mi">50000</span><span class="p">)</span>
-<a id="__codelineno-17-42" name="__codelineno-17-42" href="#__codelineno-17-42"></a><span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train_encoded</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> 
-<a id="__codelineno-17-43" name="__codelineno-17-43" href="#__codelineno-17-43"></a>         <span class="n">validation_split</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span>
-<a id="__codelineno-17-44" name="__codelineno-17-44" href="#__codelineno-17-44"></a>         <span class="n">epochs</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
-<a id="__codelineno-17-45" name="__codelineno-17-45" href="#__codelineno-17-45"></a>         <span class="n">batch_size</span><span class="o">=</span><span class="mi">32</span><span class="p">)</span>
-</code></pre></div>
-<h4 id="lstm-for-sequential-patterns">LSTM for Sequential Patterns<a class="headerlink" href="#lstm-for-sequential-patterns" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">create_lstm_model</span><span class="p">(</span><span class="n">seq_length</span><span class="p">,</span> <span class="n">vocab_size</span><span class="o">=</span><span class="mi">5</span><span class="p">):</span>
-<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="w">    </span><span class="sd">"""LSTM for sequence classification"""</span>
-<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>    <span class="n">model</span> <span class="o">=</span> <span class="n">models</span><span class="o">.</span><span class="n">Sequential</span><span class="p">([</span>
-<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>        <span class="n">layers</span><span class="o">.</span><span class="n">Embedding</span><span class="p">(</span><span class="n">vocab_size</span><span class="p">,</span> <span class="mi">64</span><span class="p">,</span> <span class="n">input_length</span><span class="o">=</span><span class="n">seq_length</span><span class="p">),</span>
-<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>        <span class="n">layers</span><span class="o">.</span><span class="n">Bidirectional</span><span class="p">(</span><span class="n">layers</span><span class="o">.</span><span class="n">LSTM</span><span class="p">(</span><span class="mi">128</span><span class="p">,</span> <span class="n">return_sequences</span><span class="o">=</span><span class="kc">True</span><span class="p">)),</span>
-<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a>        <span class="n">layers</span><span class="o">.</span><span class="n">Bidirectional</span><span class="p">(</span><span class="n">layers</span><span class="o">.</span><span class="n">LSTM</span><span class="p">(</span><span class="mi">64</span><span class="p">)),</span>
-<a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a>        <span class="n">layers</span><span class="o">.</span><span class="n">Dense</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="n">activation</span><span class="o">=</span><span class="s1">'relu'</span><span class="p">),</span>
-<a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a>        <span class="n">layers</span><span class="o">.</span><span class="n">Dropout</span><span class="p">(</span><span class="mf">0.5</span><span class="p">),</span>
-<a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a>        <span class="n">layers</span><span class="o">.</span><span class="n">Dense</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">activation</span><span class="o">=</span><span class="s1">'sigmoid'</span><span class="p">)</span>
-<a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a>    <span class="p">])</span>
-<a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a>
-<a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a>    <span class="n">model</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">optimizer</span><span class="o">=</span><span class="s1">'adam'</span><span class="p">,</span>
-<a id="__codelineno-18-13" name="__codelineno-18-13" href="#__codelineno-18-13"></a>                 <span class="n">loss</span><span class="o">=</span><span class="s1">'binary_crossentropy'</span><span class="p">,</span>
-<a id="__codelineno-18-14" name="__codelineno-18-14" href="#__codelineno-18-14"></a>                 <span class="n">metrics</span><span class="o">=</span><span class="p">[</span><span class="s1">'accuracy'</span><span class="p">,</span> <span class="n">tf</span><span class="o">.</span><span class="n">keras</span><span class="o">.</span><span class="n">metrics</span><span class="o">.</span><span class="n">AUC</span><span class="p">()])</span>
-<a id="__codelineno-18-15" name="__codelineno-18-15" href="#__codelineno-18-15"></a>
-<a id="__codelineno-18-16" name="__codelineno-18-16" href="#__codelineno-18-16"></a>    <span class="k">return</span> <span class="n">model</span>
-</code></pre></div>
-<h2 id="example-projects">Example Projects<a class="headerlink" href="#example-projects" title="Permanent link">&para;</a></h2>
-<h3 id="1-host-range-prediction">1. Host Range Prediction<a class="headerlink" href="#1-host-range-prediction" title="Permanent link">&para;</a></h3>
-<p>Predict which bacterial hosts a phage can infect.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="c1"># Get all phages with known hosts</span>
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="n">known_infections</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs</span><span class="p">()</span>
-<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>
-<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="c1"># For each phage, predict infectivity against all hosts</span>
-<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="n">phage_id</span> <span class="o">=</span> <span class="s2">"NC_000866"</span>
-<a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="n">all_hosts</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT Host_ID FROM dim_hosts"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchdf</span><span class="p">()</span>
-<a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a>
-<a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="c1"># Create candidate pairs</span>
-<a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a><span class="n">candidates</span> <span class="o">=</span> <span class="p">[]</span>
-<a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a><span class="k">for</span> <span class="n">host_id</span> <span class="ow">in</span> <span class="n">all_hosts</span><span class="p">[</span><span class="s1">'Host_ID'</span><span class="p">]:</span>
-<a id="__codelineno-19-11" name="__codelineno-19-11" href="#__codelineno-19-11"></a>    <span class="c1"># Extract features for phage-host pair</span>
-<a id="__codelineno-19-12" name="__codelineno-19-12" href="#__codelineno-19-12"></a>    <span class="c1"># Make prediction</span>
-<a id="__codelineno-19-13" name="__codelineno-19-13" href="#__codelineno-19-13"></a>    <span class="c1"># candidates.append((host_id, prediction_score))</span>
-<a id="__codelineno-19-14" name="__codelineno-19-14" href="#__codelineno-19-14"></a>
-<a id="__codelineno-19-15" name="__codelineno-19-15" href="#__codelineno-19-15"></a><span class="c1"># Rank hosts by infectivity probability</span>
-</code></pre></div>
-<h3 id="2-therapeutic-candidate-identification">2. Therapeutic Candidate Identification<a class="headerlink" href="#2-therapeutic-candidate-identification" title="Permanent link">&para;</a></h3>
-<p>Find phages suitable for treating specific bacterial infections.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="c1"># Target: E. coli infections</span>
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="n">target_species</span> <span class="o">=</span> <span class="s2">"Escherichia coli"</span>
-<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>
-<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="c1"># Get all E. coli phages</span>
-<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="n">query</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"""</span>
-<a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="s2">SELECT p.Phage_ID, p.Lifestyle, p.Length</span>
-<a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="s2">FROM fact_phages p</span>
-<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="s2">JOIN phage_host_associations pha ON p.Phage_ID = pha.Phage_ID</span>
-<a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="s2">JOIN dim_hosts h ON pha.Host_ID = h.Host_ID</span>
-<a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a><span class="s2">WHERE h.Species_Name = '</span><span class="si">{</span><span class="n">target_species</span><span class="si">}</span><span class="s2">'</span>
-<a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a><span class="s2">    AND p.Lifestyle = 'Lytic'</span>
-<a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a><span class="s2">ORDER BY p.Length DESC</span>
-<a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a><span class="s2">"""</span>
-<a id="__codelineno-20-14" name="__codelineno-20-14" href="#__codelineno-20-14"></a>
-<a id="__codelineno-20-15" name="__codelineno-20-15" href="#__codelineno-20-15"></a><span class="n">candidates</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">query</span><span class="p">)</span><span class="o">.</span><span class="n">fetchdf</span><span class="p">()</span>
-<a id="__codelineno-20-16" name="__codelineno-20-16" href="#__codelineno-20-16"></a>
-<a id="__codelineno-20-17" name="__codelineno-20-17" href="#__codelineno-20-17"></a><span class="c1"># Further filter by:</span>
-<a id="__codelineno-20-18" name="__codelineno-20-18" href="#__codelineno-20-18"></a><span class="c1"># - Lack of toxin genes</span>
-<a id="__codelineno-20-19" name="__codelineno-20-19" href="#__codelineno-20-19"></a><span class="c1"># - Lack of AMR genes</span>
-<a id="__codelineno-20-20" name="__codelineno-20-20" href="#__codelineno-20-20"></a><span class="c1"># - Temperate lifestyle markers</span>
-</code></pre></div>
-<h3 id="3-lifestyle-classification">3. Lifestyle Classification<a class="headerlink" href="#3-lifestyle-classification" title="Permanent link">&para;</a></h3>
-<p>Predict phage lifestyle (lytic vs lysogenic) from genomic features.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="c1"># Get phages with known lifestyle</span>
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="n">query</span> <span class="o">=</span> <span class="s2">"""</span>
-<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="s2">SELECT Phage_ID, Lifestyle</span>
-<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="s2">FROM fact_phages</span>
-<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="s2">WHERE Lifestyle IN ('Lytic', 'Lysogenic')</span>
-<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="s2">"""</span>
-<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a>
-<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="n">labeled_phages</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">query</span><span class="p">)</span><span class="o">.</span><span class="n">fetchdf</span><span class="p">()</span>
-<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="n">sequences</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_sequences</span><span class="p">(</span>
-<a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a>    <span class="sa">f</span><span class="s2">"SELECT Phage_ID FROM fact_phages WHERE Lifestyle IN ('Lytic', 'Lysogenic')"</span>
-<a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a><span class="p">)</span>
-<a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a>
-<a id="__codelineno-21-13" name="__codelineno-21-13" href="#__codelineno-21-13"></a><span class="c1"># Combine and train classifier</span>
-<a id="__codelineno-21-14" name="__codelineno-21-14" href="#__codelineno-21-14"></a><span class="c1"># ...</span>
-</code></pre></div>
-<h2 id="best-practices">Best Practices<a class="headerlink" href="#best-practices" title="Permanent link">&para;</a></h2>
-<h3 id="data-splitting">Data Splitting<a class="headerlink" href="#data-splitting" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.model_selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">train_test_split</span>
-<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>
-<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="c1"># Stratified split to maintain class balance</span>
-<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="n">X_train</span><span class="p">,</span> <span class="n">X_test</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> <span class="n">y_test</span> <span class="o">=</span> <span class="n">train_test_split</span><span class="p">(</span>
-<a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a>    <span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span>
-<a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a>    <span class="n">test_size</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span>
-<a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a>    <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span><span class="p">,</span>
-<a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a>    <span class="n">stratify</span><span class="o">=</span><span class="n">y</span>  <span class="c1"># Maintain class distribution</span>
-<a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a><span class="p">)</span>
-<a id="__codelineno-22-10" name="__codelineno-22-10" href="#__codelineno-22-10"></a>
-<a id="__codelineno-22-11" name="__codelineno-22-11" href="#__codelineno-22-11"></a><span class="c1"># Further split for validation</span>
-<a id="__codelineno-22-12" name="__codelineno-22-12" href="#__codelineno-22-12"></a><span class="n">X_train</span><span class="p">,</span> <span class="n">X_val</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> <span class="n">y_val</span> <span class="o">=</span> <span class="n">train_test_split</span><span class="p">(</span>
-<a id="__codelineno-22-13" name="__codelineno-22-13" href="#__codelineno-22-13"></a>    <span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span>
-<a id="__codelineno-22-14" name="__codelineno-22-14" href="#__codelineno-22-14"></a>    <span class="n">test_size</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span>
-<a id="__codelineno-22-15" name="__codelineno-22-15" href="#__codelineno-22-15"></a>    <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span><span class="p">,</span>
-<a id="__codelineno-22-16" name="__codelineno-22-16" href="#__codelineno-22-16"></a>    <span class="n">stratify</span><span class="o">=</span><span class="n">y_train</span>
-<a id="__codelineno-22-17" name="__codelineno-22-17" href="#__codelineno-22-17"></a><span class="p">)</span>
-</code></pre></div>
-<h3 id="cross-validation">Cross-Validation<a class="headerlink" href="#cross-validation" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.model_selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">StratifiedKFold</span><span class="p">,</span> <span class="n">cross_val_score</span>
-<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>
-<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="c1"># 5-fold cross-validation</span>
-<a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="n">cv</span> <span class="o">=</span> <span class="n">StratifiedKFold</span><span class="p">(</span><span class="n">n_splits</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
-<a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a>
-<a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a><span class="n">scores</span> <span class="o">=</span> <span class="n">cross_val_score</span><span class="p">(</span>
-<a id="__codelineno-23-7" name="__codelineno-23-7" href="#__codelineno-23-7"></a>    <span class="n">model</span><span class="p">,</span> <span class="n">X_scaled</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span>
-<a id="__codelineno-23-8" name="__codelineno-23-8" href="#__codelineno-23-8"></a>    <span class="n">cv</span><span class="o">=</span><span class="n">cv</span><span class="p">,</span>
-<a id="__codelineno-23-9" name="__codelineno-23-9" href="#__codelineno-23-9"></a>    <span class="n">scoring</span><span class="o">=</span><span class="s1">'roc_auc'</span><span class="p">,</span>
-<a id="__codelineno-23-10" name="__codelineno-23-10" href="#__codelineno-23-10"></a>    <span class="n">n_jobs</span><span class="o">=-</span><span class="mi">1</span>
-<a id="__codelineno-23-11" name="__codelineno-23-11" href="#__codelineno-23-11"></a><span class="p">)</span>
-<a id="__codelineno-23-12" name="__codelineno-23-12" href="#__codelineno-23-12"></a>
-<a id="__codelineno-23-13" name="__codelineno-23-13" href="#__codelineno-23-13"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Cross-validation AUC: </span><span class="si">{</span><span class="n">scores</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> (+/- </span><span class="si">{</span><span class="n">scores</span><span class="o">.</span><span class="n">std</span><span class="p">()</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
-</code></pre></div>
-<h3 id="handling-imbalanced-data">Handling Imbalanced Data<a class="headerlink" href="#handling-imbalanced-data" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">imblearn.over_sampling</span><span class="w"> </span><span class="kn">import</span> <span class="n">SMOTE</span>
-<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">imblearn.under_sampling</span><span class="w"> </span><span class="kn">import</span> <span class="n">RandomUnderSampler</span>
-<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">imblearn.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pipeline</span>
-<a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a>
-<a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a><span class="c1"># SMOTE + RandomUnderSampler</span>
-<a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a><span class="n">oversample</span> <span class="o">=</span> <span class="n">SMOTE</span><span class="p">(</span><span class="n">sampling_strategy</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
-<a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a><span class="n">undersample</span> <span class="o">=</span> <span class="n">RandomUnderSampler</span><span class="p">(</span><span class="n">sampling_strategy</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
-<a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a>
-<a id="__codelineno-24-9" name="__codelineno-24-9" href="#__codelineno-24-9"></a><span class="c1"># Pipeline</span>
-<a id="__codelineno-24-10" name="__codelineno-24-10" href="#__codelineno-24-10"></a><span class="n">pipeline</span> <span class="o">=</span> <span class="n">Pipeline</span><span class="p">([</span>
-<a id="__codelineno-24-11" name="__codelineno-24-11" href="#__codelineno-24-11"></a>    <span class="p">(</span><span class="s1">'oversample'</span><span class="p">,</span> <span class="n">oversample</span><span class="p">),</span>
-<a id="__codelineno-24-12" name="__codelineno-24-12" href="#__codelineno-24-12"></a>    <span class="p">(</span><span class="s1">'undersample'</span><span class="p">,</span> <span class="n">undersample</span><span class="p">)</span>
-<a id="__codelineno-24-13" name="__codelineno-24-13" href="#__codelineno-24-13"></a><span class="p">])</span>
-<a id="__codelineno-24-14" name="__codelineno-24-14" href="#__codelineno-24-14"></a>
-<a id="__codelineno-24-15" name="__codelineno-24-15" href="#__codelineno-24-15"></a><span class="n">X_resampled</span><span class="p">,</span> <span class="n">y_resampled</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">fit_resample</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">)</span>
-</code></pre></div>
-<h3 id="model-evaluation">Model Evaluation<a class="headerlink" href="#model-evaluation" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">classification_report</span><span class="p">,</span> <span class="n">roc_auc_score</span><span class="p">,</span> <span class="n">precision_recall_curve</span>
-<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>
-<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="c1"># Predictions</span>
-<a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a><span class="n">y_pred</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">X_test</span><span class="p">)</span>
-<a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a><span class="n">y_pred_proba</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">predict_proba</span><span class="p">(</span><span class="n">X_test</span><span class="p">)[:,</span> <span class="mi">1</span><span class="p">]</span>
-<a id="__codelineno-25-6" name="__codelineno-25-6" href="#__codelineno-25-6"></a>
-<a id="__codelineno-25-7" name="__codelineno-25-7" href="#__codelineno-25-7"></a><span class="c1"># Classification report</span>
-<a id="__codelineno-25-8" name="__codelineno-25-8" href="#__codelineno-25-8"></a><span class="nb">print</span><span class="p">(</span><span class="n">classification_report</span><span class="p">(</span><span class="n">y_test</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">))</span>
-<a id="__codelineno-25-9" name="__codelineno-25-9" href="#__codelineno-25-9"></a>
-<a id="__codelineno-25-10" name="__codelineno-25-10" href="#__codelineno-25-10"></a><span class="c1"># ROC-AUC</span>
-<a id="__codelineno-25-11" name="__codelineno-25-11" href="#__codelineno-25-11"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ROC-AUC: </span><span class="si">{</span><span class="n">roc_auc_score</span><span class="p">(</span><span class="n">y_test</span><span class="p">,</span><span class="w"> </span><span class="n">y_pred_proba</span><span class="p">)</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-25-12" name="__codelineno-25-12" href="#__codelineno-25-12"></a>
-<a id="__codelineno-25-13" name="__codelineno-25-13" href="#__codelineno-25-13"></a><span class="c1"># Precision-Recall curve</span>
-<a id="__codelineno-25-14" name="__codelineno-25-14" href="#__codelineno-25-14"></a><span class="n">precision</span><span class="p">,</span> <span class="n">recall</span><span class="p">,</span> <span class="n">thresholds</span> <span class="o">=</span> <span class="n">precision_recall_curve</span><span class="p">(</span><span class="n">y_test</span><span class="p">,</span> <span class="n">y_pred_proba</span><span class="p">)</span>
-<a id="__codelineno-25-15" name="__codelineno-25-15" href="#__codelineno-25-15"></a>
-<a id="__codelineno-25-16" name="__codelineno-25-16" href="#__codelineno-25-16"></a><span class="c1"># Find optimal threshold</span>
-<a id="__codelineno-25-17" name="__codelineno-25-17" href="#__codelineno-25-17"></a><span class="n">f1_scores</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="n">precision</span> <span class="o">*</span> <span class="n">recall</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">precision</span> <span class="o">+</span> <span class="n">recall</span> <span class="o">+</span> <span class="mf">1e-10</span><span class="p">)</span>
-<a id="__codelineno-25-18" name="__codelineno-25-18" href="#__codelineno-25-18"></a><span class="n">optimal_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">f1_scores</span><span class="p">)</span>
-<a id="__codelineno-25-19" name="__codelineno-25-19" href="#__codelineno-25-19"></a><span class="n">optimal_threshold</span> <span class="o">=</span> <span class="n">thresholds</span><span class="p">[</span><span class="n">optimal_idx</span><span class="p">]</span>
-<a id="__codelineno-25-20" name="__codelineno-25-20" href="#__codelineno-25-20"></a>
-<a id="__codelineno-25-21" name="__codelineno-25-21" href="#__codelineno-25-21"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Optimal threshold: </span><span class="si">{</span><span class="n">optimal_threshold</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</code></pre></div>
-<h2 id="common-pitfalls">Common Pitfalls<a class="headerlink" href="#common-pitfalls" title="Permanent link">&para;</a></h2>
-<h3 id="1-data-leakage">1. Data Leakage<a class="headerlink" href="#1-data-leakage" title="Permanent link">&para;</a></h3>
-<p><strong>Problem:</strong> Including future information in training data</p>
-<p><strong>Solution:</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="c1"># ❌ Bad: Using all data for feature scaling</span>
-<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="n">scaler</span> <span class="o">=</span> <span class="n">StandardScaler</span><span class="p">()</span>
-<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="n">X_scaled</span> <span class="o">=</span> <span class="n">scaler</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="n">X_train</span><span class="p">,</span> <span class="n">X_test</span> <span class="o">=</span> <span class="n">train_test_split</span><span class="p">(</span><span class="n">X_scaled</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
-<a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a>
-<a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a><span class="c1"># ✅ Good: Fit scaler only on training data</span>
-<a id="__codelineno-26-7" name="__codelineno-26-7" href="#__codelineno-26-7"></a><span class="n">X_train</span><span class="p">,</span> <span class="n">X_test</span> <span class="o">=</span> <span class="n">train_test_split</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
-<a id="__codelineno-26-8" name="__codelineno-26-8" href="#__codelineno-26-8"></a><span class="n">scaler</span> <span class="o">=</span> <span class="n">StandardScaler</span><span class="p">()</span>
-<a id="__codelineno-26-9" name="__codelineno-26-9" href="#__codelineno-26-9"></a><span class="n">X_train_scaled</span> <span class="o">=</span> <span class="n">scaler</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">X_train</span><span class="p">)</span>
-<a id="__codelineno-26-10" name="__codelineno-26-10" href="#__codelineno-26-10"></a><span class="n">X_test_scaled</span> <span class="o">=</span> <span class="n">scaler</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="n">X_test</span><span class="p">)</span>
-</code></pre></div></p>
-<h3 id="2-overfitting">2. Overfitting<a class="headerlink" href="#2-overfitting" title="Permanent link">&para;</a></h3>
-<p><strong>Problem:</strong> Model performs well on training but poorly on test data</p>
-<p><strong>Solutions:</strong>
-- Use cross-validation
-- Regularization (L1, L2)
-- Early stopping
-- Dropout (neural networks)
-- Reduce model complexity</p>
-<h3 id="3-imbalanced-negatives">3. Imbalanced Negatives<a class="headerlink" href="#3-imbalanced-negatives" title="Permanent link">&para;</a></h3>
-<p><strong>Problem:</strong> Negative examples don't represent real-world distribution</p>
-<p><strong>Solution:</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="c1"># Use diverse negative generation strategies</span>
-<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a><span class="n">dataset</span> <span class="o">=</span> <span class="n">neg_gen</span><span class="o">.</span><span class="n">generate_balanced_dataset</span><span class="p">(</span>
-<a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a>    <span class="n">strategy</span><span class="o">=</span><span class="s1">'mixed'</span><span class="p">,</span>  <span class="c1"># Not just random</span>
-<a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a>    <span class="n">positive_ratio</span><span class="o">=</span><span class="mf">0.5</span>
-<a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a><span class="p">)</span>
-<a id="__codelineno-27-6" name="__codelineno-27-6" href="#__codelineno-27-6"></a>
-<a id="__codelineno-27-7" name="__codelineno-27-7" href="#__codelineno-27-7"></a><span class="c1"># Validate negative quality</span>
-<a id="__codelineno-27-8" name="__codelineno-27-8" href="#__codelineno-27-8"></a><span class="c1"># - Check GC distribution</span>
-<a id="__codelineno-27-9" name="__codelineno-27-9" href="#__codelineno-27-9"></a><span class="c1"># - Check taxonomic diversity</span>
-<a id="__codelineno-27-10" name="__codelineno-27-10" href="#__codelineno-27-10"></a><span class="c1"># - Verify no overlap with positives</span>
-</code></pre></div></p>
-<h3 id="4-ignoring-sequence-context">4. Ignoring Sequence Context<a class="headerlink" href="#4-ignoring-sequence-context" title="Permanent link">&para;</a></h3>
-<p><strong>Problem:</strong> Treating sequences as simple feature vectors</p>
-<p><strong>Solution:</strong>
-- Use k-mer features to capture local context
-- Consider using CNNs or transformers for sequences
-- Include positional information</p>
-<h2 id="advanced-topics">Advanced Topics<a class="headerlink" href="#advanced-topics" title="Permanent link">&para;</a></h2>
-<h3 id="transfer-learning">Transfer Learning<a class="headerlink" href="#transfer-learning" title="Permanent link">&para;</a></h3>
-<p>Use pre-trained models on DNA sequences:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="c1"># Example with DNA-BERT (conceptual)</span>
-<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoTokenizer</span><span class="p">,</span> <span class="n">AutoModel</span>
-<a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a>
-<a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a><span class="n">tokenizer</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">"zhihan1996/DNA_bert_6"</span><span class="p">)</span>
-<a id="__codelineno-28-5" name="__codelineno-28-5" href="#__codelineno-28-5"></a><span class="n">model</span> <span class="o">=</span> <span class="n">AutoModel</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">"zhihan1996/DNA_bert_6"</span><span class="p">)</span>
-<a id="__codelineno-28-6" name="__codelineno-28-6" href="#__codelineno-28-6"></a>
-<a id="__codelineno-28-7" name="__codelineno-28-7" href="#__codelineno-28-7"></a><span class="c1"># Encode sequences</span>
-<a id="__codelineno-28-8" name="__codelineno-28-8" href="#__codelineno-28-8"></a><span class="n">inputs</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="p">(</span><span class="n">sequence</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">"pt"</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span> <span class="n">truncation</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<a id="__codelineno-28-9" name="__codelineno-28-9" href="#__codelineno-28-9"></a><span class="n">outputs</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="o">**</span><span class="n">inputs</span><span class="p">)</span>
-<a id="__codelineno-28-10" name="__codelineno-28-10" href="#__codelineno-28-10"></a><span class="n">embeddings</span> <span class="o">=</span> <span class="n">outputs</span><span class="o">.</span><span class="n">last_hidden_state</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>  <span class="c1"># Sequence embedding</span>
-</code></pre></div>
-<h3 id="interpretability">Interpretability<a class="headerlink" href="#interpretability" title="Permanent link">&para;</a></h3>
-<p>SHAP values for model interpretation:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">shap</span>
-<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>
-<a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="c1"># Create explainer</span>
-<a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a><span class="n">explainer</span> <span class="o">=</span> <span class="n">shap</span><span class="o">.</span><span class="n">TreeExplainer</span><span class="p">(</span><span class="n">rf_model</span><span class="p">)</span>
-<a id="__codelineno-29-5" name="__codelineno-29-5" href="#__codelineno-29-5"></a>
-<a id="__codelineno-29-6" name="__codelineno-29-6" href="#__codelineno-29-6"></a><span class="c1"># Calculate SHAP values</span>
-<a id="__codelineno-29-7" name="__codelineno-29-7" href="#__codelineno-29-7"></a><span class="n">shap_values</span> <span class="o">=</span> <span class="n">explainer</span><span class="o">.</span><span class="n">shap_values</span><span class="p">(</span><span class="n">X_test</span><span class="p">)</span>
-<a id="__codelineno-29-8" name="__codelineno-29-8" href="#__codelineno-29-8"></a>
-<a id="__codelineno-29-9" name="__codelineno-29-9" href="#__codelineno-29-9"></a><span class="c1"># Visualize</span>
-<a id="__codelineno-29-10" name="__codelineno-29-10" href="#__codelineno-29-10"></a><span class="n">shap</span><span class="o">.</span><span class="n">summary_plot</span><span class="p">(</span><span class="n">shap_values</span><span class="p">,</span> <span class="n">X_test</span><span class="p">,</span> <span class="n">feature_names</span><span class="o">=</span><span class="n">feature_cols</span><span class="p">)</span>
-</code></pre></div>
-<h3 id="ensemble-methods">Ensemble Methods<a class="headerlink" href="#ensemble-methods" title="Permanent link">&para;</a></h3>
-<p>Combine multiple models:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.ensemble</span><span class="w"> </span><span class="kn">import</span> <span class="n">VotingClassifier</span>
-<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>
-<a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="c1"># Create ensemble</span>
-<a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a><span class="n">ensemble</span> <span class="o">=</span> <span class="n">VotingClassifier</span><span class="p">(</span>
-<a id="__codelineno-30-5" name="__codelineno-30-5" href="#__codelineno-30-5"></a>    <span class="n">estimators</span><span class="o">=</span><span class="p">[</span>
-<a id="__codelineno-30-6" name="__codelineno-30-6" href="#__codelineno-30-6"></a>        <span class="p">(</span><span class="s1">'rf'</span><span class="p">,</span> <span class="n">RandomForestClassifier</span><span class="p">(</span><span class="n">n_estimators</span><span class="o">=</span><span class="mi">100</span><span class="p">)),</span>
-<a id="__codelineno-30-7" name="__codelineno-30-7" href="#__codelineno-30-7"></a>        <span class="p">(</span><span class="s1">'xgb'</span><span class="p">,</span> <span class="n">xgb</span><span class="o">.</span><span class="n">XGBClassifier</span><span class="p">(</span><span class="n">n_estimators</span><span class="o">=</span><span class="mi">100</span><span class="p">)),</span>
-<a id="__codelineno-30-8" name="__codelineno-30-8" href="#__codelineno-30-8"></a>        <span class="p">(</span><span class="s1">'svm'</span><span class="p">,</span> <span class="n">SVC</span><span class="p">(</span><span class="n">probability</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
-<a id="__codelineno-30-9" name="__codelineno-30-9" href="#__codelineno-30-9"></a>    <span class="p">],</span>
-<a id="__codelineno-30-10" name="__codelineno-30-10" href="#__codelineno-30-10"></a>    <span class="n">voting</span><span class="o">=</span><span class="s1">'soft'</span>  <span class="c1"># Use predicted probabilities</span>
-<a id="__codelineno-30-11" name="__codelineno-30-11" href="#__codelineno-30-11"></a><span class="p">)</span>
-<a id="__codelineno-30-12" name="__codelineno-30-12" href="#__codelineno-30-12"></a>
-<a id="__codelineno-30-13" name="__codelineno-30-13" href="#__codelineno-30-13"></a><span class="n">ensemble</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">)</span>
-</code></pre></div>
-<h2 id="resources">Resources<a class="headerlink" href="#resources" title="Permanent link">&para;</a></h2>
-<h3 id="documentation">Documentation<a class="headerlink" href="#documentation" title="Permanent link">&para;</a></h3>
+<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../../api/overview/">PBI-Scope API Reference</a></li>
-<li><a href="../../database/overview/">Database Schema</a></li>
-<li><a href="../../notebooks/">Example Notebooks</a></li>
-</ul>
-<h3 id="related-papers">Related Papers<a class="headerlink" href="#related-papers" title="Permanent link">&para;</a></h3>
-<ul>
-<li>Phage-host interaction prediction methods</li>
-<li>Sequence-based ML for genomics</li>
-<li>Transfer learning in bioinformatics</li>
-</ul>
-<h3 id="tools">Tools<a class="headerlink" href="#tools" title="Permanent link">&para;</a></h3>
-<ul>
-<li><a href="https://scikit-learn.org/">Scikit-learn</a></li>
-<li><a href="https://xgboost.readthedocs.io/">XGBoost</a></li>
-<li><a href="https://www.tensorflow.org/">TensorFlow</a></li>
-<li><a href="https://biopython.org/">BioPython</a></li>
-<li><a href="https://shap.readthedocs.io/">SHAP</a></li>
-</ul>
-<h2 id="getting-help">Getting Help<a class="headerlink" href="#getting-help" title="Permanent link">&para;</a></h2>
-<ul>
-<li>Check the <a href="https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/03_ml_streaming.ipynb">ML/streaming notebook</a></li>
-<li>Review <a href="../../database/overview/">database documentation</a></li>
-<li>Open an issue on <a href="https://github.com/ThibaultSchowing/PBI-Scope/issues">GitHub</a></li>
+<li><a href="../pbi-package/"><code>pbi</code> package guide</a> — every retrieval method</li>
+<li><a href="../../database/overview/">Database overview</a> — tables, keys and views</li>
+<li><a href="../../notebooks/">Notebooks</a> — what each notebook shows and checks</li>
 </ul>
 
 
