@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here.
 
+## [0.8.1] - unreleased
+
+### Fixed
+
+- **Every dependency now carries an upper bound.** `setup.py` declared `duckdb>=0.9.0` with nothing above it, so a fresh `pip install -e .` resolved to DuckDB 2.x, whose wheels require the AVX2 instruction set: on a CPU that has only AVX, `import duckdb` aborts with `SIGILL` before a single test runs, and the failure reads as a broken installation rather than a resolver picking a release the project was never tested against. The conda environments under `workflow/envs/` were equally open-ended, so a fresh `docker compose build` would have pulled DuckDB 2.x into the containers too, together with a storage-format change nobody had tested. DuckDB is now capped below 2.0.0 everywhere — 1.5.x is what every released database was written with — and `pandas`, `numpy`, `pyfaidx`, `biopython`, `pyyaml`, `aiohttp`, `aiofiles`, `requests`, `scikit-learn` and `ydata-profiling` are capped at their next major release in `setup.py`, `api/requirements.txt` and all six environment files. `tests/test_dependency_bounds.py` fails if any of them loses its bound.
+
 ## [0.8.0] - 2026-12-09
 
 ### Added

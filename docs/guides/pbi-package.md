@@ -12,6 +12,13 @@ cd /path/to/PBI-Scope
 pip install -e .
 ```
 
+Every dependency carries an upper bound at the next major release, so a fresh install resolves to
+the versions the package has actually been tested against. DuckDB in particular is capped below
+2.0.0: its 2.x wheels require the AVX2 instruction set, which older server CPUs do not have, and
+`import duckdb` then aborts with `SIGILL` before anything else runs. The containers resolve the same
+bounds through `workflow/envs/*.yaml`. Raise a bound deliberately, after a test run, rather than
+removing it.
+
 ## Quick Start
 
 The easiest way to get started is using the `quick_connect()` function:

@@ -31,37 +31,44 @@ setup(
     python_requires=">=3.8",
     
     # Dependencies
+    # Every requirement carries an upper bound at the next incompatible
+    # release. Without one, a fresh install resolves to whatever is newest:
+    # DuckDB 2.x wheels, for instance, require AVX2 and abort with SIGILL on
+    # CPUs that have only AVX, before a single test runs. The lower bounds say
+    # what the code needs; the upper bounds say what it has been built and
+    # tested against. Raise them deliberately, after a test run.
     install_requires=[
-        "duckdb>=0.9.0",
-        "pyfaidx>=0.7.0",
-        "pandas>=2.0.0",
-        "numpy>=1.24.0",
-        "biopython>=1.80",
+        # DuckDB 1.5.x is what every released database was written with.
+        "duckdb>=1.0.0,<2.0.0",
+        "pyfaidx>=0.7.0,<0.10.0",
+        "pandas>=2.0.0,<3.0.0",
+        "numpy>=1.24.0,<3.0.0",
+        "biopython>=1.80,<2.0.0",
         # Added for workflow scripts compatibility
-        "pyyaml>=6.0",
-        "aiohttp>=3.8.0",
-        "aiofiles>=23.0.0",
-        "requests>=2.28.0",
+        "pyyaml>=6.0,<7.0",
+        "aiohttp>=3.8.0,<4.0.0",
+        "aiofiles>=23.0.0,<26.0.0",
+        "requests>=2.28.0,<3.0.0",
     ],
     
     # Optional dependencies for development
     extras_require={
         "dev": [
-            "pytest>=7.0",
-            "jupyter>=1.0",
-            "ipython>=8.0",
+            "pytest>=7.0,<9.0",
+            "jupyter>=1.0,<2.0",
+            "ipython>=8.0,<10.0",
         ],
         "analysis": [
-            "matplotlib>=3.5",
-            "seaborn>=0.12",
-            "biopython>=1.80",
-            "numpy>=1.24.0",
-            "pyarrow>=14.0.0",
-            "scikit-learn>=1.3.0",
+            "matplotlib>=3.5,<4.0",
+            "seaborn>=0.12,<0.14",
+            "biopython>=1.80,<2.0.0",
+            "numpy>=1.24.0,<3.0.0",
+            "pyarrow>=14.0.0,<23.0.0",
+            "scikit-learn>=1.3.0,<2.0.0",
         ],
         "ml": [
-            "torch>=2.0.0",
-            "scikit-learn>=1.3.0",
+            "torch>=2.0.0,<3.0.0",
+            "scikit-learn>=1.3.0,<2.0.0",
         ],
     },
     

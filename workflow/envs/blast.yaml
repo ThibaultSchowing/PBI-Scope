@@ -4,4 +4,4 @@ channels:
   - bioconda
   - defaults
 dependencies:
-  - blast >=2.14
+  - blast >=2.14,<3.0
