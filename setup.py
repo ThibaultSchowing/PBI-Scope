@@ -54,7 +54,7 @@ setup(
     # Optional dependencies for development
     extras_require={
         "dev": [
-            "pytest>=7.0,<9.0",
+            "pytest>=7.0,<10.0",
             "jupyter>=1.0,<2.0",
             "ipython>=8.0,<10.0",
         ],
