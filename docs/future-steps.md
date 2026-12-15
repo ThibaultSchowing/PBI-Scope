@@ -195,7 +195,7 @@ This is a larger piece of work than it looks, and the honest prerequisites are:
 - an incremental update of the database and indexes rather than a full rebuild;
 - provenance for every submission, which overlaps with the curation item above.
 
-### Automatic Retention of Run Evidence
+### Automatic Retention of Run Evidence — done in 0.8.1
 
 Snakemake deletes a rule's outputs before re-running it. That is correct behaviour, but it means a
 partial or exploratory re-run can destroy the logs, reports and CSV summaries of the previous
@@ -203,24 +203,26 @@ build, which are the only record of what that build contained. Several of them a
 reproducible without re-running the whole pipeline: `reports/host_status_report.csv`,
 `csv/host_metadata.csv`, `csv/assembly_metadata.csv` and `csv/pipeline_run_provenance.csv`.
 
-**Today this is a human convention, not a feature.** Nothing in the workflow copies, rotates or
-protects `pipeline_logs/`; the operator is expected to remember. No rule declares `protected()`
-either, and `protected()` would be the wrong tool anyway — it makes an output read-only, which
-blocks the re-run instead of preserving the evidence.
+This used to be a human convention: nothing in the workflow copied, rotated or protected
+`pipeline_logs/`, and the operator was expected to remember. `protected()` was never the answer —
+it makes an output read-only, which blocks the re-run instead of preserving the evidence.
 
-**Proposed:** an `onstart` handler that, before any job runs, copies the current `pipeline_logs/`
-to a timestamped directory under a configurable retention root, and prunes to the last *N* runs.
-Points to settle when implementing:
+`workflow/rules/retention.smk` now registers an `onstart` handler that copies `pipeline_logs/` to a
+timestamped directory before the first job runs, and prunes to the last *N* copies. The four points
+that had to be settled were settled as follows:
 
-- **Cost.** A full `pipeline_logs/` is on the order of 1 GB per run, so retention has to be
-  bounded and the root should be configurable (and ideally outside the repository).
-- **Scope.** Copy everything, or only the evidence files that cannot be regenerated cheaply? The
-  second is smaller but needs a maintained list, which will drift.
-- **When not to run.** A dry run must not take a copy, and a no-op invocation should not either —
-  `onstart` fires only when jobs will actually execute, which is close to the right condition but
-  worth verifying.
-- **Reporting.** The run's log should say where the copy went, so the path is discoverable
-  afterwards rather than from memory.
+- **Cost.** About 1 GB per run, so `log_retention.keep` bounds it (five copies by default) and
+  `log_retention.directory` / `PBI_LOGS_RETENTION_DIR` moves the root.
+- **Scope.** Everything is copied, rather than a maintained list of the irreplaceable files, which
+  would drift. `__pycache__` and the retention root itself are skipped.
+- **When not to run.** `onstart` does not fire under `--dry-run`, which was verified rather than
+  assumed. `PBI_LOGS_RETENTION=off` disables it outright.
+- **Reporting.** The run log prints the destination and each pruned copy, and every copy carries a
+  `RETENTION.json` recording when it was taken, from where, and how many files it holds.
+
+One limit worth stating: the default root is inside `pipeline_logs/`, so it is on the same
+filesystem as the originals. That guards against Snakemake deleting a file, not against losing the
+disk — point the root at another mount for that.
 
 ### Sequence Encoding and Framework Interoperability
 

@@ -119,6 +119,9 @@ rule all:
 # Benchmark path helper (bench()); must precede the rule modules that use it.
 include: "rules/benchmarking.smk"
 
+# Retains the previous run's pipeline_logs/ before any rule can delete it.
+include: "rules/retention.smk"
+
 include: "rules/phagescope.smk"
 
 include: "rules/gff3.smk"
