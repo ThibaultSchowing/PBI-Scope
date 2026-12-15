@@ -424,8 +424,12 @@ retriever.conn.execute("""
 """).fetchdf()
 ```
 
-`get_stats()` also reports how many records each FASTA index holds, and to do so it **loads both
-indexes — including the ~43 GB protein index**. Call it only when you need those numbers:
+`get_stats()` also reports how many records the phage FASTA index holds. It no longer counts the
+protein index, because doing so opened it: a one-line overview call allocated ~43 GB and sat for
+~17 minutes. `stats['fasta']['proteins']` is therefore `None` unless that index is already open, and
+`stats['fasta']['protein_index']` reports `open` / `loading` / `closed`. The figure most callers
+want, `stats['database']['proteins']`, is always there. Pass `load_protein_index=True` to count the
+index and accept the cost:
 
 ```python
 stats = retriever.get_stats()
@@ -437,7 +441,7 @@ print(f"Hosts in database: {stats['database']['hosts']:,}")
 print(f"Phage-host associations: {stats['database']['phage_host_associations']:,}")
 
 print(f"Phages in FASTA: {stats['fasta']['phages']:,}")
-print(f"Proteins in FASTA: {stats['fasta']['proteins']:,}")
+print(f"Protein index: {stats['fasta']['protein_index']}")   # closed, unless asked for
 print(f"Hosts in FASTA: {stats['fasta']['hosts']:,}")
 ```
 

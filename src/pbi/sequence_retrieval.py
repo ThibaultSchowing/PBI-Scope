@@ -77,7 +77,8 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
     def __init__(self, db_path: str, phage_fasta_path: str, protein_fasta_path: str,
                  host_fasta_path: Optional[str] = None, host_mapping_path: Optional[str] = None,
                  private_phage_mapping_path: Optional[str] = None,
-                 preload: bool = True):
+                 preload: bool = True,
+                 preload_proteins: bool = False):
         """
         Initialize SequenceRetriever with lazy FASTA loading.
 
@@ -89,7 +90,14 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             host_mapping_path: Path to JSON mapping file for individual host FASTA files
             private_phage_mapping_path: Path to JSON mapping ``source_db → phage.fasta`` for
                 private datasets.
-            preload: If True, load FASTA files in background thread (default: True)
+            preload: If True, load the phage (and host) index in a background
+                thread (default: True). The protein index is **not** included.
+            preload_proteins: If True, the background thread also opens the
+                protein index. Off by default: on a full build that index holds
+                about 43 GB of RAM and takes about 17 minutes, which no caller
+                should pay for unless it asks for a protein sequence. Turn it on
+                for a long batch job that will certainly need it, so the cost is
+                paid up front instead of inside the first request.
         """
         if not Path(db_path).exists():
             raise FileNotFoundError(f"Database not found: {db_path}")
@@ -190,18 +198,31 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         self._phage_lock = threading.Lock()
         self._protein_lock = threading.Lock()
         self._loading_complete = threading.Event()
+        # Guards request_protein_index(): one background loader at a time.
+        self._protein_request_lock = threading.Lock()
+        self._protein_load_thread: Optional[threading.Thread] = None
 
         # Stats
         self._phage_count = None
         self._protein_count = None
 
+        self._preload_proteins = preload_proteins
+
         if preload:
-            logging.info("🔄 Starting background FASTA loading...")
+            what = "phage + protein" if preload_proteins else "phage"
+            logging.info(f"🔄 Starting background FASTA loading ({what})...")
             self._load_thread = threading.Thread(target=self._preload_fasta, daemon=True)
             self._load_thread.start()
             logging.info("✅ Initialization complete (FASTA loading in background)")
         else:
             logging.info("✅ Initialization complete (FASTA files will load on first use)")
+
+        if not preload_proteins:
+            logging.info(
+                "   ℹ️  The protein index is not being loaded. It opens on the first "
+                "protein sequence request, which costs about 17 minutes and 43 GB of "
+                "RAM on a full build. Protein *metadata* queries do not touch it."
+            )
 
     def _preload_fasta(self):
         """Background task to load FASTA files."""
@@ -222,15 +243,13 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             elapsed = time.time() - start
             logging.info(f"   ✅ Phage FASTA loaded in {elapsed:.2f}s ({self._phage_count:,} sequences)")
 
-            logging.info(f"🔄 [Background] Loading protein FASTA: {self._protein_fasta_path}")
-            start = time.time()
-
-            with self._protein_lock:
-                self._protein_fasta = load_protein_fasta(self._protein_fasta_path)
-                self._protein_count = len(self._protein_fasta.keys())
-
-            elapsed = time.time() - start
-            logging.info(f"   ✅ Protein FASTA loaded in {elapsed:.2f}s ({self._protein_count:,} sequences)")
+            if self._preload_proteins:
+                self._load_protein_index(reason="requested at construction")
+            else:
+                logging.info(
+                    "   ⏭️  Skipping the protein FASTA; it opens on first protein "
+                    "sequence request (preload_proteins=True loads it here instead)"
+                )
 
             if self._has_host_data and self._host_fasta_path and not self._use_host_mapping:
                 logging.info(f"🔄 [Background] Loading host FASTA: {self._host_fasta_path}")
@@ -275,18 +294,100 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
                     logging.info(f"   ✅ Loaded in {elapsed:.2f}s")
         return self._phage_fasta
 
+    def _warn_protein_index_cost(self) -> None:
+        """Say what the protein index costs, at the moment it is about to be paid.
+
+        Documenting the figure is not enough: a notebook cell that looks like
+        every other retrieval call silently allocates about 43 GB and sits for
+        about a quarter of an hour. Anyone who did not mean to ask for that
+        should be able to interrupt before it happens, so this is logged at
+        WARNING, which reaches stderr even when no handler is configured.
+        """
+        index_note = ""
+        try:
+            index_size = Path(str(self._protein_fasta_path) + ".fai").stat().st_size
+            index_note = f"\n    Index file: {self._protein_fasta_path}.fai ({index_size / 1e9:.1f} GB)"
+        except OSError:
+            pass
+        logging.warning(
+            "⚠️  Opening the protein sequence index — the expensive one.\n"
+            "    On a full 26-source build this takes about 17 minutes and holds "
+            "about 43 GB of RAM (70.5 million entries), and it stays resident for "
+            "the life of this retriever. The phage index, for comparison, is about "
+            "1.4 GB and one minute."
+            f"{index_note}\n"
+            "    If you did not mean to load it, interrupt now. Protein *metadata* "
+            "(get_protein_metadata, dim_proteins) needs no index, and the REST API "
+            "keeps one copy in one process for everyone."
+        )
+
+    def _load_protein_index(self, reason: str = "") -> None:
+        """Open the protein index, warning first. Caller must not hold the lock."""
+        with self._protein_lock:
+            if self._protein_fasta is not None:
+                return
+            self._warn_protein_index_cost()
+            suffix = f" ({reason})" if reason else ""
+            logging.info(f"📂 Loading protein FASTA: {self._protein_fasta_path}{suffix}")
+            start = time.time()
+            fasta = load_protein_fasta(self._protein_fasta_path)
+            count = len(fasta.keys())
+            self._protein_fasta = fasta
+            self._protein_count = count
+            elapsed = time.time() - start
+            logging.info(
+                f"   ✅ Protein FASTA loaded in {elapsed:.2f}s ({count:,} sequences)"
+            )
+
     @property
     def protein_fasta(self):
-        """Get protein FASTA, loading if necessary."""
+        """Get protein FASTA, loading it on first use.
+
+        Loading blocks for about 17 minutes on a full build and the warning
+        explaining that is emitted before the load starts, not after. A server
+        that cannot block should call :meth:`request_protein_index` instead.
+        """
         if self._protein_fasta is None:
-            with self._protein_lock:
-                if self._protein_fasta is None:
-                    logging.info(f"📂 Loading protein FASTA on-demand: {self._protein_fasta_path}")
-                    start = time.time()
-                    self._protein_fasta = load_protein_fasta(self._protein_fasta_path)
-                    elapsed = time.time() - start
-                    logging.info(f"   ✅ Loaded in {elapsed:.2f}s")
+            self._load_protein_index(reason="first protein sequence request")
         return self._protein_fasta
+
+    def protein_index_state(self) -> str:
+        """``"open"``, ``"loading"`` or ``"closed"`` — never triggers a load."""
+        if self._protein_fasta is not None:
+            return "open"
+        thread = self._protein_load_thread
+        if thread is not None and thread.is_alive():
+            return "loading"
+        if (
+            self._preload_proteins
+            and hasattr(self, "_load_thread")
+            and self._load_thread.is_alive()
+        ):
+            return "loading"
+        return "closed"
+
+    def request_protein_index(self) -> bool:
+        """Make sure the protein index is open or opening, without blocking.
+
+        Returns True only if it is already open. Otherwise a background load is
+        started (at most one at a time) and False is returned straight away, so
+        an async server can answer 503 with ``Retry-After`` rather than holding
+        its event loop for the ~17 minutes the load takes on a full build.
+        """
+        if self._protein_fasta is not None:
+            return True
+        with self._protein_request_lock:
+            if self._protein_fasta is not None:
+                return True
+            if self.protein_index_state() == "loading":
+                return False
+            self._protein_load_thread = threading.Thread(
+                target=self._load_protein_index,
+                kwargs={"reason": "background load requested"},
+                daemon=True,
+            )
+            self._protein_load_thread.start()
+        return False
 
     @property
     def host_fasta(self):
@@ -642,10 +743,12 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
     def index_status(self) -> Dict[str, bool]:
         """Which sequence indexes are open, without triggering a load.
 
-        ``{"phage": True, "protein": False}`` while the background thread is
-        still reading the protein index. Accessing :attr:`protein_fasta` at that
-        point would block until it finishes — on a full build about 17 minutes —
-        so a server should check this first and ask the client to retry.
+        ``{"phage": True, "protein": False}`` is the normal state: the protein
+        index is not preloaded, because it costs about 43 GB and 17 minutes on a
+        full build, and opens only when a protein sequence is actually asked
+        for. Accessing :attr:`protein_fasta` blocks for that whole load, so a
+        server should check here first and ask the client to retry — see
+        :meth:`request_protein_index` and :meth:`protein_index_state`.
         """
         return {
             "phage": self._phage_fasta is not None,
@@ -1205,6 +1308,13 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         self._loading_complete.wait(timeout=5)
         if hasattr(self, "_load_thread") and self._load_thread.is_alive():
             self._load_thread.join(timeout=5)
+        # A protein load started by request_protein_index() can still be running.
+        # It is a daemon thread, so do not wait out a 17-minute read: closing the
+        # handles below is safe once the lock is free, and an abandoned load drops
+        # its own Fasta object when the interpreter exits.
+        protein_thread = self._protein_load_thread
+        if protein_thread is not None and protein_thread.is_alive():
+            logging.info("⏳ A protein index load is still running; not waiting for it")
         try:
             self._host_fasta_cache.close_all()
         except Exception:

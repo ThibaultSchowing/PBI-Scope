@@ -425,10 +425,13 @@ async def health_check():
     return {
         "status": "healthy" if retriever is not None else "degraded",
         "database_connected": retriever is not None,
-        # Sequence indexes load in the background after startup; until one is
-        # open, the requests that need it answer 503 with Retry-After.
+        # The phage index loads in the background after startup; the protein one
+        # opens only when a protein sequence is first requested, because it costs
+        # about 43 GB and 17 minutes on a full build. Until an index is open, the
+        # requests that need it answer 503 with Retry-After.
         "sequences_ready": bool(retriever is not None and retriever.is_ready()),
         "indexes_loaded": retriever.index_status() if retriever is not None else {},
+        "protein_index": retriever.protein_index_state() if retriever is not None else "closed",
         "blast_available": blast_searcher is not None,
     }
 
@@ -438,7 +441,9 @@ async def get_statistics():
     """Get database statistics."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
-    _require_index("phage", "protein")
+    # get_stats() no longer counts the protein index, so asking for statistics
+    # must not be what opens 43 GB of it.
+    _require_index("phage")
     try:
         return retriever.get_stats()
     except Exception as e:
@@ -678,6 +683,7 @@ async def get_phages(request: PhageSequenceRequest):
     """Get phage sequences based on query or IDs."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    _require_query_or_ids(request.query, request.phage_ids, "phage_ids")
     _require_index("phage")
     try:
         if request.query:
@@ -700,6 +706,7 @@ async def get_proteins(request: ProteinSequenceRequest):
     """Get protein sequences based on query or IDs."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    _require_query_or_ids(request.query, request.protein_ids, "protein_ids")
     _require_index("protein")
     try:
         if request.query:
@@ -722,6 +729,7 @@ async def get_phages_fasta(request: PhageSequenceRequest):
     """Get phage sequences in FASTA format."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    _require_query_or_ids(request.query, request.phage_ids, "phage_ids")
     _require_index("phage")
     try:
         if request.query:
@@ -744,6 +752,7 @@ async def get_proteins_fasta(request: ProteinSequenceRequest):
     """Get protein sequences in FASTA format."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    _require_query_or_ids(request.query, request.protein_ids, "protein_ids")
     _require_index("protein")
     try:
         if request.query:

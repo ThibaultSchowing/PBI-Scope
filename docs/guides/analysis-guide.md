@@ -165,8 +165,11 @@ retriever.get_phage_metadata("Source_DB = 'RefSeq'", limit=5)
 ```
 
 Metadata queries are cheap. The FASTA indexes load the first time a method needs a sequence — the
-phage index in about a minute, the protein index in about 17 minutes and ~43 GB of RAM — so avoid
-`get_stats()`, which loads both, unless you need its FASTA counts.
+phage index in about a minute, the protein index in about 17 minutes and ~43 GB of RAM. Nothing
+opens the protein index on your behalf: it waits for the first call that asks for a protein
+sequence, and logs a warning naming the cost just before it starts, so an accidental call can be
+interrupted. `get_stats()` no longer counts it, so an overview costs a minute rather than a quarter
+of an hour.
 
 ## Where to start
 

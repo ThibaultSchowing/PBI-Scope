@@ -55,17 +55,23 @@ client.close()
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/health` | Health check; `sequences_ready` and `indexes_loaded` say whether the sequence indexes have finished loading |
+| GET | `/health` | Health check; `sequences_ready`, `indexes_loaded` and `protein_index` say which sequence indexes are open |
 | GET | `/stats` | Row counts (phages, proteins, hosts, associations) and indexed-sequence counts; `503` until the indexes are loaded |
 | GET | `/tables` | List all tables and views |
 
 !!! note "Startup"
-    The API answers within seconds of starting, but the sequence indexes load in the background —
-    on a full build the phage index takes about 15 seconds, the protein index about 17 minutes and
-    43 GB of RAM. Metadata, SQL, GFF3 and BLAST requests are served from the start. A request that
-    needs an index still loading (protein sequences, `/stats`) answers **`503` with a `Retry-After`
-    header** instead of waiting; `/health` reports `sequences_ready` and, per index,
-    `indexes_loaded`.
+    The API answers within seconds of starting. The phage index loads in the background — about 15
+    seconds on a full build — and metadata, SQL, GFF3 and BLAST requests are served from the start.
+
+    **The protein index is not loaded at startup at all**: it costs about 17 minutes and 43 GB of
+    RAM, which no deployment should pay unless a protein sequence is actually wanted. The first
+    request that needs it starts the load in the background and answers **`503` with a `Retry-After`
+    header**, as does every request for it until the load finishes; the rest of the API keeps
+    answering throughout. `/stats` no longer needs that index, so it answers without triggering it,
+    reporting `fasta.protein_index` instead of a protein FASTA count.
+
+    `/health` reports `sequences_ready`, the per-index `indexes_loaded`, and `protein_index` as
+    `closed` / `loading` / `open`.
 
 ### Metadata Queries
 
