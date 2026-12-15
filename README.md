@@ -2,14 +2,15 @@
 ## Dockerized Phage Bacteria Interactions toolkit based on PhageScope
 
 > [!IMPORTANT]
-> **v0.8.0 is out.** Every phage–host link now records *how* the host was assigned, so
-> computationally predicted assignments can be filtered out. Plus a corrected phage–host key,
-> laboratory-tested non-interactions, and measured build requirements replacing the estimated ones.
+> **v0.8.1 is out.** Connecting no longer costs 43 GB: the protein sequence index is loaded only
+> when a protein sequence is actually asked for, and says what it costs before it starts. The REST
+> API now serves private sequences, a run's logs and reports are kept before a rebuild can delete
+> them, and every dependency carries an upper bound.
 > → **[Release notes](https://github.com/ThibaultSchowing/PBI-Scope/releases/latest)** ·
 > [Changelog](https://thibaultschowing.github.io/PBI-Scope/changelog/)
 >
-> Existing databases keep working. A database-only rebuild (about 6 minutes) adds the new tables —
-> see [Upgrading](https://github.com/ThibaultSchowing/PBI-Scope/releases/latest).
+> No rebuild is needed. v0.8.0 is the release that added host-evidence provenance, and a
+> database-only rebuild (about 6 minutes) is still what brings its new tables to an older database.
 
 > A proof-of-concept dockerized bioinformatics pipeline that makes phage genomic data from [PhageScope](https://phagescope.deepomics.org/database) and their hosts available in an efficient, structured format for training neural networks and AI models for phage-host interaction prediction.
 
