@@ -110,11 +110,14 @@ The API endpoints and the database contract are both covered — `tests/test_api
 API-key authentication exists (`PBI_API_KEY`, enforced on every non-exempt route) and long BLAST
 searches already run as asynchronous jobs. Still wanted:
 
+Private sequences are served since 0.8.1: the `api` service mounts `./private_data:/private-data:ro`
+and the app passes the private phage mapping to the retriever, so a private phage answers on its
+sequence endpoint instead of returning `404` while sitting in the database. Removing those two lines
+withholds them again, since this widens what the shared surface exposes.
+
+Still wanted:
+
 - Richer authentication and authorization (JWT, OAuth) for multi-user deployments
-- Serving private sequences: the `api` service mounts only `pbi-data:/data:ro`, so private phage and
-  host sequences are invisible over HTTP even when the database rows are there. Two lines of
-  `docker-compose.yml` fix it; it is left as a deployment decision because it widens what the API
-  exposes.
 - Rate limiting and quota management
 - Advanced query builder interface
 - GraphQL endpoint

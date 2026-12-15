@@ -63,8 +63,15 @@ services:
     volumes:
       # Mount the same data directory (read-only for safety)
       - pbi-data:/data:ro
+      # Private datasets, read-only. Private sequences live here, not in the
+      # pbi-data volume, so without this mount every private phage and private
+      # host genome is absent from the API while present in the database — the
+      # metadata answers and the sequence does not. Leave the directory empty to
+      # run without private data.
+      - ./private_data:/private-data:ro
     environment:
       - DATA_PATH=/data/processed
+      - PBI_PRIVATE_DATA_DIR=/private-data
       - PBI_API_KEY=${PBI_API_KEY}
     #depends_on:
     #  - pipeline

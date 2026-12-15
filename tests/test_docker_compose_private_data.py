@@ -21,6 +21,24 @@ def test_analysis_service_exposes_private_data_env_var():
     assert "PBI_PRIVATE_DATA_DIR=/private-data" in analysis_env
 
 
+def test_api_service_has_private_data_mount():
+    """F.8: private sequences live outside the data volume.
+
+    Without this mount a private phage answers on the metadata endpoints and
+    404s on its sequence — present in the database, absent over HTTP. Read-only,
+    because the API never writes private data.
+    """
+    compose = _load_compose_config()
+    api_volumes = compose["services"]["api"]["volumes"]
+    assert "./private_data:/private-data:ro" in api_volumes
+
+
+def test_api_service_exposes_private_data_env_var():
+    compose = _load_compose_config()
+    api_env = compose["services"]["api"]["environment"]
+    assert "PBI_PRIVATE_DATA_DIR=/private-data" in api_env
+
+
 def test_analysis_service_has_results_mount():
     compose = _load_compose_config()
     analysis_volumes = compose["services"]["analysis"]["volumes"]
