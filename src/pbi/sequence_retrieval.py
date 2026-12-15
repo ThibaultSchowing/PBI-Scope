@@ -269,7 +269,8 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
                 logging.info(f"   ℹ️  Using on-demand loading for {self._host_count:,} individual host files")
 
             total_elapsed = time.time() - start_total
-            logging.info(f"🎉 All FASTA files loaded in {total_elapsed:.2f}s")
+            what = "All FASTA files" if self._preload_proteins else "Background FASTA loading"
+            logging.info(f"🎉 {what} finished in {total_elapsed:.2f}s")
 
         except Exception as e:
             logging.exception("❌ Error loading FASTA files")
@@ -352,7 +353,14 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         return self._protein_fasta
 
     def protein_index_state(self) -> str:
-        """``"open"``, ``"loading"`` or ``"closed"`` — never triggers a load."""
+        """``"open"``, ``"loading"`` or ``"closed"`` — never triggers a load.
+
+        Reports ``"closed"`` while another thread is inside a *blocking*
+        :attr:`protein_fasta` call, because a lock cannot be asked whether it is
+        held without taking it. The only consequence is that
+        :meth:`request_protein_index` may start a second loader, which blocks on
+        the same lock and returns as soon as it sees the index already open.
+        """
         if self._protein_fasta is not None:
             return "open"
         thread = self._protein_load_thread
