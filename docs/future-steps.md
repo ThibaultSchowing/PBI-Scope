@@ -334,23 +334,34 @@ leaves private records out.
 - Collaboration with research groups
 - Integration with other phage databases
 
-## Timeline and Priorities
+## Priorities
 
-**Short-term (Next 3 months)**
-- Docker security improvements (user management, specific tags)
-- Basic CI/CD pipeline setup
-- ML container prototype
+The order below is by what each item costs a user today, not by a calendar. The dated version of
+this section listed "basic CI/CD pipeline setup" as upcoming work long after continuous integration
+was running on every pull request, which is the hazard of promising months: the dates go stale
+before the work does.
 
-**Medium-term (3-6 months)**
-- Complete CI/CD implementation
-- Security scanning integration
-- Specialized analysis containers
+**Next** — each removes a cost a user pays on every build, and none needs new data:
 
-**Long-term (6+ months)**
-- Advanced API features
-- Web-based UI
-- Community platform
-- Integration with external platforms
+- A `blast.enabled` switch, default on. The BLAST databases are 132 GiB of the 278 GiB a finished
+  build keeps, and a user who only wants data pays for them anyway.
+- Replacing the profiling reports with a marker file. They are the heaviest stage of the build at
+  52 GiB of memory per task. The trap is that they also *trigger* the metadata download and merge,
+  so they cannot simply be dropped.
+- A `proteins.enabled` switch, default on. The protein lookup table costs 43 GiB and about 17
+  minutes on first use, against 1.4 GiB for the phage one.
+
+**After that** — correctness and convenience, in rough order of how often they bite:
+
+- Keying protein sequences on `(Protein_ID, Source_DB)`, and rebuilding the protein BLAST database
+  from a `Protein_ID`-first FASTA, so a hit can be traced to the protein it came from.
+- A sequence converter (one-hot, k-mer, ordinal) and a fixed-shape batch assembler, so every
+  consumer stops rewriting the same conversion layer.
+- Closing the GFF3 index gaps (95.9% coverage, three distinct causes).
+- The private-data enrichment and ingestion work described above.
+
+**Open-ended** — valuable, but none of it is on anyone's critical path: richer authentication, a
+web interface, a GraphQL endpoint, deployment automation, and the community platform items below.
 
 ## Contributing
 
