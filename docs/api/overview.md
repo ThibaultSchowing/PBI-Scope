@@ -71,7 +71,14 @@ client.close()
     reporting `fasta.protein_index` instead of a protein FASTA count.
 
     `/health` reports `sequences_ready`, the per-index `indexes_loaded`, and `protein_index` as
-    `closed` / `loading` / `open`.
+    `closed` / `loading` / `open`. ⚠️ `sequences_ready` covers only the indexes the server preloads,
+    so it is `true` while `protein_index` is still `closed`; poll `protein_index` for that one.
+
+    **A client has to expect that `503`.** `APIClient` does: it honours `Retry-After`, logs what it
+    is waiting for on the first refusal, and retries for up to 20 minutes by default
+    (`APIClient(..., retry_unavailable=0)` fails immediately instead, and any other number is a
+    budget in seconds). Anything talking to the API directly needs the same loop, or its first
+    protein sequence request will fail on every deployment.
 
 ### Metadata Queries
 

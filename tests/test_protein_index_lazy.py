@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -151,3 +152,90 @@ class TestSequencesStillWork:
         assert keys
         sequence = retriever.protein_fasta[keys[0]][:].seq
         assert sequence
+
+
+class TestClientWaitsOutTheLoad:
+    """The API refuses while an index opens, so the client has to wait for it.
+
+    ``_require_index`` answers 503 with ``Retry-After`` rather than blocking the
+    event loop, and the protein index is not preloaded — so the *first* protein
+    request of any deployment is refused. A client that does not retry would
+    fail every time, which is how this was found: the CI smoke test waited on
+    ``sequences_ready``, which no longer covers the protein index, and then saw
+    a 503 it read as a failure.
+    """
+
+    @staticmethod
+    def _response(status, *, payload=None, retry_after="60"):
+        import requests as _requests
+        resp = MagicMock(spec=_requests.Response)
+        resp.status_code = status
+        resp.headers = {"Retry-After": retry_after} if status == 503 else {}
+        resp.json.return_value = payload or (
+            {"detail": "The protein sequence index is still loading"} if status == 503 else {})
+        resp.text = ""
+        resp.raise_for_status = MagicMock()
+        if status >= 400:
+            resp.raise_for_status.side_effect = _requests.HTTPError(response=resp)
+        return resp
+
+    def _client(self, **kwargs):
+        from pbi.api_client import APIClient
+        return APIClient("http://mock:8000", timeout=5, **kwargs)
+
+    def test_a_503_is_retried_until_the_index_opens(self):
+        client = self._client()
+        ok = self._response(200, payload={"count": 2, "sequences": []})
+        responses = [self._response(503), self._response(503), ok]
+        with patch.object(client._session, "request", side_effect=responses) as request, \
+                patch("pbi.api_client.time.sleep") as sleep:
+            result = client._post("/proteins", {"query": "SELECT 1"})
+        assert result == {"count": 2, "sequences": []}
+        assert request.call_count == 3
+        assert sleep.call_count == 2
+        client.close()
+
+    def test_retrying_polls_more_often_than_retry_after_asks(self):
+        """60 s is sized for a full build; a CI-sized index opens in under one."""
+        client = self._client()
+        responses = [self._response(503), self._response(200, payload={})]
+        with patch.object(client._session, "request", side_effect=responses), \
+                patch("pbi.api_client.time.sleep") as sleep:
+            client._post("/proteins", {"query": "SELECT 1"})
+        assert sleep.call_args[0][0] <= client._MAX_RETRY_PAUSE
+        client.close()
+
+    def test_retrying_can_be_switched_off(self):
+        import requests as _requests
+        client = self._client(retry_unavailable=0)
+        with patch.object(client._session, "request", return_value=self._response(503)) as request:
+            with pytest.raises(_requests.HTTPError):
+                client._post("/proteins", {"query": "SELECT 1"})
+        assert request.call_count == 1
+        client.close()
+
+    def test_it_gives_up_rather_than_waiting_for_ever(self):
+        import requests as _requests
+        client = self._client(retry_unavailable=0.01)
+        with patch.object(client._session, "request", return_value=self._response(503)):
+            with pytest.raises(_requests.HTTPError):
+                client._post("/proteins", {"query": "SELECT 1"})
+        client.close()
+
+    def test_other_errors_are_not_retried(self):
+        import requests as _requests
+        client = self._client()
+        with patch.object(client._session, "request",
+                          return_value=self._response(400)) as request:
+            with pytest.raises(_requests.HTTPError):
+                client._post("/proteins", {"query": "nonsense"})
+        assert request.call_count == 1
+        client.close()
+
+    def test_a_get_is_retried_too(self):
+        client = self._client()
+        responses = [self._response(503), self._response(200, payload={"rows": 1})]
+        with patch.object(client._session, "request", side_effect=responses), \
+                patch("pbi.api_client.time.sleep"):
+            assert client._get("/protein-metadata") == {"rows": 1}
+        client.close()
