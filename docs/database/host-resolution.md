@@ -61,6 +61,35 @@ The pipeline writes **one row per (Phage_ID, Assembly_Accession)** to
 `phage_host_assemblies.csv`.  This is the authoritative flat mapping used to
 drive host genome downloads.
 
+#### Which route carries the work
+
+Measured on the December 2026 build (26 public sources), from
+`pipeline_logs/reports/host_status_report.csv`: of **1,356,533** candidate
+phage–host rows, **1,252,353 (92.3%)** resolved to an assembly and
+**104,180 (7.7%)** did not.  Among the resolved rows:
+
+| Resolution_Source           | Confidence | Rows      | Share  |
+|-----------------------------|-----------:|----------:|-------:|
+| `accession_in_host_field`   | 0.95       | 7,604     | 0.6%   |
+| `species_to_taxid_to_assembly` | 0.70    | 963,931   | 77.0%  |
+| `fallback`                  | 0.30       | 280,818   | 22.4%  |
+
+So just over a fifth of resolved links come from the lowest-confidence route,
+where the host token was not recognisable as a species name and was searched
+anyway.  **Confidence here measures how the host *string* was parsed, not how
+well the host is established** — a link resolved at 0.70 may still rest on a
+computational host prediction upstream.  The two axes are independent; see
+[Host evidence provenance](#host-evidence-provenance) below, and filter on both
+when the distinction matters.
+
+The assemblies chosen for those resolved rows are
+**Complete Genome** 1,135,951 (90.7%), **Scaffold** 56,546 (4.5%),
+**Contig** 50,126 (4.0%) and **Chromosome** 9,730 (0.8%).
+
+To recompute after a rebuild, read the report with explicit quoting — one
+free-text column contains commas, so DuckDB's strict reader rejects the file
+unless `quote='"', escape='"'` are given.
+
 | Column             | Description                                                      |
 |--------------------|------------------------------------------------------------------|
 | Phage_ID           | Phage identifier                                                 |
