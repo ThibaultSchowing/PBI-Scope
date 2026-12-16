@@ -187,7 +187,7 @@ class TestClientWaitsOutTheLoad:
         client = self._client()
         ok = self._response(200, payload={"count": 2, "sequences": []})
         responses = [self._response(503), self._response(503), ok]
-        with patch.object(client._session, "request", side_effect=responses) as request, \
+        with patch.object(client._session, "post", side_effect=responses) as request, \
                 patch("pbi.api_client.time.sleep") as sleep:
             result = client._post("/proteins", {"query": "SELECT 1"})
         assert result == {"count": 2, "sequences": []}
@@ -199,7 +199,7 @@ class TestClientWaitsOutTheLoad:
         """60 s is sized for a full build; a CI-sized index opens in under one."""
         client = self._client()
         responses = [self._response(503), self._response(200, payload={})]
-        with patch.object(client._session, "request", side_effect=responses), \
+        with patch.object(client._session, "post", side_effect=responses), \
                 patch("pbi.api_client.time.sleep") as sleep:
             client._post("/proteins", {"query": "SELECT 1"})
         assert sleep.call_args[0][0] <= client._MAX_RETRY_PAUSE
@@ -208,7 +208,7 @@ class TestClientWaitsOutTheLoad:
     def test_retrying_can_be_switched_off(self):
         import requests as _requests
         client = self._client(retry_unavailable=0)
-        with patch.object(client._session, "request", return_value=self._response(503)) as request:
+        with patch.object(client._session, "post", return_value=self._response(503)) as request:
             with pytest.raises(_requests.HTTPError):
                 client._post("/proteins", {"query": "SELECT 1"})
         assert request.call_count == 1
@@ -217,7 +217,7 @@ class TestClientWaitsOutTheLoad:
     def test_it_gives_up_rather_than_waiting_for_ever(self):
         import requests as _requests
         client = self._client(retry_unavailable=0.01)
-        with patch.object(client._session, "request", return_value=self._response(503)):
+        with patch.object(client._session, "post", return_value=self._response(503)):
             with pytest.raises(_requests.HTTPError):
                 client._post("/proteins", {"query": "SELECT 1"})
         client.close()
@@ -225,7 +225,7 @@ class TestClientWaitsOutTheLoad:
     def test_other_errors_are_not_retried(self):
         import requests as _requests
         client = self._client()
-        with patch.object(client._session, "request",
+        with patch.object(client._session, "post",
                           return_value=self._response(400)) as request:
             with pytest.raises(_requests.HTTPError):
                 client._post("/proteins", {"query": "nonsense"})
@@ -235,7 +235,27 @@ class TestClientWaitsOutTheLoad:
     def test_a_get_is_retried_too(self):
         client = self._client()
         responses = [self._response(503), self._response(200, payload={"rows": 1})]
-        with patch.object(client._session, "request", side_effect=responses), \
+        with patch.object(client._session, "get", side_effect=responses), \
                 patch("pbi.api_client.time.sleep"):
             assert client._get("/protein-metadata") == {"rows": 1}
+        client.close()
+
+    def test_the_retry_loop_still_goes_through_session_get_and_post(self):
+        """The seam matters: tests and callers replace ``get``/``post``, not ``request``.
+
+        Routing the retry loop through ``Session.request`` instead silently
+        bypassed every mock installed on ``Session.get``, so five tests in
+        ``test_host_evidence_queries.py`` left the process and tried to resolve
+        a hostname that does not exist.
+        """
+        client = self._client()
+        with patch.object(client._session, "get",
+                          return_value=self._response(200, payload={"rows": 0})) as get, \
+                patch.object(client._session, "post",
+                             return_value=self._response(200, payload={"count": 0})) as post, \
+                patch.object(client._session, "request") as request:
+            client._get("/phage-metadata", {"limit": 1})
+            client._post("/query", {"query": "SELECT 1"})
+        assert get.call_count == 1 and post.call_count == 1
+        assert request.call_count == 0, "Session.request bypasses the mocks callers install"
         client.close()

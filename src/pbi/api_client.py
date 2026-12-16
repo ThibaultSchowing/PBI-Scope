@@ -102,13 +102,23 @@ class APIClient:
         opened — the protein index takes about 17 minutes on a full build, and
         is not opened until something asks for a protein sequence. The server
         answers rather than blocking, so waiting is the client's job.
+
+        Each attempt goes through ``Session.get`` / ``Session.post`` with the
+        same arguments a single un-retried call used, rather than through
+        ``Session.request``: those two are the seam the tests replace, and one
+        indirection further down is invisible to them.
         """
         url = f"{self._base_url}{path}"
+        if method == "GET":
+            def send():
+                return self._session.get(url, params=params, timeout=self._timeout)
+        else:
+            def send():
+                return self._session.post(url, json=json_data, timeout=self._timeout)
         deadline = time.monotonic() + self._retry_unavailable
         announced = False
         while True:
-            resp = self._session.request(method, url, params=params, json=json_data,
-                                         timeout=self._timeout)
+            resp = send()
             if resp.status_code != 503 or self._retry_unavailable <= 0:
                 resp.raise_for_status()
                 return resp
