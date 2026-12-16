@@ -14,6 +14,12 @@ provenance-tracked resource for phage–bacteria interaction research.
 [![Publication](https://img.shields.io/badge/publication-Pending-orange)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+> [!IMPORTANT]
+> **v0.8.1 is out.** Connecting no longer costs 43 GB of RAM, the REST API serves private sequences,
+> a run's logs survive a rebuild, and every dependency carries an upper bound. **No rebuild needed.**
+> [Release notes](https://github.com/ThibaultSchowing/PBI-Scope/releases/latest) ·
+> [Changelog](https://thibaultschowing.github.io/PBI-Scope/changelog/)
+
 ## What is PBI-Scope?
 
 PhageScope describes the phage and **names** a host, usually as a prediction in a free-text field.
@@ -40,12 +46,6 @@ add the strains you tested yourself. What comes back is a pair rather than a tab
 > ([publication](https://academic.oup.com/nar/article/52/D1/D756/7334092)). Roughly two host
 > assignments in three are predictions; they are labelled as such and can be filtered out, see
 > [Host Resolution](https://thibaultschowing.github.io/PBI-Scope/database/host-resolution/#host-evidence-provenance).
-
-> [!IMPORTANT]
-> **v0.8.1 is out.** Connecting no longer costs 43 GB of RAM, the REST API serves private sequences,
-> a run's logs survive a rebuild, and every dependency carries an upper bound. **No rebuild needed.**
-> [Release notes](https://github.com/ThibaultSchowing/PBI-Scope/releases/latest) ·
-> [Changelog](https://thibaultschowing.github.io/PBI-Scope/changelog/)
 
 ## Quick start
 

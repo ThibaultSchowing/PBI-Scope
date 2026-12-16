@@ -47,18 +47,19 @@ ANNOTATION = [
     "virulence factors", "resistance genes", "transmembrane proteins",
 ]
 
-f = Fig(W, 1912, "How PBI-Scope works")
+f = Fig(W, 1884, "How PBI-Scope works")
 
 # ── Header ───────────────────────────────────────────────────────────────
-f.text(M, 50, "PBI-Scope", 30, 700)
-f.text(M, 78, "Every phage genome, paired with the genome of the bacterium it infects.",
-       19, 500)
-f.text(M, 104, "PhageScope describes the phage and names a host. PBI-Scope turns that name "
-       "into a genome,", 14.5, 400, MUTED)
-f.text(M, 126, "records how the name was obtained, and lets you add the strains you tested "
-       "yourself.", 14.5, 400, MUTED)
-f.rule(M, 146, W - M)
-f.text(M, 176, "WHAT IS PAIRED", 12.5, 700, ACCENT, spacing="1.4")
+# No "PBI-Scope" title here: wherever this figure is embedded, the page has
+# already said the name, and repeating it at 30 px wastes the one axis that is
+# scarce. A small section label does the same job as the two inside the figure.
+f.text(M, 46, "HOW IT WORKS", 12.5, 700, ACCENT, spacing="1.4")
+f.text(M, 76, "PhageScope describes the phage and names a host. PBI-Scope turns that name "
+       "into a genome,", 15.5, 400)
+f.text(M, 99, "records how the name was obtained, and lets you add the strains you tested "
+       "yourself.", 15.5, 400)
+f.rule(M, 118, W - M)
+f.text(M, 148, "WHAT IS PAIRED", 12.5, 700, ACCENT, spacing="1.4")
 
 
 def card_head(y, head, sub, big, colour=ACCENT, big_colour=INK):
@@ -79,7 +80,7 @@ def sequence_band(y, bold, muted, warm=False):
 
 
 # ── The phage ────────────────────────────────────────────────────────────
-TOP, CH = 190, 366
+TOP, CH = 162, 366
 f.box(M, TOP, CW, CH)
 y = card_head(TOP, "The phage", "PhageScope, 26 public source databases",
               "1,350,640 records")

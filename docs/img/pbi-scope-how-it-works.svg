@@ -1,133 +1,132 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1912" viewBox="0 0 1000 1912" role="img" aria-label="How PBI-Scope works">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1884" viewBox="0 0 1000 1884" role="img" aria-label="How PBI-Scope works">
 <defs><marker id="tip-cool" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#0f6d8c"/></marker><marker id="tip-warm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#8a4b2a"/></marker></defs>
-<rect width="1000" height="1912" fill="#ffffff"/>
-<text x="40" y="50" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="30" font-weight="700" fill="#13202e" text-anchor="start">PBI-Scope</text>
-<text x="40" y="78" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="19" font-weight="500" fill="#13202e" text-anchor="start">Every phage genome, paired with the genome of the bacterium it infects.</text>
-<text x="40" y="104" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="400" fill="#4a5a6a" text-anchor="start">PhageScope describes the phage and names a host. PBI-Scope turns that name into a genome,</text>
-<text x="40" y="126" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="400" fill="#4a5a6a" text-anchor="start">records how the name was obtained, and lets you add the strains you tested yourself.</text>
-<line x1="40" y1="146" x2="960" y2="146" stroke="#c9d4de" stroke-width="1"/>
-<text x="40" y="176" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#0f6d8c" text-anchor="start" letter-spacing="1.4">WHAT IS PAIRED</text>
-<rect x="40" y="190" width="920" height="366" rx="10" fill="#ffffff" stroke="#c9d4de" stroke-width="1.2"/>
-<rect x="62" y="208" width="42" height="4" rx="2" fill="#0f6d8c"/>
-<text x="62" y="240" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="22" font-weight="700" fill="#13202e" text-anchor="start">The phage</text>
-<text x="62" y="262" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="400" fill="#4a5a6a" text-anchor="start">PhageScope, 26 public source databases</text>
-<text x="62" y="292" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="19" font-weight="600" fill="#13202e" text-anchor="start">1,350,640 records</text>
-<rect x="62" y="308" width="876" height="58" rx="6" fill="#eef3f7" stroke="#c9d4de" stroke-width="1.2"/>
-<text x="76" y="331" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#13202e" text-anchor="start">1,327,915 genome sequences</text>
-<text x="76" y="353" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#13202e" text-anchor="start">70,523,353 protein sequences</text>
-<text x="362" y="331" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">not metadata alone: the sequences themselves,</text>
-<text x="362" y="353" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">indexed for random access</text>
-<text x="62" y="392" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#4a5a6a" text-anchor="start">and everything PhageScope annotates:</text>
-<circle cx="65.0" cy="416" r="2.6" fill="#0f6d8c"/>
-<text x="75.0" y="420" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">taxonomy</text>
-<circle cx="284.0" cy="416" r="2.6" fill="#0f6d8c"/>
-<text x="294.0" y="420" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">lifestyle</text>
-<circle cx="503.0" cy="416" r="2.6" fill="#0f6d8c"/>
-<text x="513.0" y="420" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">completeness (CheckV)</text>
-<circle cx="722.0" cy="416" r="2.6" fill="#0f6d8c"/>
-<text x="732.0" y="420" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">cluster / subcluster</text>
-<circle cx="65.0" cy="440" r="2.6" fill="#0f6d8c"/>
-<text x="75.0" y="444" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">length and GC</text>
-<circle cx="284.0" cy="440" r="2.6" fill="#0f6d8c"/>
-<text x="294.0" y="444" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">protein products</text>
-<circle cx="503.0" cy="440" r="2.6" fill="#0f6d8c"/>
-<text x="513.0" y="444" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">tRNA and tmRNA</text>
-<circle cx="722.0" cy="440" r="2.6" fill="#0f6d8c"/>
-<text x="732.0" y="444" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">transcription terminators</text>
-<circle cx="65.0" cy="464" r="2.6" fill="#0f6d8c"/>
-<text x="75.0" y="468" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">anti-CRISPR proteins</text>
-<circle cx="284.0" cy="464" r="2.6" fill="#0f6d8c"/>
-<text x="294.0" y="468" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">CRISPR arrays</text>
-<circle cx="503.0" cy="464" r="2.6" fill="#0f6d8c"/>
-<text x="513.0" y="468" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">virulence factors</text>
-<circle cx="722.0" cy="464" r="2.6" fill="#0f6d8c"/>
-<text x="732.0" y="468" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">resistance genes</text>
-<circle cx="65.0" cy="488" r="2.6" fill="#0f6d8c"/>
-<text x="75.0" y="492" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">transmembrane proteins</text>
-<text x="62" y="518" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">five fields on every record, eight tables of features,</text>
-<text x="62" y="538" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">all keyed on (Phage_ID, Source_DB)</text>
-<rect x="40" y="576" width="920" height="436" rx="10" fill="#ffffff" stroke="#c9d4de" stroke-width="1.2"/>
-<rect x="62" y="594" width="42" height="4" rx="2" fill="#0f6d8c"/>
-<text x="62" y="626" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="22" font-weight="700" fill="#13202e" text-anchor="start">The host</text>
-<text x="62" y="648" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="400" fill="#4a5a6a" text-anchor="start">NCBI RefSeq, fetched and stored by PBI-Scope</text>
-<text x="62" y="678" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="19" font-weight="600" fill="#13202e" text-anchor="start">5,527 reference genomes</text>
-<rect x="62" y="694" width="876" height="58" rx="6" fill="#eef3f7" stroke="#c9d4de" stroke-width="1.2"/>
-<text x="76" y="717" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#13202e" text-anchor="start">35.7 GiB of host genome sequence</text>
-<text x="76" y="739" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">downloaded whole, indexed, served beside the phage</text>
-<text x="62" y="776" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#13202e" text-anchor="start">From a name in a text field to a genome on disk</text>
-<text x="62" y="798" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">Upstream gives a host name, usually predicted. Three routes resolve it:</text>
-<circle cx="65" cy="822" r="2.6" fill="#0f6d8c"/>
-<text x="75" y="826" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#13202e" text-anchor="start">an accession already in the host field</text>
-<text x="938" y="826" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#0f6d8c" text-anchor="end">0.6%</text>
-<circle cx="65" cy="846" r="2.6" fill="#0f6d8c"/>
-<text x="75" y="850" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#13202e" text-anchor="start">species name → NCBI taxon → assembly</text>
-<text x="938" y="850" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#0f6d8c" text-anchor="end">77.0%</text>
-<circle cx="65" cy="870" r="2.6" fill="#0f6d8c"/>
-<text x="75" y="874" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#13202e" text-anchor="start">a looser token match, confidence 0.30</text>
-<text x="938" y="874" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#0f6d8c" text-anchor="end">22.4%</text>
-<text x="62" y="902" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">then ranked: a reference genome before a representative one,</text>
-<text x="62" y="922" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">a complete genome before a contig.</text>
-<rect x="62" y="938" width="876" height="56" rx="6" fill="#fbf7f4" stroke="#e0cfc3" stroke-width="1.2"/>
-<text x="76" y="961" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#13202e" text-anchor="start">One genome per species is the public ceiling.</text>
-<text x="76" y="982" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">7.7% never resolve: 4,824 distinct names, plus 42 naming an archaeon or a virus.</text>
-<rect x="40" y="1032" width="920" height="400" rx="10" fill="#ffffff" stroke="#c9d4de" stroke-width="1.2"/>
-<rect x="62" y="1050" width="42" height="4" rx="2" fill="#8a4b2a"/>
-<text x="62" y="1082" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="22" font-weight="700" fill="#13202e" text-anchor="start">Your own data</text>
-<text x="62" y="1104" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="400" fill="#4a5a6a" text-anchor="start">mounted locally; it never leaves the machine</text>
-<text x="62" y="1134" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="19" font-weight="600" fill="#8a4b2a" text-anchor="start">This is where the resolution sharpens</text>
-<rect x="62" y="1150" width="876" height="58" rx="6" fill="#fbf7f4" stroke="#e0cfc3" stroke-width="1.2"/>
-<text x="76" y="1173" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#13202e" text-anchor="start">your genome sequences, your labels</text>
-<text x="76" y="1195" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">read from the private directory, never merged</text>
-<text x="62" y="1232" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#13202e" text-anchor="start">Your assemblies, your strains.</text>
-<text x="62" y="1253" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">The host is the isolate you actually tested,</text>
-<text x="62" y="1273" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">not a species reference chosen for you.</text>
-<text x="62" y="1303" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#13202e" text-anchor="start">Your own interaction labels.</text>
-<text x="62" y="1324" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">Free text, so an assay that came back negative is</text>
-<text x="62" y="1344" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">recorded as one: real negatives, not sampled.</text>
-<text x="62" y="1374" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#13202e" text-anchor="start">Measured on ingestion.</text>
-<text x="62" y="1395" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">Length, GC and contig count, by the same convention</text>
-<text x="62" y="1415" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">as the public records, so the two are comparable.</text>
-<line x1="500.0" y1="1442" x2="500.0" y2="1463" stroke="#0f6d8c" stroke-width="2.4" marker-end="url(#tip-cool)"/>
-<rect x="40" y="1478" width="920" height="96" rx="10" fill="#eef3f7" stroke="#0f6d8c" stroke-width="1.6"/>
-<text x="62" y="1512" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="20" font-weight="700" fill="#13202e" text-anchor="start">A host name becomes a host genome.</text>
-<text x="62" y="1538" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#4a5a6a" text-anchor="start">1,252,353 phage–host links · 92% of host names resolved</text>
-<text x="62" y="1558" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#4a5a6a" text-anchor="start">every link keeps how the host was assigned: predicted 64%, given by the source 36%</text>
-<text x="40" y="1606" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#0f6d8c" text-anchor="start" letter-spacing="1.4">WHAT YOU GET</text>
-<rect x="40" y="1620" width="920" height="262" rx="10" fill="#ffffff" stroke="#c9d4de" stroke-width="1.2"/>
-<text x="62" y="1660" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="19" font-weight="700" fill="#13202e" text-anchor="start">A pair you can read in one call</text>
-<rect x="62" y="1676" width="420" height="34" rx="6" fill="#f3f6f9" stroke="#c9d4de" stroke-width="1.2"/>
-<text x="76" y="1698" font-family="'IBM Plex Mono','DejaVu Sans Mono',monospace" font-size="14" font-weight="400" fill="#13202e" text-anchor="start">(phage genome, host genome, label)</text>
-<text x="62" y="1746" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#13202e" text-anchor="start">SQL</text>
-<text x="202" y="1746" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">any DuckDB client</text>
-<text x="202" y="1765" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#0f6d8c" text-anchor="start">0.7 GiB of memory to query</text>
-<text x="62" y="1792" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#13202e" text-anchor="start">pbi, in Python</text>
-<text x="202" y="1792" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">indexed access, batched streaming</text>
-<text x="202" y="1811" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#0f6d8c" text-anchor="start">145 records/s · 51 training samples/s</text>
-<text x="62" y="1838" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#13202e" text-anchor="start">REST API</text>
-<text x="202" y="1838" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">the shared surface, several users</text>
-<text x="202" y="1857" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#0f6d8c" text-anchor="start">holds no index per client</text>
-<text x="560" y="1660" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="19" font-weight="700" fill="#13202e" text-anchor="start">What it costs to keep: 278 GiB</text>
-<text x="560" y="1682" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">metadata in a database, sequences left in</text>
-<text x="560" y="1701" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">flat files and read by offset: nothing is</text>
-<text x="560" y="1720" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">ever loaded whole.</text>
-<rect x="560.0" y="1734" width="177.8" height="24" fill="#9fb5c4"/>
-<rect x="739.8" y="1734" width="97.8" height="24" fill="#7a97ab"/>
-<rect x="839.6" y="1734" width="46.5" height="24" fill="#577c94"/>
-<rect x="888.1" y="1734" width="26.1" height="24" fill="#35617d"/>
-<rect x="916.2" y="1734" width="19.8" height="24" fill="#13455f"/>
-<rect x="560" y="1771" width="12" height="12" fill="#9fb5c4"/>
-<text x="580" y="1782" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#13202e" text-anchor="start">BLAST databases</text>
-<text x="938" y="1782" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#13202e" text-anchor="end">132.2 GiB</text>
-<rect x="560" y="1792" width="12" height="12" fill="#7a97ab"/>
-<text x="580" y="1803" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#13202e" text-anchor="start">sequences + lookups</text>
-<text x="938" y="1803" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#13202e" text-anchor="end">73.4 GiB</text>
-<rect x="560" y="1813" width="12" height="12" fill="#577c94"/>
-<text x="580" y="1824" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#13202e" text-anchor="start">host genomes</text>
-<text x="938" y="1824" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#13202e" text-anchor="end">35.7 GiB</text>
-<rect x="560" y="1834" width="12" height="12" fill="#35617d"/>
-<text x="580" y="1845" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#13202e" text-anchor="start">annotations</text>
-<text x="938" y="1845" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#13202e" text-anchor="end">20.7 GiB</text>
-<rect x="560" y="1855" width="12" height="12" fill="#13455f"/>
-<text x="580" y="1866" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#13202e" text-anchor="start">metadata database</text>
-<text x="938" y="1866" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#13202e" text-anchor="end">16 GiB</text>
+<rect width="1000" height="1884" fill="#ffffff"/>
+<text x="40" y="46" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#0f6d8c" text-anchor="start" letter-spacing="1.4">HOW IT WORKS</text>
+<text x="40" y="76" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="15.5" font-weight="400" fill="#13202e" text-anchor="start">PhageScope describes the phage and names a host. PBI-Scope turns that name into a genome,</text>
+<text x="40" y="99" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="15.5" font-weight="400" fill="#13202e" text-anchor="start">records how the name was obtained, and lets you add the strains you tested yourself.</text>
+<line x1="40" y1="118" x2="960" y2="118" stroke="#c9d4de" stroke-width="1"/>
+<text x="40" y="148" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#0f6d8c" text-anchor="start" letter-spacing="1.4">WHAT IS PAIRED</text>
+<rect x="40" y="162" width="920" height="366" rx="10" fill="#ffffff" stroke="#c9d4de" stroke-width="1.2"/>
+<rect x="62" y="180" width="42" height="4" rx="2" fill="#0f6d8c"/>
+<text x="62" y="212" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="22" font-weight="700" fill="#13202e" text-anchor="start">The phage</text>
+<text x="62" y="234" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="400" fill="#4a5a6a" text-anchor="start">PhageScope, 26 public source databases</text>
+<text x="62" y="264" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="19" font-weight="600" fill="#13202e" text-anchor="start">1,350,640 records</text>
+<rect x="62" y="280" width="876" height="58" rx="6" fill="#eef3f7" stroke="#c9d4de" stroke-width="1.2"/>
+<text x="76" y="303" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#13202e" text-anchor="start">1,327,915 genome sequences</text>
+<text x="76" y="325" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#13202e" text-anchor="start">70,523,353 protein sequences</text>
+<text x="362" y="303" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">not metadata alone: the sequences themselves,</text>
+<text x="362" y="325" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">indexed for random access</text>
+<text x="62" y="364" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#4a5a6a" text-anchor="start">and everything PhageScope annotates:</text>
+<circle cx="65.0" cy="388" r="2.6" fill="#0f6d8c"/>
+<text x="75.0" y="392" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">taxonomy</text>
+<circle cx="284.0" cy="388" r="2.6" fill="#0f6d8c"/>
+<text x="294.0" y="392" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">lifestyle</text>
+<circle cx="503.0" cy="388" r="2.6" fill="#0f6d8c"/>
+<text x="513.0" y="392" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">completeness (CheckV)</text>
+<circle cx="722.0" cy="388" r="2.6" fill="#0f6d8c"/>
+<text x="732.0" y="392" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">cluster / subcluster</text>
+<circle cx="65.0" cy="412" r="2.6" fill="#0f6d8c"/>
+<text x="75.0" y="416" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">length and GC</text>
+<circle cx="284.0" cy="412" r="2.6" fill="#0f6d8c"/>
+<text x="294.0" y="416" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">protein products</text>
+<circle cx="503.0" cy="412" r="2.6" fill="#0f6d8c"/>
+<text x="513.0" y="416" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">tRNA and tmRNA</text>
+<circle cx="722.0" cy="412" r="2.6" fill="#0f6d8c"/>
+<text x="732.0" y="416" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">transcription terminators</text>
+<circle cx="65.0" cy="436" r="2.6" fill="#0f6d8c"/>
+<text x="75.0" y="440" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">anti-CRISPR proteins</text>
+<circle cx="284.0" cy="436" r="2.6" fill="#0f6d8c"/>
+<text x="294.0" y="440" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">CRISPR arrays</text>
+<circle cx="503.0" cy="436" r="2.6" fill="#0f6d8c"/>
+<text x="513.0" y="440" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">virulence factors</text>
+<circle cx="722.0" cy="436" r="2.6" fill="#0f6d8c"/>
+<text x="732.0" y="440" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">resistance genes</text>
+<circle cx="65.0" cy="460" r="2.6" fill="#0f6d8c"/>
+<text x="75.0" y="464" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#13202e" text-anchor="start">transmembrane proteins</text>
+<text x="62" y="490" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">five fields on every record, eight tables of features,</text>
+<text x="62" y="510" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">all keyed on (Phage_ID, Source_DB)</text>
+<rect x="40" y="548" width="920" height="436" rx="10" fill="#ffffff" stroke="#c9d4de" stroke-width="1.2"/>
+<rect x="62" y="566" width="42" height="4" rx="2" fill="#0f6d8c"/>
+<text x="62" y="598" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="22" font-weight="700" fill="#13202e" text-anchor="start">The host</text>
+<text x="62" y="620" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="400" fill="#4a5a6a" text-anchor="start">NCBI RefSeq, fetched and stored by PBI-Scope</text>
+<text x="62" y="650" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="19" font-weight="600" fill="#13202e" text-anchor="start">5,527 reference genomes</text>
+<rect x="62" y="666" width="876" height="58" rx="6" fill="#eef3f7" stroke="#c9d4de" stroke-width="1.2"/>
+<text x="76" y="689" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#13202e" text-anchor="start">35.7 GiB of host genome sequence</text>
+<text x="76" y="711" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">downloaded whole, indexed, served beside the phage</text>
+<text x="62" y="748" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#13202e" text-anchor="start">From a name in a text field to a genome on disk</text>
+<text x="62" y="770" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">Upstream gives a host name, usually predicted. Three routes resolve it:</text>
+<circle cx="65" cy="794" r="2.6" fill="#0f6d8c"/>
+<text x="75" y="798" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#13202e" text-anchor="start">an accession already in the host field</text>
+<text x="938" y="798" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#0f6d8c" text-anchor="end">0.6%</text>
+<circle cx="65" cy="818" r="2.6" fill="#0f6d8c"/>
+<text x="75" y="822" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#13202e" text-anchor="start">species name → NCBI taxon → assembly</text>
+<text x="938" y="822" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#0f6d8c" text-anchor="end">77.0%</text>
+<circle cx="65" cy="842" r="2.6" fill="#0f6d8c"/>
+<text x="75" y="846" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#13202e" text-anchor="start">a looser token match, confidence 0.30</text>
+<text x="938" y="846" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#0f6d8c" text-anchor="end">22.4%</text>
+<text x="62" y="874" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">then ranked: a reference genome before a representative one,</text>
+<text x="62" y="894" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">a complete genome before a contig.</text>
+<rect x="62" y="910" width="876" height="56" rx="6" fill="#fbf7f4" stroke="#e0cfc3" stroke-width="1.2"/>
+<text x="76" y="933" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#13202e" text-anchor="start">One genome per species is the public ceiling.</text>
+<text x="76" y="954" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">7.7% never resolve: 4,824 distinct names, plus 42 naming an archaeon or a virus.</text>
+<rect x="40" y="1004" width="920" height="400" rx="10" fill="#ffffff" stroke="#c9d4de" stroke-width="1.2"/>
+<rect x="62" y="1022" width="42" height="4" rx="2" fill="#8a4b2a"/>
+<text x="62" y="1054" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="22" font-weight="700" fill="#13202e" text-anchor="start">Your own data</text>
+<text x="62" y="1076" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="400" fill="#4a5a6a" text-anchor="start">mounted locally; it never leaves the machine</text>
+<text x="62" y="1106" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="19" font-weight="600" fill="#8a4b2a" text-anchor="start">This is where the resolution sharpens</text>
+<rect x="62" y="1122" width="876" height="58" rx="6" fill="#fbf7f4" stroke="#e0cfc3" stroke-width="1.2"/>
+<text x="76" y="1145" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#13202e" text-anchor="start">your genome sequences, your labels</text>
+<text x="76" y="1167" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">read from the private directory, never merged</text>
+<text x="62" y="1204" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#13202e" text-anchor="start">Your assemblies, your strains.</text>
+<text x="62" y="1225" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">The host is the isolate you actually tested,</text>
+<text x="62" y="1245" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">not a species reference chosen for you.</text>
+<text x="62" y="1275" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#13202e" text-anchor="start">Your own interaction labels.</text>
+<text x="62" y="1296" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">Free text, so an assay that came back negative is</text>
+<text x="62" y="1316" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">recorded as one: real negatives, not sampled.</text>
+<text x="62" y="1346" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14.5" font-weight="600" fill="#13202e" text-anchor="start">Measured on ingestion.</text>
+<text x="62" y="1367" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">Length, GC and contig count, by the same convention</text>
+<text x="62" y="1387" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">as the public records, so the two are comparable.</text>
+<line x1="500.0" y1="1414" x2="500.0" y2="1435" stroke="#0f6d8c" stroke-width="2.4" marker-end="url(#tip-cool)"/>
+<rect x="40" y="1450" width="920" height="96" rx="10" fill="#eef3f7" stroke="#0f6d8c" stroke-width="1.6"/>
+<text x="62" y="1484" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="20" font-weight="700" fill="#13202e" text-anchor="start">A host name becomes a host genome.</text>
+<text x="62" y="1510" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#4a5a6a" text-anchor="start">1,252,353 phage–host links · 92% of host names resolved</text>
+<text x="62" y="1530" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#4a5a6a" text-anchor="start">every link keeps how the host was assigned: predicted 64%, given by the source 36%</text>
+<text x="40" y="1578" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#0f6d8c" text-anchor="start" letter-spacing="1.4">WHAT YOU GET</text>
+<rect x="40" y="1592" width="920" height="262" rx="10" fill="#ffffff" stroke="#c9d4de" stroke-width="1.2"/>
+<text x="62" y="1632" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="19" font-weight="700" fill="#13202e" text-anchor="start">A pair you can read in one call</text>
+<rect x="62" y="1648" width="420" height="34" rx="6" fill="#f3f6f9" stroke="#c9d4de" stroke-width="1.2"/>
+<text x="76" y="1670" font-family="'IBM Plex Mono','DejaVu Sans Mono',monospace" font-size="14" font-weight="400" fill="#13202e" text-anchor="start">(phage genome, host genome, label)</text>
+<text x="62" y="1718" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#13202e" text-anchor="start">SQL</text>
+<text x="202" y="1718" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">any DuckDB client</text>
+<text x="202" y="1737" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#0f6d8c" text-anchor="start">0.7 GiB of memory to query</text>
+<text x="62" y="1764" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#13202e" text-anchor="start">pbi, in Python</text>
+<text x="202" y="1764" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">indexed access, batched streaming</text>
+<text x="202" y="1783" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#0f6d8c" text-anchor="start">145 records/s · 51 training samples/s</text>
+<text x="62" y="1810" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#13202e" text-anchor="start">REST API</text>
+<text x="202" y="1810" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">the shared surface, several users</text>
+<text x="202" y="1829" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#0f6d8c" text-anchor="start">holds no index per client</text>
+<text x="560" y="1632" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="19" font-weight="700" fill="#13202e" text-anchor="start">What it costs to keep: 278 GiB</text>
+<text x="560" y="1654" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">metadata in a database, sequences left in</text>
+<text x="560" y="1673" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">flat files and read by offset: nothing is</text>
+<text x="560" y="1692" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#4a5a6a" text-anchor="start">ever loaded whole.</text>
+<rect x="560.0" y="1706" width="177.8" height="24" fill="#9fb5c4"/>
+<rect x="739.8" y="1706" width="97.8" height="24" fill="#7a97ab"/>
+<rect x="839.6" y="1706" width="46.5" height="24" fill="#577c94"/>
+<rect x="888.1" y="1706" width="26.1" height="24" fill="#35617d"/>
+<rect x="916.2" y="1706" width="19.8" height="24" fill="#13455f"/>
+<rect x="560" y="1743" width="12" height="12" fill="#9fb5c4"/>
+<text x="580" y="1754" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#13202e" text-anchor="start">BLAST databases</text>
+<text x="938" y="1754" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#13202e" text-anchor="end">132.2 GiB</text>
+<rect x="560" y="1764" width="12" height="12" fill="#7a97ab"/>
+<text x="580" y="1775" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#13202e" text-anchor="start">sequences + lookups</text>
+<text x="938" y="1775" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#13202e" text-anchor="end">73.4 GiB</text>
+<rect x="560" y="1785" width="12" height="12" fill="#577c94"/>
+<text x="580" y="1796" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#13202e" text-anchor="start">host genomes</text>
+<text x="938" y="1796" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#13202e" text-anchor="end">35.7 GiB</text>
+<rect x="560" y="1806" width="12" height="12" fill="#35617d"/>
+<text x="580" y="1817" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#13202e" text-anchor="start">annotations</text>
+<text x="938" y="1817" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#13202e" text-anchor="end">20.7 GiB</text>
+<rect x="560" y="1827" width="12" height="12" fill="#13455f"/>
+<text x="580" y="1838" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" fill="#13202e" text-anchor="start">metadata database</text>
+<text x="938" y="1838" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#13202e" text-anchor="end">16 GiB</text>
 </svg>
