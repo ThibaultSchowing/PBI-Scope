@@ -242,6 +242,12 @@ This is **on by default**: a reduced copy of the 2 December 2026 snapshot ships 
 | `missing` | Host absent, or a whole-field placeholder (`-`, `NA`, `unknown`, …) |
 | `private_user_supplied` | A pairing you supplied through private-data ingestion |
 
+On the December 2026 build, of **1,252,358** phage-host associations: **803,697 (64.2%)**
+`predicted`, **448,656 (35.8%)** `source_provided_unspecified`, **5** `private_user_supplied` (the
+synthetic test source), and none NULL. So roughly two associations in three rest on a
+computational host prediction made upstream, which is the single most important thing to know
+before training anything on them.
+
 !!! warning "`source_provided_unspecified` does not mean experimentally validated"
 
     The snapshot records no per-association experimental method or reference: every non-missing

@@ -121,6 +121,18 @@ Pass `--host-evidence source_provided_unspecified` to measure the streaming
 path with computationally predicted hosts excluded (see
 [Host Resolution](../database/host-resolution.md#host-evidence-provenance)).
 
+#### Measured on the December 2026 build
+
+| Scenario | Rate |
+|---|---|
+| `pbi_indexed` | 145 records/s (5.6 MB/s) |
+| `pbi_streaming` | 51 samples/s (182 MB/s) |
+| `naive_scan` | 241 s **per record** |
+
+Hardware: Intel Xeon E5-2650 at 2.00 GHz, 16 physical / 32 logical cores, 377.8 GiB of RAM, ext4
+on a **rotating disk**. These are therefore a floor; an SSD- or NVMe-backed machine will do better.
+The three-order-of-magnitude gap between the indexed path and `naive_scan` is what the index buys.
+
 ## What it costs to *use* a build
 
 Everything above measures the build. Users who install a release instead need a
