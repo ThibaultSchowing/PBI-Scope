@@ -6,10 +6,19 @@ Regenerate both files from the repository root:
     python3 scripts/figures/make_repo_figure.py
     python3 -c "import cairosvg; cairosvg.svg2png(
         url='docs/img/pbi-scope-how-it-works.svg',
-        write_to='docs/img/pbi-scope-how-it-works.png', output_width=2640)"
+        write_to='docs/img/pbi-scope-how-it-works.png', output_width=2000)"
 
 The SVG is the source; the PNG is what the README embeds, because GitHub will
 not render an SVG from a raw.githubusercontent.com URL.
+
+**Why this is tall and narrow.** GitHub scales a README image down to the
+width of the readme column, roughly 900 px. A 1760 px wide design therefore
+renders at about half size and its 12 px labels land at 6 px on screen, which
+is what the first version of this figure did: unreadable without clicking.
+The canvas is now 1000 px wide, so the browser barely scales it at all and
+14.5 px body text still reads at 13 px. Width is the scarce axis and height is
+free, so the three panels are **stacked** rather than placed side by side.
+Keep it that way: widening this figure makes its type smaller, not larger.
 
 The same four stages and the same subject as the article version, with the
 detail a reader can zoom into: PhageScope's annotation shown item by item,
@@ -25,170 +34,172 @@ both together after a rebuild.
 from pathlib import Path
 from figkit import Fig, INK, MUTED, RULE, BAND, ACCENT, WARM, FOOTPRINT
 
-W, H = 1760, 1066
-M = 48
-f = Fig(W, H, "How PBI-Scope works")
+W = 1000
+M = 40
+CW = W - 2 * M          # card width
+PAD = 22                # card padding
+TW = CW - 2 * PAD       # text width inside a card
 
 ANNOTATION = [
-    "taxonomy", "lifestyle", "completeness (CheckV)",
-    "cluster / subcluster", "length and GC", "protein products",
-    "tRNA and tmRNA", "transcription terminators", "anti-CRISPR proteins",
-    "CRISPR arrays", "virulence factors", "resistance genes",
-    "transmembrane proteins",
+    "taxonomy", "lifestyle", "completeness (CheckV)", "cluster / subcluster",
+    "length and GC", "protein products", "tRNA and tmRNA",
+    "transcription terminators", "anti-CRISPR proteins", "CRISPR arrays",
+    "virulence factors", "resistance genes", "transmembrane proteins",
 ]
 
+f = Fig(W, 1912, "How PBI-Scope works")
+
 # ── Header ───────────────────────────────────────────────────────────────
-f.text(M, 52, "PBI-Scope", 30, 700)
-f.text(M, 80, "Every phage genome, paired with the genome of the bacterium it infects.",
-       17, 500)
-f.text(M, 106, "PhageScope describes the phage and names a host. PBI-Scope turns that "
-       "name into a genome, records how the name was obtained,", 14, 400, MUTED)
-f.text(M, 126, "and lets you add the strains you tested yourself.", 14, 400, MUTED)
+f.text(M, 50, "PBI-Scope", 30, 700)
+f.text(M, 78, "Every phage genome, paired with the genome of the bacterium it infects.",
+       19, 500)
+f.text(M, 104, "PhageScope describes the phage and names a host. PBI-Scope turns that name "
+       "into a genome,", 14.5, 400, MUTED)
+f.text(M, 126, "records how the name was obtained, and lets you add the strains you tested "
+       "yourself.", 14.5, 400, MUTED)
 f.rule(M, 146, W - M)
+f.text(M, 176, "WHAT IS PAIRED", 12.5, 700, ACCENT, spacing="1.4")
 
-TOP, CH = 180, 432
-widths = [580, 616, 420]
-xs, cx = [], M
-for w in widths:
-    xs.append(cx)
-    cx += w + 24
-f.text(M, TOP - 14, "WHAT IS PAIRED", 12, 700, ACCENT, spacing="1.4")
 
-# ── Card 1: the phage ────────────────────────────────────────────────────
-x, w = xs[0], widths[0]
-f.box(x, TOP, w, CH)
-f.tab(x + 22, TOP + 20, 46, ACCENT)
-f.text(x + 22, TOP + 52, "The phage", 19, 700)
-f.text(x + 22, TOP + 74, "PhageScope, 26 public source databases", 13.5, 400, MUTED)
-f.text(x + 22, TOP + 104, "1,350,640 records", 16, 600)
-f.box(x + 22, TOP + 120, w - 44, 60, BAND, RULE, rx=6)
-f.text(x + 36, TOP + 143, "1,327,915 genome sequences", 13.5, 600)
-f.text(x + 36, TOP + 165, "70,523,353 protein sequences", 13.5, 600)
-f.text(x + 300, TOP + 143, "not metadata alone: the sequences", 12.5, 400, MUTED)
-f.text(x + 300, TOP + 165, "themselves, indexed for random access", 12.5, 400, MUTED)
+def card_head(y, head, sub, big, colour=ACCENT, big_colour=INK):
+    """Tab, title, source line and headline number. Returns the next baseline."""
+    f.tab(M + PAD, y + 18, 42, colour)
+    f.text(M + PAD, y + 50, head, 22, 700)
+    f.text(M + PAD, y + 72, sub, 14.5, 400, MUTED)
+    f.text(M + PAD, y + 102, big, 19, 600, big_colour)
+    return y + 118
 
-f.text(x + 22, TOP + 208, "and everything PhageScope annotates:", 13, 400, MUTED)
-cols, colw = 3, (w - 44) / 3
+
+def sequence_band(y, bold, muted, warm=False):
+    """The 'these are the sequences, not just metadata' strip."""
+    f.box(M + PAD, y, TW, 58, "#fbf7f4" if warm else BAND,
+          "#e0cfc3" if warm else RULE, rx=6)
+    f.text(M + PAD + 14, y + 23, bold, 14.5, 600)
+    f.text(M + PAD + 14, y + 45, muted, 13.5, 400, MUTED)
+
+
+# ── The phage ────────────────────────────────────────────────────────────
+TOP, CH = 190, 366
+f.box(M, TOP, CW, CH)
+y = card_head(TOP, "The phage", "PhageScope, 26 public source databases",
+              "1,350,640 records")
+f.box(M + PAD, y, TW, 58, BAND, RULE, rx=6)
+f.text(M + PAD + 14, y + 23, "1,327,915 genome sequences", 14.5, 600)
+f.text(M + PAD + 14, y + 45, "70,523,353 protein sequences", 14.5, 600)
+f.text(M + PAD + 300, y + 23, "not metadata alone: the sequences themselves,", 13.5, 400, MUTED)
+f.text(M + PAD + 300, y + 45, "indexed for random access", 13.5, 400, MUTED)
+
+f.text(M + PAD, TOP + 202, "and everything PhageScope annotates:", 14, 400, MUTED)
+cols, colw = 4, TW / 4
 for i, item in enumerate(ANNOTATION):
-    ix = x + 22 + (i % cols) * colw
-    iy = TOP + 236 + (i // cols) * 25
+    ix = M + PAD + (i % cols) * colw
+    iy = TOP + 230 + (i // cols) * 24
     f.add(f'<circle cx="{ix + 3}" cy="{iy - 4}" r="2.6" fill="{ACCENT}"/>')
-    f.text(ix + 13, iy, item, 12.5, 400)
-f.text(x + 22, TOP + 386, "five fields on every record, eight tables of features —",
-       12.5, 400, MUTED)
-f.text(x + 22, TOP + 406, "all keyed on (Phage_ID, Source_DB)", 12.5, 400, MUTED)
+    f.text(ix + 13, iy, item, 13, 400)
+f.text(M + PAD, TOP + 328, "five fields on every record, eight tables of features,", 13.5, 400, MUTED)
+f.text(M + PAD, TOP + 348, "all keyed on (Phage_ID, Source_DB)", 13.5, 400, MUTED)
 
-# ── Card 2: the host, opened up ──────────────────────────────────────────
-x, w = xs[1], widths[1]
-f.box(x, TOP, w, CH)
-f.tab(x + 22, TOP + 20, 46, ACCENT)
-f.text(x + 22, TOP + 52, "The host", 19, 700)
-f.text(x + 22, TOP + 74, "NCBI RefSeq, fetched and stored by PBI-Scope", 13.5, 400, MUTED)
-f.text(x + 22, TOP + 104, "5,527 reference genomes", 16, 600)
-f.box(x + 22, TOP + 120, w - 44, 60, BAND, RULE, rx=6)
-f.text(x + 36, TOP + 143, "35.7 GiB of host genome sequence", 13.5, 600)
-f.text(x + 36, TOP + 165, "downloaded whole, indexed, served beside the phage",
-       12.5, 400, MUTED)
+# ── The host ─────────────────────────────────────────────────────────────
+TOP, CH = TOP + CH + 20, 436
+f.box(M, TOP, CW, CH)
+y = card_head(TOP, "The host", "NCBI RefSeq, fetched and stored by PBI-Scope",
+              "5,527 reference genomes")
+sequence_band(y, "35.7 GiB of host genome sequence",
+              "downloaded whole, indexed, served beside the phage")
 
-f.text(x + 22, TOP + 208, "From a name in a text field to a genome on disk", 13.5, 600)
-f.text(x + 22, TOP + 228, "Upstream gives a host name, usually predicted. Three routes "
-       "resolve it:", 12.5, 400, MUTED)
+f.text(M + PAD, TOP + 200, "From a name in a text field to a genome on disk", 15, 600)
+f.text(M + PAD, TOP + 222, "Upstream gives a host name, usually predicted. Three routes "
+       "resolve it:", 13.5, 400, MUTED)
 routes = [
     ("an accession already in the host field", "0.6%"),
     ("species name → NCBI taxon → assembly", "77.0%"),
     ("a looser token match, confidence 0.30", "22.4%"),
 ]
-yy = TOP + 254
+yy = TOP + 250
 for label, share in routes:
-    f.add(f'<circle cx="{x + 25}" cy="{yy - 4}" r="2.6" fill="{ACCENT}"/>')
-    f.text(x + 35, yy, label, 12.5, 400)
-    f.text(x + w - 22, yy, share, 12.5, 600, ACCENT, anchor="end")
-    yy += 22
-f.text(x + 22, yy + 8, "then ranked — a reference genome before a representative one,",
-       12.5, 400, MUTED)
-f.text(x + 22, yy + 26, "a complete genome before a contig.", 12.5, 400, MUTED)
+    f.add(f'<circle cx="{M + PAD + 3}" cy="{yy - 4}" r="2.6" fill="{ACCENT}"/>')
+    f.text(M + PAD + 13, yy, label, 14, 400)
+    f.text(M + CW - PAD, yy, share, 14, 600, ACCENT, anchor="end")
+    yy += 24
+f.text(M + PAD, TOP + 326, "then ranked: a reference genome before a representative one,",
+       13.5, 400, MUTED)
+f.text(M + PAD, TOP + 346, "a complete genome before a contig.", 13.5, 400, MUTED)
+f.box(M + PAD, TOP + 362, TW, 56, "#fbf7f4", "#e0cfc3", rx=6)
+f.text(M + PAD + 14, TOP + 385, "One genome per species is the public ceiling.", 14, 600)
+f.text(M + PAD + 14, TOP + 406, "7.7% never resolve: 4,824 distinct names, plus 42 naming an "
+       "archaeon or a virus.", 13.5, 400, MUTED)
 
-f.box(x + 22, TOP + 364, w - 44, 54, "#fbf7f4", "#e0cfc3", rx=6)
-f.text(x + 34, TOP + 386, "One genome per species is the public ceiling.", 12.5, 600)
-f.text(x + 34, TOP + 405, "7.7% never resolve: 4,824 distinct names, plus 42 naming "
-       "an archaeon or a virus.", 12, 400, MUTED)
-
-# ── Card 3: private data ─────────────────────────────────────────────────
-x, w = xs[2], widths[2]
-f.box(x, TOP, w, CH)
-f.tab(x + 22, TOP + 20, 46, WARM)
-f.text(x + 22, TOP + 52, "Your own data", 19, 700)
-f.text(x + 22, TOP + 74, "mounted locally; it never leaves the machine", 13.5, 400, MUTED)
-f.text(x + 22, TOP + 104, "This is where the resolution sharpens", 15, 600, WARM)
-f.box(x + 22, TOP + 120, w - 44, 60, "#fbf7f4", "#e0cfc3", rx=6)
-f.text(x + 36, TOP + 143, "your genome sequences, your labels", 13.5, 600)
-f.text(x + 36, TOP + 165, "read from the private directory, never merged", 12.5, 400, MUTED)
+# ── Your own data ────────────────────────────────────────────────────────
+TOP, CH = TOP + CH + 20, 400
+f.box(M, TOP, CW, CH)
+y = card_head(TOP, "Your own data", "mounted locally; it never leaves the machine",
+              "This is where the resolution sharpens", WARM, WARM)
+sequence_band(y, "your genome sequences, your labels",
+              "read from the private directory, never merged", warm=True)
 
 priv = [
     ("Your assemblies, your strains.",
      ["The host is the isolate you actually tested,",
       "not a species reference chosen for you."]),
     ("Your own interaction labels.",
-     ["Free text, so an assay that came back negative",
-      "is recorded as one — real negatives, not sampled."]),
+     ["Free text, so an assay that came back negative is",
+      "recorded as one: real negatives, not sampled."]),
     ("Measured on ingestion.",
-     ["Length, GC and contig count, by the same",
-      "convention as the public records."]),
+     ["Length, GC and contig count, by the same convention",
+      "as the public records, so the two are comparable."]),
 ]
-yy = TOP + 212
+yy = TOP + 200
 for head, body in priv:
-    f.text(x + 22, yy, head, 13, 600)
-    yy += 19
+    f.text(M + PAD, yy, head, 14.5, 600)
+    yy += 21
     for line in body:
-        f.text(x + 22, yy, line, 12.5, 400, MUTED)
-        yy += 18
+        f.text(M + PAD, yy, line, 13.5, 400, MUTED)
+        yy += 20
     yy += 10
 
 # ── The pairing ──────────────────────────────────────────────────────────
 PAIR = TOP + CH + 46
-for i, x in enumerate(xs):
-    f.down_arrow(x + widths[i] / 2, TOP + CH + 8, PAIR - 6,
-                 WARM if i == 2 else ACCENT)
-f.box(M, PAIR, W - 2 * M, 76, BAND, ACCENT, sw=1.6)
-f.text(M + 24, PAIR + 32, "A host name becomes a host genome.", 17, 700)
-f.text(M + 24, PAIR + 56, "1,252,353 phage–host links · 92% of host names resolved · "
-       "every link keeps how the host was assigned: predicted 64%, given by the "
-       "source 36%", 13.5, 400, MUTED)
+f.down_arrow(W / 2, TOP + CH + 10, PAIR - 6)
+f.box(M, PAIR, CW, 96, BAND, ACCENT, sw=1.6)
+f.text(M + PAD, PAIR + 34, "A host name becomes a host genome.", 20, 700)
+f.text(M + PAD, PAIR + 60, "1,252,353 phage–host links · 92% of host names resolved",
+       14, 400, MUTED)
+f.text(M + PAD, PAIR + 80, "every link keeps how the host was assigned: predicted 64%, "
+       "given by the source 36%", 14, 400, MUTED)
 
 # ── What you get ─────────────────────────────────────────────────────────
-B = PAIR + 112
-f.text(M, B - 14, "WHAT YOU GET", 12, 700, ACCENT, spacing="1.4")
-f.box(M, B, W - 2 * M, 252)
-f.text(M + 24, B + 40, "A pair you can read in one call", 18, 700)
-f.box(M + 24, B + 56, 560, 34, "#f3f6f9", RULE, rx=6)
-f.text(M + 38, B + 78, "(phage genome, host genome, interaction label)", 13.5, 400,
-       INK, mono=True)
+B = PAIR + 96 + 46
+f.text(M, B - 14, "WHAT YOU GET", 12.5, 700, ACCENT, spacing="1.4")
+f.box(M, B, CW, 262)
+
+f.text(M + PAD, B + 40, "A pair you can read in one call", 19, 700)
+f.box(M + PAD, B + 56, 420, 34, "#f3f6f9", RULE, rx=6)
+f.text(M + PAD + 14, B + 78, "(phage genome, host genome, label)", 14, 400, INK, mono=True)
 access = [
-    ("SQL", "any DuckDB client, no PBI-Scope install", "0.7 GiB of memory to query"),
-    ("pbi, in Python", "indexed access and batched streaming",
+    ("SQL", "any DuckDB client", "0.7 GiB of memory to query"),
+    ("pbi, in Python", "indexed access, batched streaming",
      "145 records/s · 51 training samples/s"),
-    ("REST API", "the shared surface, several users at once",
-     "answers in seconds, holds no index per client"),
+    ("REST API", "the shared surface, several users", "holds no index per client"),
 ]
-yy = B + 122
+yy = B + 126
 for head, sub, num in access:
-    f.text(M + 24, yy, head, 13.5, 600)
-    f.text(M + 160, yy, sub, 12.5, 400, MUTED)
-    f.text(M + 160, yy + 18, num, 12.5, 600, ACCENT)
+    f.text(M + PAD, yy, head, 14, 600)
+    f.text(M + PAD + 140, yy, sub, 13.5, 400, MUTED)
+    f.text(M + PAD + 140, yy + 19, num, 13.5, 600, ACCENT)
     yy += 46
 
-fx = M + 700
-f.text(fx, B + 40, "What it costs to keep: 278 GiB", 18, 700)
-f.text(fx, B + 62, "metadata in a database, sequences left in flat files and read by "
-       "offset — nothing is ever loaded whole.", 13, 400, MUTED)
-bw = W - M - 24 - fx
-f.footprint_bar(fx, B + 78, bw)
-ly = B + 126
-for i, (label, value, fill) in enumerate(FOOTPRINT):
-    col, row = i % 2, i // 2
-    lx = fx + col * (bw / 2)
-    f.add(f'<rect x="{lx}" y="{ly + row * 20 - 10}" width="11" height="11" fill="{fill}"/>')
-    f.text(lx + 18, ly + row * 20, label, 12.5, 400)
-    f.text(lx + bw / 2 - 24, ly + row * 20, f"{value:g} GiB", 12.5, 600, anchor="end")
+fx = M + 520
+bw = W - M - PAD - fx
+f.text(fx, B + 40, "What it costs to keep: 278 GiB", 19, 700)
+f.text(fx, B + 62, "metadata in a database, sequences left in", 13.5, 400, MUTED)
+f.text(fx, B + 81, "flat files and read by offset: nothing is", 13.5, 400, MUTED)
+f.text(fx, B + 100, "ever loaded whole.", 13.5, 400, MUTED)
+f.footprint_bar(fx, B + 114, bw, h=24)
+ly = B + 162
+for label, value, fill in FOOTPRINT:
+    f.add(f'<rect x="{fx}" y="{ly - 11}" width="12" height="12" fill="{fill}"/>')
+    f.text(fx + 20, ly, label, 13.5, 400)
+    f.text(fx + bw, ly, f"{value:g} GiB", 13.5, 600, anchor="end")
+    ly += 21
 
 f.save(Path(__file__).resolve().parents[2] / "docs/img/pbi-scope-how-it-works.svg")
