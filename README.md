@@ -1,22 +1,10 @@
 # PBI-Scope
-## Dockerized Phage Bacteria Interactions toolkit based on PhageScope
 
-> [!IMPORTANT]
-> **v0.8.1 is out.** Connecting no longer costs 43 GB: the protein sequence index is loaded only
-> when a protein sequence is actually asked for, and says what it costs before it starts. The REST
-> API now serves private sequences, a run's logs and reports are kept before a rebuild can delete
-> them, and every dependency carries an upper bound.
-> → **[Release notes](https://github.com/ThibaultSchowing/PBI-Scope/releases/latest)** ·
-> [Changelog](https://thibaultschowing.github.io/PBI-Scope/changelog/)
->
-> No rebuild is needed. v0.8.0 is the release that added host-evidence provenance, and a
-> database-only rebuild (about 6 minutes) is still what brings its new tables to an older database.
+**Every phage genome, paired with the genome of the bacterium it infects.**
 
-> A proof-of-concept dockerized bioinformatics pipeline that makes phage genomic data from [PhageScope](https://phagescope.deepomics.org/database) and their hosts available in an efficient, structured format for training neural networks and AI models for phage-host interaction prediction.
-
-![How PBI-Scope works: every phage genome is paired with the genome of the bacterium it infects. Public phage records from PhageScope, host reference genomes from NCBI RefSeq and your own locally mounted data are resolved into 1,252,353 phage-host links, read through SQL, the pbi Python package or the REST API.](https://raw.githubusercontent.com/ThibaultSchowing/PBI-Scope/main/docs/img/pbi-scope-how-it-works.png)
-
-**Install - Wait - Work** The pipeline takes care of everything within Docker !
+A Dockerized pipeline that turns [PhageScope](https://phagescope.deepomics.org/database)'s phage
+records, NCBI RefSeq host genomes and your own private datasets into one queryable,
+provenance-tracked resource for phage–bacteria interaction research.
 
 [![Latest release](https://img.shields.io/github/v/release/ThibaultSchowing/PBI-Scope?label=release&color=brightgreen)](https://github.com/ThibaultSchowing/PBI-Scope/releases/latest)
 [![Documentation](https://img.shields.io/badge/docs-github%20pages-blue)](https://thibaultschowing.github.io/PBI-Scope/)
@@ -26,116 +14,128 @@
 [![Publication](https://img.shields.io/badge/publication-Pending-orange)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> Check the example notebooks on how to use PBI-Scope !
+## What is PBI-Scope?
 
-1. Preprocessing and integrating your private data
-2. Run the pipeline to include these data into the PBI-Scope database
-3. Use the _pbi_ Python package to generate datasets or stream data into your model training.
-4. Use the included BLAST database to search for sequences, with the API or the Python package!
-5. **For more than notebooks, checkout [the project's fork on CI4CB's page](https://github.com/CI4CB-lab/PBI-Scope-PERPHECT) to have a full working example on how to train a neural network with PBI-Scope.**
+PhageScope describes the phage and **names** a host, usually as a prediction in a free-text field.
+PBI-Scope turns that name into an assembled genome, records how the name was obtained, and lets you
+add the strains you tested yourself. What comes back is a pair rather than a table of names:
 
-## 🎯 What is PBI-Scope?
+```text
+(phage genome, host genome, interaction label)
+```
 
-PBI-Scope builds a unified data product from:
+|  |  |
+|---|---|
+| **In** | PhageScope, 26 public source databases · NCBI RefSeq host genomes · your own `private_data/` |
+| **Out** | a DuckDB metadata database, indexed FASTA for phages, proteins and hosts, and local BLAST databases |
+| **Scale** | 1,350,640 phage records · 5,527 host reference genomes · 1,252,353 phage–host links |
+| **Read it with** | the `pbi` Python package (recommended), a REST API, any DuckDB client, or the example notebooks |
+| **Provenance** | every host annotation is labelled `predicted`, `source_provided_unspecified` or `missing`, so predictions can be filtered out |
 
-- Public phage metadata/sequences from PhageScope
-- Optional private datasets from `private_data/` (validated and merged by source)
-- Host genomes resolved from NCBI RefSeq
+![How PBI-Scope works: every phage genome is paired with the genome of the bacterium it infects. Public phage records from PhageScope, host reference genomes from NCBI RefSeq and your own locally mounted data are resolved into 1,252,353 phage-host links, read through SQL, the pbi Python package or the REST API.](https://raw.githubusercontent.com/ThibaultSchowing/PBI-Scope/main/docs/img/pbi-scope-how-it-works.png)
 
-> **Note**: PBI-Scope is dependent on PhageScope as its primary data source. Regarding data such as Host range or lifestyle, part of the data were predicted using various tools (e.g. DeepHost). Refer to [the publication](https://academic.oup.com/nar/article/52/D1/D756/7334092) for more information. With the default configuration, each host annotation carries the PhageScope provenance label (`Host_Evidence`: predicted, source-provided or missing), so predictions can be filtered out — see [Host Resolution](https://thibaultschowing.github.io/PBI-Scope/database/host-resolution/#host-evidence-provenance).
+> [!NOTE]
+> PBI-Scope depends on PhageScope, and much of what PhageScope records — host range and lifestyle
+> especially — is **computationally predicted** rather than observed
+> ([publication](https://academic.oup.com/nar/article/52/D1/D756/7334092)). Roughly two host
+> assignments in three are predictions; they are labelled as such and can be filtered out, see
+> [Host Resolution](https://thibaultschowing.github.io/PBI-Scope/database/host-resolution/#host-evidence-provenance).
 
-Outputs are stored in a shared Docker volume and exposed through:
+> [!IMPORTANT]
+> **v0.8.1 is out.** Connecting no longer costs 43 GB of RAM, the REST API serves private sequences,
+> a run's logs survive a rebuild, and every dependency carries an upper bound. **No rebuild needed.**
+> [Release notes](https://github.com/ThibaultSchowing/PBI-Scope/releases/latest) ·
+> [Changelog](https://thibaultschowing.github.io/PBI-Scope/changelog/)
 
-- DuckDB metadata database
-- Indexed FASTA files (phage/protein/host)
-- `pbi` Python package (recommended access path)
-- Analysis container (Jupyter Lab + VS Code Dev Containers)
+## Quick start
 
-> A REST API is now available for database exploration ! For sequence-heavy usage, load the database's sequence retriever directly from the analysis container. **Check Notebook examples [in the notebooks folder !](https://github.com/ThibaultSchowing/PBI-Scope/tree/main/notebooks)**
-
-## 📚 Documentation
-
-For more details, check [the documentation](https://thibaultschowing.github.io/PBI-Scope/). It contains extensive information about:
-
-- Quick start
-- Workflow description
-- Usage of `pbi` Python package and the API
-- Code snippets
-- Debug and error handling
-- And more !
-
-Direct entry points:
-
-- **Home**: https://thibaultschowing.github.io/PBI-Scope/
-- **Installation**: https://thibaultschowing.github.io/PBI-Scope/guides/installation/
-- **How it works**: https://thibaultschowing.github.io/PBI-Scope/guides/how-it-works/
-- **Notebooks (which one answers your question)**: https://thibaultschowing.github.io/PBI-Scope/notebooks/
-- **Private data handling**: https://thibaultschowing.github.io/PBI-Scope/guides/private-data-ingestion/
-- **Analysis container**: https://thibaultschowing.github.io/PBI-Scope/guides/analysis-guide/
-
-**Check Notebook examples [in the notebooks folder !](https://github.com/ThibaultSchowing/PBI-Scope/tree/main/notebooks)**
-
-## 🚀 Quick Start
-
-**It is as simple as this!** Only these few commands can get you started provided you have docker and docker compose installed and ~12 hours of building time.
-
-**What you need to build it yourself** (measured on a full build — see
-[Requirements](https://thibaultschowing.github.io/PBI-Scope/guides/installation/#requirements)):
-2 processor cores, **64 GB of RAM**, **420 GB of free disk space** during the build and **280 GB
-kept** afterwards (146 GB without the local BLAST databases), ~55 GB downloaded, and about 17
-unattended hours — most of it waiting on NCBI, so a free NCBI API key helps far more than extra
-cores. **Using** a finished database is much lighter: 0.7 GB of RAM for metadata queries, 1.4 GB
-with phage sequences.
+Docker and Docker Compose, a handful of commands, and a long wait: a full build takes about
+**17 unattended hours**, most of it waiting on NCBI for host genomes.
 
 ```bash
 git clone https://github.com/ThibaultSchowing/PBI-Scope.git
 cd PBI-Scope
 
-# Configure credentials and set your host UID/GID so containers
-# write files as your user instead of root:
+# Credentials, and your own UID/GID so the containers do not write files as root
 cp .env.example .env
 echo "UID=$(id -u)" >> .env
 echo "GID=$(id -g)" >> .env
-# Then edit .env and fill in NCBI_EMAIL (and NCBI_API_KEY if you have one).
+# then edit .env: NCBI_EMAIL is required, NCBI_API_KEY is free and raises the rate about tenfold
 
-# Set up SSH port forwarding first (on your local machine):
-# ssh -L 8888:localhost:8886 -L 8000:localhost:8000 -L 5678:localhost:5678 username@your-server
-# (8888 = Jupyter Lab, 8000 = REST API, 5678 = optional n8n example)
-
+# Build the data product. Run it under tmux or screen, it takes hours.
 tmux new -s pbi
-
 docker compose build pipeline
-docker compose run --rm pipeline
-# ~4 hours for PhageScope data, ~12-18 hours for host genomes retrieval
+docker compose run --rm pipeline   # ~4 h for the PhageScope data, ~12-18 h for host genomes
 
-# analysis container
-docker compose build analysis
-docker compose up -d analysis
-
-
-# api container (run in a dedicated terminal e.g. tmux session)
-docker compose build api
-docker compose up -d api
-
+# Then the two services that read it
+docker compose up -d --build analysis   # Jupyter Lab, published on host port 8886
+docker compose up -d --build api        # REST API on port 8000
 ```
 
-Open `http://localhost:8888` (Jupyter) and `http://localhost:8000/docs` (API) through the SSH tunnel:
+On a remote server, forward the ports, then open `http://localhost:8888` for Jupyter and
+`http://localhost:8000/docs` for the API:
 
 ```bash
 ssh -L 8888:localhost:8886 -L 8000:localhost:8000 -L 5678:localhost:5678 user@server
 ```
 
-### 🔌 n8n compatibility (optional example)
+### What you need
 
-The REST API is **n8n-compatible**: build custom no-code workflows (BLAST screening, digests, health alerts) with n8n's HTTP Request node and the `X-API-Key` header. An optional, self-contained **example** `n8n` container is provided purely as a demonstration and is not part of the core stack:
+Measured on a full build — see
+[Requirements](https://thibaultschowing.github.io/PBI-Scope/guides/installation/#requirements).
 
-```bash
-docker compose up -d api n8n   # then open http://localhost:5678 through the tunnel
-```
+|  | Building it yourself | Using a build someone gives you |
+|---|---|---|
+| Processor | 2 cores; the build waits on the network, so more cores barely help | any |
+| RAM | 64 GB | 0.7 GB for metadata queries, 1.4 GB with phage sequences |
+| Disk | 420 GB free during the build, 280 GB kept afterwards (146 GB without the BLAST databases) | the size of the build you were given |
+| Network | ~55 GB downloaded | — |
 
-See the [n8n Workflows guide](https://thibaultschowing.github.io/PBI-Scope/guides/n8n-integration/).
+## Using it
 
-## 🏗️ Infrastructure overview
+- **Stream training data** straight out of the database with the `pbi` package:
+  `PhageHostStreamingDataset` yields batches without loading anything whole, and
+  `PhageHostIndexedDataset` gives random access. See
+  [Machine-Learning Datasets](https://thibaultschowing.github.io/PBI-Scope/guides/machine-learning/).
+- **Add your own data.** Put FASTA and metadata under `private_data/` and rerun the pipeline: your
+  strains then sit beside the public records, at a resolution public data cannot reach, and tested
+  non-interactions are kept as real negatives. See
+  [Private Data Ingestion](https://thibaultschowing.github.io/PBI-Scope/guides/private-data-ingestion/).
+- **Search sequences** against the local BLAST databases, from the package or over HTTP.
+- **Explore in a notebook.** Ten worked examples in [`notebooks/`](https://github.com/ThibaultSchowing/PBI-Scope/tree/main/notebooks), each ending in
+  explicit pass/fail checks against the build it was run on.
+- **Automate without writing code.** The REST API is n8n-compatible (HTTP Request node, `X-API-Key`
+  header); an optional example container ships with the stack, `docker compose up -d api n8n`, and
+  is not part of the core. See
+  [n8n Workflows](https://thibaultschowing.github.io/PBI-Scope/guides/n8n-integration/).
+
+For a full worked example of training a neural network on PBI-Scope, see
+[the project's fork on CI4CB's page](https://github.com/CI4CB-lab/PBI-Scope-PERPHECT).
+
+## Documentation
+
+Everything is at **<https://thibaultschowing.github.io/PBI-Scope/>**. The entry points worth
+knowing:
+
+| Page | What it answers |
+|---|---|
+| [Installation](https://thibaultschowing.github.io/PBI-Scope/guides/installation/) | requirements, configuration, the first build |
+| [How it works](https://thibaultschowing.github.io/PBI-Scope/guides/how-it-works/) | the pipeline stage by stage |
+| [PBI package](https://thibaultschowing.github.io/PBI-Scope/guides/pbi-package/) | the recommended access path, with code |
+| [API reference](https://thibaultschowing.github.io/PBI-Scope/api/overview/) | endpoints, keys, and what loads lazily |
+| [Database](https://thibaultschowing.github.io/PBI-Scope/database/overview/) | tables, views and keys |
+| [Host resolution](https://thibaultschowing.github.io/PBI-Scope/database/host-resolution/) | how a host name becomes a genome, and the evidence labels |
+| [Notebooks](https://thibaultschowing.github.io/PBI-Scope/notebooks/) | which of the ten answers your question |
+| [Analysis container](https://thibaultschowing.github.io/PBI-Scope/guides/analysis-guide/) | Jupyter Lab and VS Code Dev Containers |
+| [Changelog](https://thibaultschowing.github.io/PBI-Scope/changelog/) | what changed, and when |
+
+## Infrastructure
+
+One named volume holds the data product; everything else reads it. The pipeline is the only
+service that writes.
+
+<details>
+<summary>Containers, volumes and mounts</summary>
 
 ```text
                   +--------------------------------------+
@@ -165,28 +165,23 @@ See the [n8n Workflows guide](https://thibaultschowing.github.io/PBI-Scope/guide
 +------------------+
 ```
 
-The optional `n8n` example container (not drawn above) joins the same `pbi-network`, calls the API at `http://api:8000`, and stores its state in the `n8n-data` named volume. It has no access to `/data`.
+**Named volumes:** `pbi-data` → `/data` (pipeline rw, analysis and api ro) ·
+`pbi-cache` → `/cache` (pipeline only) · `n8n-data` → `/home/node/.n8n` (n8n example only).
 
-Additional mounts/volumes currently used in `docker-compose.yml`:
+**Bind mounts:** `./private_data` → `/private-data` (pipeline rw, analysis and api ro) ·
+`./pipeline_logs` → `/pipeline-logs` (pipeline rw, analysis ro) · `./notebooks` → `/workspace` ·
+`./outputs` → `/results` · `./src` → `/app/src` (analysis ro).
 
-- **Named volumes**
-  - `pbi-data` → `/data` (pipeline: rw, analysis/api: ro)
-  - `pbi-cache` → `/cache` (pipeline: rw)
-  - `n8n-data` → `/home/node/.n8n` (n8n example only)
-- **Bind mounts**
-  - `./private_data` → `/private-data` (pipeline: rw, analysis: ro)
-  - `./pipeline_logs` → `/pipeline-logs` (pipeline: rw, analysis: ro)
-  - `./notebooks` → `/workspace` (analysis: rw)
-  - `./outputs` → `/results` (analysis: rw)
-  - `./src` → `/app/src` (analysis: ro)
+The optional `n8n` example container joins the same `pbi-network`, calls the API at
+`http://api:8000`, and has no access to `/data`.
+
+</details>
 
 ## Citation
 
 If you use PBI-Scope, please cite it via Zenodo (all versions):
 
-[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.18961926-blue.svg)](https://doi.org/10.5281/zenodo.18961926)
-
-> Thibault Schowing. PBI-Scope. Zenodo. https://doi.org/10.5281/zenodo.18961926
+> Thibault Schowing. PBI-Scope. Zenodo. <https://doi.org/10.5281/zenodo.18961926>
 
 See also [`CITATION.cff`](CITATION.cff).
 
@@ -196,4 +191,5 @@ MIT — see [LICENSE](LICENSE).
 
 Exception: `workflow/resources/host_provenance/` contains a reduced copy of the PhageScope
 host-provenance snapshot (2 December 2026), © the PhageScope authors, redistributed with their
-permission under the Apache License 2.0 — see the `LICENSE` and `NOTICE` files in that directory, and the top-level [NOTICE](NOTICE).
+permission under the Apache License 2.0 — see the `LICENSE` and `NOTICE` files in that directory,
+and the top-level [NOTICE](NOTICE).
