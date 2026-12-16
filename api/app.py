@@ -157,32 +157,71 @@ def _to_fasta(df, id_column: str) -> str:
 
 
 def _require_index(*kinds: str) -> None:
-    """Answer 503 while a sequence index is still loading in the background.
+    """Answer 503 unless every index this endpoint needs is already open.
 
     The endpoints are ``async`` and the retriever is blocking, so a request that
     touched an index still being read would hold the event loop — every other
     request, ``/health`` included, would hang until the load finished (about 17
     minutes for the protein index on a full build). Refusing early with
     ``Retry-After`` keeps the rest of the API answering.
+
+    The protein index is not preloaded, so for it this is also the trigger: the
+    first request that needs it starts a background load and is refused, and
+    later requests are refused until the load finishes. It must therefore be
+    checked against what is actually open, not against ``is_ready()``, which
+    only covers the background phage load.
     """
-    if retriever is None or retriever.is_ready():
+    if retriever is None:
         return
     status = retriever.index_status()
-    loading = [k for k in kinds if not status.get(k, True)]
-    if loading:
+    pending = []
+    for kind in kinds:
+        if status.get(kind, True):
+            continue
+        if kind == "protein":
+            # Never preloaded. Start the load (non-blocking) and refuse until done.
+            retriever.request_protein_index()
+            pending.append(kind)
+        elif not retriever.is_ready():
+            # A background load of this index is in flight; touching it now would
+            # block the event loop until it finishes.
+            pending.append(kind)
+        # Otherwise nothing is loading it, so the property opens it on demand —
+        # which is the documented behaviour when the retriever was built without
+        # preloading, and cheap enough for the phage index.
+    if not pending:
+        return
+    raise HTTPException(
+        status_code=503,
+        detail=f"The {' and '.join(pending)} sequence index is still loading; "
+               "retry later (GET /health reports progress). The protein index "
+               "takes about 17 minutes to open on a full build.",
+        headers={"Retry-After": "60"},
+    )
+
+
+def _require_query_or_ids(query, ids, field: str) -> None:
+    """Reject a request that names nothing to fetch, before any index is touched.
+
+    This has to run before :func:`_require_index`, or a request that was never
+    valid is what starts the protein index loading — about 17 minutes and 43 GB
+    on a full build, spent on a 400.
+    """
+    if not query and not ids:
         raise HTTPException(
-            status_code=503,
-            detail=f"The {' and '.join(loading)} sequence index is still loading; "
-                   "retry later (GET /health reports progress).",
-            headers={"Retry-After": "60"},
+            status_code=400, detail=f"Either 'query' or '{field}' must be provided"
         )
 
 
 def get_data_paths():
     """Get paths to database and FASTA files from environment or defaults."""
     base_path = Path(os.getenv('DATA_PATH', 'data/processed'))
+    # Private sequences live outside the data volume, under the private-data
+    # mount. Always resolved through PBI_PRIVATE_DATA_DIR, never hardcoded.
+    private_path = Path(os.getenv('PBI_PRIVATE_DATA_DIR', 'private_data'))
 
     return {
+        'private_phage_mapping': str(private_path / 'private_phage_mapping.json'),
         'database': str(base_path / 'databases' / 'phage_database_optimized.duckdb'),
         'phage_fasta': str(base_path / 'sequences' / 'all_phages.fasta'),
         'protein_fasta': str(base_path / 'sequences' / 'all_proteins.fasta'),
@@ -227,12 +266,24 @@ async def lifespan(app: FastAPI):
             if host_fasta and Path(host_fasta).exists():
                 logger.info(f"Host FASTA: {host_fasta}")
 
+            private_mapping = paths.get('private_phage_mapping')
+            if private_mapping and Path(private_mapping).exists():
+                logger.info(f"Private phage mapping: {private_mapping}")
+            else:
+                logger.info(
+                    "No private phage mapping at %s; private sequences will not be "
+                    "served (mount ./private_data into this container to serve them)",
+                    private_mapping,
+                )
+                private_mapping = None
+
             retriever = SequenceRetriever(
                 paths['database'],
                 paths['phage_fasta'],
                 paths['protein_fasta'],
                 host_fasta_path=host_fasta if host_fasta and Path(host_fasta).exists() else None,
                 host_mapping_path=host_mapping if host_mapping and Path(host_mapping).exists() else None,
+                private_phage_mapping_path=private_mapping,
             )
             logger.info("Successfully connected to database")
 
@@ -425,10 +476,13 @@ async def health_check():
     return {
         "status": "healthy" if retriever is not None else "degraded",
         "database_connected": retriever is not None,
-        # Sequence indexes load in the background after startup; until one is
-        # open, the requests that need it answer 503 with Retry-After.
+        # The phage index loads in the background after startup; the protein one
+        # opens only when a protein sequence is first requested, because it costs
+        # about 43 GB and 17 minutes on a full build. Until an index is open, the
+        # requests that need it answer 503 with Retry-After.
         "sequences_ready": bool(retriever is not None and retriever.is_ready()),
         "indexes_loaded": retriever.index_status() if retriever is not None else {},
+        "protein_index": retriever.protein_index_state() if retriever is not None else "closed",
         "blast_available": blast_searcher is not None,
     }
 
@@ -438,7 +492,9 @@ async def get_statistics():
     """Get database statistics."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
-    _require_index("phage", "protein")
+    # get_stats() no longer counts the protein index, so asking for statistics
+    # must not be what opens 43 GB of it.
+    _require_index("phage")
     try:
         return retriever.get_stats()
     except Exception as e:
@@ -678,6 +734,7 @@ async def get_phages(request: PhageSequenceRequest):
     """Get phage sequences based on query or IDs."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    _require_query_or_ids(request.query, request.phage_ids, "phage_ids")
     _require_index("phage")
     try:
         if request.query:
@@ -700,6 +757,7 @@ async def get_proteins(request: ProteinSequenceRequest):
     """Get protein sequences based on query or IDs."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    _require_query_or_ids(request.query, request.protein_ids, "protein_ids")
     _require_index("protein")
     try:
         if request.query:
@@ -722,6 +780,7 @@ async def get_phages_fasta(request: PhageSequenceRequest):
     """Get phage sequences in FASTA format."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    _require_query_or_ids(request.query, request.phage_ids, "phage_ids")
     _require_index("phage")
     try:
         if request.query:
@@ -744,6 +803,7 @@ async def get_proteins_fasta(request: ProteinSequenceRequest):
     """Get protein sequences in FASTA format."""
     if retriever is None:
         raise HTTPException(status_code=503, detail="Database not connected")
+    _require_query_or_ids(request.query, request.protein_ids, "protein_ids")
     _require_index("protein")
     try:
         if request.query:

@@ -55,17 +55,30 @@ client.close()
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/health` | Health check; `sequences_ready` and `indexes_loaded` say whether the sequence indexes have finished loading |
+| GET | `/health` | Health check; `sequences_ready`, `indexes_loaded` and `protein_index` say which sequence indexes are open |
 | GET | `/stats` | Row counts (phages, proteins, hosts, associations) and indexed-sequence counts; `503` until the indexes are loaded |
 | GET | `/tables` | List all tables and views |
 
 !!! note "Startup"
-    The API answers within seconds of starting, but the sequence indexes load in the background —
-    on a full build the phage index takes about 15 seconds, the protein index about 17 minutes and
-    43 GB of RAM. Metadata, SQL, GFF3 and BLAST requests are served from the start. A request that
-    needs an index still loading (protein sequences, `/stats`) answers **`503` with a `Retry-After`
-    header** instead of waiting; `/health` reports `sequences_ready` and, per index,
-    `indexes_loaded`.
+    The API answers within seconds of starting. The phage index loads in the background — about 15
+    seconds on a full build — and metadata, SQL, GFF3 and BLAST requests are served from the start.
+
+    **The protein index is not loaded at startup at all**: it costs about 17 minutes and 43 GB of
+    RAM, which no deployment should pay unless a protein sequence is actually wanted. The first
+    request that needs it starts the load in the background and answers **`503` with a `Retry-After`
+    header**, as does every request for it until the load finishes; the rest of the API keeps
+    answering throughout. `/stats` no longer needs that index, so it answers without triggering it,
+    reporting `fasta.protein_index` instead of a protein FASTA count.
+
+    `/health` reports `sequences_ready`, the per-index `indexes_loaded`, and `protein_index` as
+    `closed` / `loading` / `open`. ⚠️ `sequences_ready` covers only the indexes the server preloads,
+    so it is `true` while `protein_index` is still `closed`; poll `protein_index` for that one.
+
+    **A client has to expect that `503`.** `APIClient` does: it honours `Retry-After`, logs what it
+    is waiting for on the first refusal, and retries for up to 20 minutes by default
+    (`APIClient(..., retry_unavailable=0)` fails immediately instead, and any other number is a
+    budget in seconds). Anything talking to the API directly needs the same loop, or its first
+    protein sequence request will fail on every deployment.
 
 ### Metadata Queries
 
@@ -138,24 +151,30 @@ Long searches should use `/blast/jobs` (async) rather than `/blast/search` (sync
 ### Private data over the API
 
 Private **metadata** are in the database, so private rows answer through `/query` and the metadata
-endpoints like any other. Private **sequences** do not: they stay in the private data directory and
-are never merged into the FASTA files, and the `api` service in `docker-compose.yml` mounts only the
-data volume (`pbi-data:/data:ro`). So `GET /phage/<private id>/sequence` answers `404` even though the
-phage is in the database — the `pbi` package inside the analysis container, which mounts
-`./private_data:/private-data:ro`, is the path that serves them.
+endpoints like any other. Private **sequences** are served too, since 0.8.1: the `api` service mounts
+`./private_data:/private-data:ro` and sets `PBI_PRIVATE_DATA_DIR`, and the API reads
+`private_phage_mapping.json` from there, so `GET /phage/<private id>/sequence` answers with the
+sequence. Private host genomes resolve through the same mount.
 
-To serve private sequences over the API too, add to the `api` service what `analysis` already has:
+Until 0.8.1 the service mounted only the data volume, so a private phage answered on the metadata
+endpoints and `404`ed on its sequence — present in the database, absent over HTTP. Private sequences
+are still never merged into the public FASTA files; they are read from the private data directory
+itself, by both the analysis container and the API.
+
+**This widens what the API exposes, so it is worth a deliberate decision.** The API is the shared
+surface: anything mounted here is reachable by every client that holds the API key. To keep private
+sequences off it, remove those two lines from the `api` service in `docker-compose.yml`:
 
 ```yaml
     volumes:
-      - ./private_data:/private-data:ro
+      - ./private_data:/private-data:ro     # remove to withhold private sequences
     environment:
-      - PBI_PRIVATE_DATA_DIR=/private-data
+      - PBI_PRIVATE_DATA_DIR=/private-data  # remove as well
 ```
 
-This is a deployment choice about how far private data should travel: the API is the shared surface.
-The BLAST `private` database is built from the same data but lives in the data volume, so searching it
-over HTTP works either way.
+The API then logs that no private mapping was found and falls back to the previous behaviour; private
+metadata keep answering, because they are in the database. The BLAST `private` database is built from
+the same data but lives in the data volume, so searching it over HTTP works either way.
 
 ### SQL Queries
 

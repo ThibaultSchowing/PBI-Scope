@@ -21,6 +21,26 @@ reports_output: "/pipeline-logs/reports/"
 database_validation_report_output: "/pipeline-logs/reports/database_validation.html"
 
 # -------------------------------
+# Run evidence retention
+# -------------------------------
+# Several files under /pipeline-logs are rule outputs, and Snakemake deletes a
+# rule's outputs before re-running it — so a rebuild destroys the previous run's
+# evidence before producing the new one, and some of those files need a full
+# ~17 h run to regenerate. Before the first job starts, the whole directory is
+# copied to a timestamped subdirectory of `directory`, and all but the last
+# `keep` copies are pruned. A dry run copies nothing.
+#
+# The default root is inside /pipeline-logs (and is skipped when copying), so it
+# is on the same bind mount and survives the container. That guards against
+# Snakemake deleting a file, not against losing the disk: point `directory`, or
+# PBI_LOGS_RETENTION_DIR, at another mount for that. One copy of a full run's
+# logs is roughly 1 GB.
+log_retention:
+  enabled: true
+  directory: "/pipeline-logs/retained"
+  keep: 5
+
+# -------------------------------
 # Benchmarking (R1.2 / R2.3)
 # -------------------------------
 # Per-rule resource measurements written by Snakemake's `benchmark:` directive,

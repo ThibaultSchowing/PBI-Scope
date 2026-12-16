@@ -362,3 +362,39 @@ def test_private_phage_retrieval_tolerates_source_db_whitespace_and_case(tmp_pat
     assert row["Phage_ID"] == "PRIV_PHAGE"
     assert row["Phage_Sequence"] == "ATAT"
     assert row["Host_Sequence"] == "AAAA"
+
+
+class TestApiServesPrivateSequences:
+    """F.8: the REST API must be able to reach private sequences.
+
+    Mounting ``./private_data`` into the api container is only half the fix —
+    the app also has to pass the private phage mapping to the retriever, or the
+    mount is there and nothing reads it.
+    """
+
+    def test_get_data_paths_resolves_the_private_mapping(self, monkeypatch):
+        import importlib
+
+        monkeypatch.setenv("DATA_PATH", "/data/processed")
+        monkeypatch.setenv("PBI_PRIVATE_DATA_DIR", "/private-data")
+        app_module = importlib.import_module("api.app")
+        paths = app_module.get_data_paths()
+        assert paths["private_phage_mapping"] == "/private-data/private_phage_mapping.json"
+
+    def test_the_private_root_is_never_hardcoded(self, monkeypatch):
+        """PBI_PRIVATE_DATA_DIR is the only way the root may be decided."""
+        import importlib
+
+        monkeypatch.setenv("PBI_PRIVATE_DATA_DIR", "/somewhere/else")
+        app_module = importlib.import_module("api.app")
+        paths = app_module.get_data_paths()
+        assert paths["private_phage_mapping"].startswith("/somewhere/else/")
+
+    def test_the_app_passes_the_mapping_to_the_retriever(self):
+        """A mount nothing reads is not a fix."""
+        from pathlib import Path
+
+        source = (Path(__file__).resolve().parent.parent / "api" / "app.py").read_text(
+            encoding="utf-8"
+        )
+        assert "private_phage_mapping_path=" in source

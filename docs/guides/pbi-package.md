@@ -12,6 +12,13 @@ cd /path/to/PBI-Scope
 pip install -e .
 ```
 
+Every dependency carries an upper bound at the next major release, so a fresh install resolves to
+the versions the package has actually been tested against. DuckDB in particular is capped below
+2.0.0: its 2.x wheels require the AVX2 instruction set, which older server CPUs do not have, and
+`import duckdb` then aborts with `SIGILL` before anything else runs. The containers resolve the same
+bounds through `workflow/envs/*.yaml`. Raise a bound deliberately, after a test run, rather than
+removing it.
+
 ## Quick Start
 
 The easiest way to get started is using the `quick_connect()` function:
@@ -417,8 +424,12 @@ retriever.conn.execute("""
 """).fetchdf()
 ```
 
-`get_stats()` also reports how many records each FASTA index holds, and to do so it **loads both
-indexes — including the ~43 GB protein index**. Call it only when you need those numbers:
+`get_stats()` also reports how many records the phage FASTA index holds. It no longer counts the
+protein index, because doing so opened it: a one-line overview call allocated ~43 GB and sat for
+~17 minutes. `stats['fasta']['proteins']` is therefore `None` unless that index is already open, and
+`stats['fasta']['protein_index']` reports `open` / `loading` / `closed`. The figure most callers
+want, `stats['database']['proteins']`, is always there. Pass `load_protein_index=True` to count the
+index and accept the cost:
 
 ```python
 stats = retriever.get_stats()
@@ -430,7 +441,7 @@ print(f"Hosts in database: {stats['database']['hosts']:,}")
 print(f"Phage-host associations: {stats['database']['phage_host_associations']:,}")
 
 print(f"Phages in FASTA: {stats['fasta']['phages']:,}")
-print(f"Proteins in FASTA: {stats['fasta']['proteins']:,}")
+print(f"Protein index: {stats['fasta']['protein_index']}")   # closed, unless asked for
 print(f"Hosts in FASTA: {stats['fasta']['hosts']:,}")
 ```
 

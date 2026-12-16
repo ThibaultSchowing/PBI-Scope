@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from typing import Optional, Dict, List, Any, Sequence, Union
 
 import pandas as pd
@@ -37,6 +38,14 @@ import os
 logger = logging.getLogger(__name__)
 
 
+def _detail(resp: "requests.Response") -> str:
+    """The API's own explanation for a refusal, when it sent one."""
+    try:
+        return str(resp.json().get("detail", resp.text))[:300]
+    except ValueError:
+        return resp.text[:300]
+
+
 class APIClient:
     """Client that provides a SequenceRetriever-like interface over HTTP.
 
@@ -45,14 +54,29 @@ class APIClient:
     base_url:
         Base URL of the PBI API (e.g. ``"http://pbi-api:8000"``).
     timeout:
-        HTTP request timeout in seconds.
-    api_key:
-        API key for authentication.
+        HTTP request timeout in seconds, per request.
+    retry_unavailable:
+        How long, in total seconds, to keep retrying a route that answers ``503``
+        because a sequence index is still being opened. The API refuses rather
+        than blocking its event loop, so a client that does not retry sees the
+        first protein sequence request of a deployment fail outright. ``0``
+        disables retrying and raises on the first ``503``.
+
+    The API key is read from the ``PBI_API_KEY`` environment variable; there is
+    no constructor argument for it.
     """
 
-    def __init__(self, base_url: str = "http://localhost:8000", timeout: int = 120):
+    #: Longest single pause between retries, whatever ``Retry-After`` suggests.
+    #: The header is a hint and the server sends a figure sized for a full
+    #: build's protein index; a small build opens in under a second, so polling
+    #: more often costs nothing and saves a minute of waiting on nothing.
+    _MAX_RETRY_PAUSE = 10.0
+
+    def __init__(self, base_url: str = "http://localhost:8000", timeout: int = 120,
+                 retry_unavailable: float = 1200.0):
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout
+        self._retry_unavailable = max(0.0, float(retry_unavailable))
         self._session = requests.Session()
         self._session.headers.update({"Content-Type": "application/json"})
         key = os.getenv("PBI_API_KEY")
@@ -61,26 +85,71 @@ class APIClient:
 
     # ── Internal helpers ──────────────────────────────────────────────────
 
+    @staticmethod
+    def _retry_after(resp: "requests.Response") -> float:
+        """Seconds to wait before retrying, from the ``Retry-After`` header."""
+        try:
+            return max(1.0, float(resp.headers.get("Retry-After", 5)))
+        except (TypeError, ValueError):
+            # An HTTP-date is legal in that header but no PBI route sends one.
+            return 5.0
+
+    def _request(self, method: str, path: str, *, params: Optional[Dict] = None,
+                 json_data: Optional[Dict] = None) -> "requests.Response":
+        """Send one request, retrying while the server reports 503.
+
+        A ``503`` from this API means an index the route needs is still being
+        opened — the protein index takes about 17 minutes on a full build, and
+        is not opened until something asks for a protein sequence. The server
+        answers rather than blocking, so waiting is the client's job.
+
+        Each attempt goes through ``Session.get`` / ``Session.post`` with the
+        same arguments a single un-retried call used, rather than through
+        ``Session.request``: those two are the seam the tests replace, and one
+        indirection further down is invisible to them.
+        """
+        url = f"{self._base_url}{path}"
+        if method == "GET":
+            def send():
+                return self._session.get(url, params=params, timeout=self._timeout)
+        else:
+            def send():
+                return self._session.post(url, json=json_data, timeout=self._timeout)
+        deadline = time.monotonic() + self._retry_unavailable
+        announced = False
+        while True:
+            resp = send()
+            if resp.status_code != 503 or self._retry_unavailable <= 0:
+                resp.raise_for_status()
+                return resp
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                logger.error("%s %s still unavailable after %.0fs: %s", method, path,
+                             self._retry_unavailable, _detail(resp))
+                resp.raise_for_status()
+                return resp
+            if not announced:
+                budget = (f"{self._retry_unavailable / 60:.0f} min"
+                          if self._retry_unavailable >= 60 else
+                          f"{self._retry_unavailable:.0f}s")
+                logger.warning(
+                    "⏳ %s %s answered 503 — %s Waiting up to %s for it; "
+                    "pass retry_unavailable=0 to fail immediately instead.",
+                    method, path, _detail(resp), budget)
+                announced = True
+            time.sleep(min(self._retry_after(resp), self._MAX_RETRY_PAUSE, remaining))
+
     def _get(self, path: str, params: Optional[Dict] = None) -> Dict:
         """Make a GET request and return JSON."""
-        url = f"{self._base_url}{path}"
-        resp = self._session.get(url, params=params, timeout=self._timeout)
-        resp.raise_for_status()
-        return resp.json()
+        return self._request("GET", path, params=params).json()
 
     def _post(self, path: str, json_data: Optional[Dict] = None) -> Dict:
         """Make a POST request and return JSON."""
-        url = f"{self._base_url}{path}"
-        resp = self._session.post(url, json=json_data, timeout=self._timeout)
-        resp.raise_for_status()
-        return resp.json()
+        return self._request("POST", path, json_data=json_data).json()
 
     def _get_text(self, path: str, params: Optional[Dict] = None) -> str:
         """Make a GET request and return plain text."""
-        url = f"{self._base_url}{path}"
-        resp = self._session.get(url, params=params, timeout=self._timeout)
-        resp.raise_for_status()
-        return resp.text
+        return self._request("GET", path, params=params).text
 
     def _records_to_df(self, data: List[Dict]) -> pd.DataFrame:
         """Convert list of dicts to DataFrame."""

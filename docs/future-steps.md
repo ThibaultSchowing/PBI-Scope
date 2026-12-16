@@ -110,11 +110,14 @@ The API endpoints and the database contract are both covered — `tests/test_api
 API-key authentication exists (`PBI_API_KEY`, enforced on every non-exempt route) and long BLAST
 searches already run as asynchronous jobs. Still wanted:
 
+Private sequences are served since 0.8.1: the `api` service mounts `./private_data:/private-data:ro`
+and the app passes the private phage mapping to the retriever, so a private phage answers on its
+sequence endpoint instead of returning `404` while sitting in the database. Removing those two lines
+withholds them again, since this widens what the shared surface exposes.
+
+Still wanted:
+
 - Richer authentication and authorization (JWT, OAuth) for multi-user deployments
-- Serving private sequences: the `api` service mounts only `pbi-data:/data:ro`, so private phage and
-  host sequences are invisible over HTTP even when the database rows are there. Two lines of
-  `docker-compose.yml` fix it; it is left as a deployment decision because it widens what the API
-  exposes.
 - Rate limiting and quota management
 - Advanced query builder interface
 - GraphQL endpoint
@@ -195,7 +198,7 @@ This is a larger piece of work than it looks, and the honest prerequisites are:
 - an incremental update of the database and indexes rather than a full rebuild;
 - provenance for every submission, which overlaps with the curation item above.
 
-### Automatic Retention of Run Evidence
+### Automatic Retention of Run Evidence — done in 0.8.1
 
 Snakemake deletes a rule's outputs before re-running it. That is correct behaviour, but it means a
 partial or exploratory re-run can destroy the logs, reports and CSV summaries of the previous
@@ -203,24 +206,26 @@ build, which are the only record of what that build contained. Several of them a
 reproducible without re-running the whole pipeline: `reports/host_status_report.csv`,
 `csv/host_metadata.csv`, `csv/assembly_metadata.csv` and `csv/pipeline_run_provenance.csv`.
 
-**Today this is a human convention, not a feature.** Nothing in the workflow copies, rotates or
-protects `pipeline_logs/`; the operator is expected to remember. No rule declares `protected()`
-either, and `protected()` would be the wrong tool anyway — it makes an output read-only, which
-blocks the re-run instead of preserving the evidence.
+This used to be a human convention: nothing in the workflow copied, rotated or protected
+`pipeline_logs/`, and the operator was expected to remember. `protected()` was never the answer —
+it makes an output read-only, which blocks the re-run instead of preserving the evidence.
 
-**Proposed:** an `onstart` handler that, before any job runs, copies the current `pipeline_logs/`
-to a timestamped directory under a configurable retention root, and prunes to the last *N* runs.
-Points to settle when implementing:
+`workflow/rules/retention.smk` now registers an `onstart` handler that copies `pipeline_logs/` to a
+timestamped directory before the first job runs, and prunes to the last *N* copies. The four points
+that had to be settled were settled as follows:
 
-- **Cost.** A full `pipeline_logs/` is on the order of 1 GB per run, so retention has to be
-  bounded and the root should be configurable (and ideally outside the repository).
-- **Scope.** Copy everything, or only the evidence files that cannot be regenerated cheaply? The
-  second is smaller but needs a maintained list, which will drift.
-- **When not to run.** A dry run must not take a copy, and a no-op invocation should not either —
-  `onstart` fires only when jobs will actually execute, which is close to the right condition but
-  worth verifying.
-- **Reporting.** The run's log should say where the copy went, so the path is discoverable
-  afterwards rather than from memory.
+- **Cost.** About 1 GB per run, so `log_retention.keep` bounds it (five copies by default) and
+  `log_retention.directory` / `PBI_LOGS_RETENTION_DIR` moves the root.
+- **Scope.** Everything is copied, rather than a maintained list of the irreplaceable files, which
+  would drift. `__pycache__` and the retention root itself are skipped.
+- **When not to run.** `onstart` does not fire under `--dry-run`, which was verified rather than
+  assumed. `PBI_LOGS_RETENTION=off` disables it outright.
+- **Reporting.** The run log prints the destination and each pruned copy, and every copy carries a
+  `RETENTION.json` recording when it was taken, from where, and how many files it holds.
+
+One limit worth stating: the default root is inside `pipeline_logs/`, so it is on the same
+filesystem as the originals. That guards against Snakemake deleting a file, not against losing the
+disk — point the root at another mount for that.
 
 ### Sequence Encoding and Framework Interoperability
 
@@ -329,23 +334,34 @@ leaves private records out.
 - Collaboration with research groups
 - Integration with other phage databases
 
-## Timeline and Priorities
+## Priorities
 
-**Short-term (Next 3 months)**
-- Docker security improvements (user management, specific tags)
-- Basic CI/CD pipeline setup
-- ML container prototype
+The order below is by what each item costs a user today, not by a calendar. The dated version of
+this section listed "basic CI/CD pipeline setup" as upcoming work long after continuous integration
+was running on every pull request, which is the hazard of promising months: the dates go stale
+before the work does.
 
-**Medium-term (3-6 months)**
-- Complete CI/CD implementation
-- Security scanning integration
-- Specialized analysis containers
+**Next** — each removes a cost a user pays on every build, and none needs new data:
 
-**Long-term (6+ months)**
-- Advanced API features
-- Web-based UI
-- Community platform
-- Integration with external platforms
+- A `blast.enabled` switch, default on. The BLAST databases are 132 GiB of the 278 GiB a finished
+  build keeps, and a user who only wants data pays for them anyway.
+- Replacing the profiling reports with a marker file. They are the heaviest stage of the build at
+  52 GiB of memory per task. The trap is that they also *trigger* the metadata download and merge,
+  so they cannot simply be dropped.
+- A `proteins.enabled` switch, default on. The protein lookup table costs 43 GiB and about 17
+  minutes on first use, against 1.4 GiB for the phage one.
+
+**After that** — correctness and convenience, in rough order of how often they bite:
+
+- Keying protein sequences on `(Protein_ID, Source_DB)`, and rebuilding the protein BLAST database
+  from a `Protein_ID`-first FASTA, so a hit can be traced to the protein it came from.
+- A sequence converter (one-hot, k-mer, ordinal) and a fixed-shape batch assembler, so every
+  consumer stops rewriting the same conversion layer.
+- Closing the GFF3 index gaps (95.9% coverage, three distinct causes).
+- The private-data enrichment and ingestion work described above.
+
+**Open-ended** — valuable, but none of it is on anyone's critical path: richer authentication, a
+web interface, a GraphQL endpoint, deployment automation, and the community platform items below.
 
 ## Contributing
 

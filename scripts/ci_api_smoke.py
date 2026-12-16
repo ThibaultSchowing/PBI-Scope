@@ -160,9 +160,22 @@ def main(argv=None) -> int:
         check("host genome first contig", get(f"/host/{hid}/genome", mode="first").status == 200, hid)
     check("unknown host genome -> 404", get("/host/NOT_A_HOST/genome").status == 404)
 
-    # -- proteins and stats (wait for every index) ------------------------
-    wait_for(base, args.wait, key, lambda h: h.get("sequences_ready"), "sequence indexes did not finish loading")
-    r = post("/proteins", {"query": "SELECT Protein_ID FROM dim_proteins ORDER BY Protein_ID", "limit": 2})
+    # -- proteins and stats ----------------------------------------------
+    # The protein index is not preloaded (0.8.1), so `sequences_ready` does not
+    # cover it and waiting on that field returns at once. The first request that
+    # needs the index starts the load and is refused with 503 + Retry-After
+    # until it is open, so the refusal is expected and the wait belongs here.
+    proteins = {"query": "SELECT Protein_ID FROM dim_proteins ORDER BY Protein_ID", "limit": 2}
+    r = post("/proteins", proteins)
+    if r.status == 503:
+        check("POST /proteins asks for the protein index", True, "503 while it opens")
+        wait_for(base, args.wait, key,
+                 # An API older than 0.8.1 preloads the index and reports no
+                 # `protein_index`, so fall back to its readiness flag.
+                 lambda h: (h["protein_index"] == "open" if "protein_index" in h
+                            else bool(h.get("sequences_ready"))),
+                 "protein index did not open after a request asked for it")
+        r = post("/proteins", proteins)
     check("POST /proteins", r.status == 200 and r.json()["count"] >= 1, str(r.status))
     check("GET /stats", get("/stats").status == 200)
 

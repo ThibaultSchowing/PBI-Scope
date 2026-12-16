@@ -770,8 +770,21 @@ class TestIndexStillLoading:
         assert resp.headers.get("retry-after") == "60"
         assert "protein" in resp.json()["detail"]
 
-    def test_stats_waits_for_no_index(self, retriever):
-        client = _make_test_client(self._loading(retriever))
+    def test_stats_does_not_wait_for_the_protein_index(self, retriever):
+        """/stats used to need both indexes, so asking for statistics opened 43 GB.
+
+        get_stats() no longer counts the protein index, so /stats must answer
+        while that index is closed rather than refusing or, worse, triggering it.
+        """
+        client = _make_test_client(self._loading(retriever, phage=True, protein=False))
+        resp = client.get("/stats")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["fasta"]["proteins"] is None
+        assert body["fasta"]["protein_index"] in {"closed", "loading"}
+
+    def test_stats_refuses_while_the_phage_index_loads(self, retriever):
+        client = _make_test_client(self._loading(retriever, phage=False, protein=False))
         assert client.get("/stats").status_code == 503
 
     def test_phage_requests_served_once_phage_index_is_open(self, retriever):
@@ -788,3 +801,49 @@ class TestIndexStillLoading:
         health = client.get("/health").json()
         assert health["sequences_ready"] is False
         assert health["indexes_loaded"] == {"phage": True, "protein": False}
+        assert health["protein_index"] in {"closed", "loading", "open"}
+
+    def test_a_protein_request_starts_the_load_rather_than_blocking(self, retriever):
+        """The protein index is not preloaded, so the first request must trigger it.
+
+        Opening it inline would hold the event loop for about 17 minutes on a
+        full build, so the request is refused and the load started behind it.
+        """
+        retriever = self._loading(retriever, phage=True, protein=False)
+        started = []
+        retriever.request_protein_index = lambda: (started.append(True), False)[1]
+
+        client = _make_test_client(retriever)
+        resp = client.post("/proteins", json={"protein_ids": ["x"]})
+        assert resp.status_code == 503
+        assert resp.headers.get("retry-after") == "60"
+        assert started == [True], "the protein index load was never started"
+
+    def test_phage_endpoints_do_not_start_a_protein_load(self, retriever):
+        retriever = self._loading(retriever, phage=True, protein=False)
+        started = []
+        retriever.request_protein_index = lambda: (started.append(True), False)[1]
+
+        client = _make_test_client(retriever)
+        assert client.get("/phage/phage_001/sequence").status_code == 200
+        assert started == []
+
+
+class TestInvalidRequestsCostNothing:
+    """A 400 must not be what starts a 17-minute protein index load."""
+
+    def test_proteins_without_query_or_ids_does_not_touch_the_index(self, retriever):
+        started = []
+        retriever.index_status = lambda: {"phage": True, "protein": False}
+        retriever.request_protein_index = lambda: (started.append(True), False)[1]
+
+        client = _make_test_client(retriever)
+        for route in ("/proteins", "/proteins/fasta"):
+            assert client.post(route, json={}).status_code == 400, route
+        assert started == [], "an invalid request started the protein index load"
+
+    def test_phages_without_query_or_ids_is_still_a_400(self, retriever):
+        retriever.index_status = lambda: {"phage": False, "protein": False}
+        client = _make_test_client(retriever)
+        for route in ("/phages", "/phages/fasta"):
+            assert client.post(route, json={}).status_code == 400, route

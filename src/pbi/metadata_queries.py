@@ -36,19 +36,43 @@ class MetadataQueriesMixin:
     - _host_count: Optional[int]
     - phage_fasta, protein_fasta, host_fasta: Fasta properties
     - _phage_count, _protein_count: Optional[int]
+    - protein_index_state(): "open" | "loading" | "closed"
     """
 
-    def get_stats(self) -> Dict:
+    def get_stats(self, load_protein_index: bool = False) -> Dict:
         """
-        Get database and FASTA statistics
+        Get database and FASTA statistics.
 
-        Note: Will wait for FASTA loading to complete
+        Counts the phage index, opening it if it is not open yet: about 1.4 GB
+        and a minute on a full build.
+
+        The protein index is **not** counted by default. Doing so used to open
+        it, so a one-line overview call allocated about 43 GB and blocked for
+        about 17 minutes; ``fasta['proteins']`` is instead ``None`` unless the
+        index happens to be open already, and ``fasta['protein_index']`` reports
+        ``open`` / ``loading`` / ``closed``. Pass ``load_protein_index=True`` to
+        get the count and accept the cost. The database protein count, which is
+        the figure most callers actually want, is always present under
+        ``database['proteins']``.
         """
-        if hasattr(self, '_load_thread') and not self.is_ready():
-            self.wait_until_ready(timeout=300)
-
+        # No blanket wait for the background loader. It used to wait up to 300 s
+        # for *all* background loading to finish, including indexes these counts
+        # never touch, which inside an async handler meant holding the event loop
+        # for five minutes. Each index has its own lock, so asking for one waits
+        # for exactly that one and no more.
         _ = self.phage_fasta
-        _ = self.protein_fasta
+        if load_protein_index:
+            _ = self.protein_fasta
+
+        protein_index_state = self.protein_index_state()
+        if protein_index_state == "open":
+            protein_fasta_count = (
+                self._protein_count
+                if self._protein_count
+                else len(self._protein_fasta.keys())
+            )
+        else:
+            protein_fasta_count = None
 
         stats = {
             'database': {
@@ -57,7 +81,8 @@ class MetadataQueriesMixin:
             },
             'fasta': {
                 'phages': self._phage_count if self._phage_count else len(self.phage_fasta.keys()),
-                'proteins': self._protein_count if self._protein_count else len(self.protein_fasta.keys()),
+                'proteins': protein_fasta_count,
+                'protein_index': protein_index_state,
             }
         }
 
@@ -100,7 +125,13 @@ class MetadataQueriesMixin:
 
         logging.info(f"📊 FASTA Stats:")
         logging.info(f"   Phages: {stats['fasta']['phages']:,}")
-        logging.info(f"   Proteins: {stats['fasta']['proteins']:,}")
+        if stats['fasta']['proteins'] is None:
+            logging.info(
+                f"   Proteins: not counted (index {stats['fasta']['protein_index']}; "
+                "get_stats(load_protein_index=True) counts it, at ~17 min and ~43 GB)"
+            )
+        else:
+            logging.info(f"   Proteins: {stats['fasta']['proteins']:,}")
         if 'hosts' in stats['fasta']:
             logging.info(f"   Hosts: {stats['fasta']['hosts']:,}")
 

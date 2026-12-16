@@ -193,6 +193,53 @@ Benchmark TSVs are written on every run and cost nothing measurable; only the
 sampler, footprint, description and aggregation steps are specific to the
 driver script.
 
+## Retaining run evidence
+
+Measuring a run is worthless if the next run erases the measurement. Snakemake
+deletes a rule's outputs before re-running that rule, and several files under
+`pipeline_logs/` are rule outputs — `csv/host_metadata.csv`,
+`csv/assembly_metadata.csv`, `csv/phage_host_links.csv`, the host status report,
+the validation reports. A partial rebuild therefore destroys the previous run's
+evidence before writing the new one, and some of those files need a full ~17 h
+run to regenerate. `protected()` is not the answer: it makes Snakemake refuse to
+re-run the rule, blocking the rebuild instead of preserving its predecessor.
+
+`workflow/rules/retention.smk` registers an `onstart` handler that copies
+`pipeline_logs/` to a timestamped directory before the first job runs, then
+prunes to the last *N* copies. `onstart` does not fire under `--dry-run`, so a
+dry run copies nothing.
+
+```yaml
+log_retention:
+  enabled: true
+  directory: "/pipeline-logs/retained"
+  keep: 5
+```
+
+| Override | Effect |
+|---|---|
+| `PBI_LOGS_RETENTION=off` | skip retention entirely |
+| `PBI_LOGS_RETENTION_DIR` | write the copies elsewhere |
+| `PBI_LOGS_RETENTION_KEEP` | how many copies to keep |
+
+Each copy carries a `RETENTION.json` recording when it was taken, from where,
+and how many files and bytes it holds; the run log prints the destination and
+every pruned copy. `__pycache__` and the retention root itself are skipped, so a
+copy never contains its predecessors.
+
+A full `pipeline_logs/` is roughly 1 GB, so five copies cost about 5 GB — next
+to nothing beside the 278 GB a build keeps. The default root is **inside**
+`pipeline_logs/`, hence on the same filesystem as the originals: that guards
+against Snakemake deleting a file, not against losing the disk. Point
+`PBI_LOGS_RETENTION_DIR` at another mount if the second matters.
+
+The helper also runs by hand, which is the way to take a copy before something
+other than Snakemake touches the directory:
+
+```bash
+python workflow/scripts/retention/retain_logs.py pipeline_logs --keep 5
+```
+
 ## Snakemake version notes
 
 Measured against **Snakemake 9.27** (the version in the pipeline image):
