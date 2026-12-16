@@ -16,7 +16,7 @@
         <link rel="prev" href="../ci-tests/">
       
       
-        <link rel="next" href="../ai-workflow/">
+        <link rel="next" href="../releasing/">
       
       
         
@@ -1289,6 +1289,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#retaining-run-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Retaining run evidence
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#snakemake-version-notes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1314,6 +1325,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releasing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1500,6 +1539,17 @@
     <span class="md-ellipsis">
       
         Configuration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#retaining-run-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Retaining run evidence
       
     </span>
   </a>
@@ -1820,6 +1870,59 @@ before any rule module that calls <code>bench()</code> — in both <code>Snakefi
 <p>Benchmark TSVs are written on every run and cost nothing measurable; only the
 sampler, footprint, description and aggregation steps are specific to the
 driver script.</p>
+<h2 id="retaining-run-evidence">Retaining run evidence<a class="headerlink" href="#retaining-run-evidence" title="Permanent link">&para;</a></h2>
+<p>Measuring a run is worthless if the next run erases the measurement. Snakemake
+deletes a rule's outputs before re-running that rule, and several files under
+<code>pipeline_logs/</code> are rule outputs — <code>csv/host_metadata.csv</code>,
+<code>csv/assembly_metadata.csv</code>, <code>csv/phage_host_links.csv</code>, the host status report,
+the validation reports. A partial rebuild therefore destroys the previous run's
+evidence before writing the new one, and some of those files need a full ~17 h
+run to regenerate. <code>protected()</code> is not the answer: it makes Snakemake refuse to
+re-run the rule, blocking the rebuild instead of preserving its predecessor.</p>
+<p><code>workflow/rules/retention.smk</code> registers an <code>onstart</code> handler that copies
+<code>pipeline_logs/</code> to a timestamped directory before the first job runs, then
+prunes to the last <em>N</em> copies. <code>onstart</code> does not fire under <code>--dry-run</code>, so a
+dry run copies nothing.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">log_retention</span><span class="p">:</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nt">directory</span><span class="p">:</span><span class="w"> </span><span class="s">"/pipeline-logs/retained"</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="nt">keep</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Override</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PBI_LOGS_RETENTION=off</code></td>
+<td>skip retention entirely</td>
+</tr>
+<tr>
+<td><code>PBI_LOGS_RETENTION_DIR</code></td>
+<td>write the copies elsewhere</td>
+</tr>
+<tr>
+<td><code>PBI_LOGS_RETENTION_KEEP</code></td>
+<td>how many copies to keep</td>
+</tr>
+</tbody>
+</table>
+<p>Each copy carries a <code>RETENTION.json</code> recording when it was taken, from where,
+and how many files and bytes it holds; the run log prints the destination and
+every pruned copy. <code>__pycache__</code> and the retention root itself are skipped, so a
+copy never contains its predecessors.</p>
+<p>A full <code>pipeline_logs/</code> is roughly 1 GB, so five copies cost about 5 GB — next
+to nothing beside the 278 GB a build keeps. The default root is <strong>inside</strong>
+<code>pipeline_logs/</code>, hence on the same filesystem as the originals: that guards
+against Snakemake deleting a file, not against losing the disk. Point
+<code>PBI_LOGS_RETENTION_DIR</code> at another mount if the second matters.</p>
+<p>The helper also runs by hand, which is the way to take a copy before something
+other than Snakemake touches the directory:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>python<span class="w"> </span>workflow/scripts/retention/retain_logs.py<span class="w"> </span>pipeline_logs<span class="w"> </span>--keep<span class="w"> </span><span class="m">5</span>
+</code></pre></div>
 <h2 id="snakemake-version-notes">Snakemake version notes<a class="headerlink" href="#snakemake-version-notes" title="Permanent link">&para;</a></h2>
 <p>Measured against <strong>Snakemake 9.27</strong> (the version in the pipeline image):</p>
 <ul>

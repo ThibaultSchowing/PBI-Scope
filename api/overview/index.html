@@ -1625,6 +1625,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../developer/releasing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../developer/ai-workflow/" class="md-nav__link">
         
   
@@ -2248,7 +2276,7 @@
 <tr>
 <td>GET</td>
 <td><code>/health</code></td>
-<td>Health check; <code>sequences_ready</code> and <code>indexes_loaded</code> say whether the sequence indexes have finished loading</td>
+<td>Health check; <code>sequences_ready</code>, <code>indexes_loaded</code> and <code>protein_index</code> say which sequence indexes are open</td>
 </tr>
 <tr>
 <td>GET</td>
@@ -2264,12 +2292,22 @@
 </table>
 <div class="admonition note">
 <p class="admonition-title">Startup</p>
-<p>The API answers within seconds of starting, but the sequence indexes load in the background —
-on a full build the phage index takes about 15 seconds, the protein index about 17 minutes and
-43 GB of RAM. Metadata, SQL, GFF3 and BLAST requests are served from the start. A request that
-needs an index still loading (protein sequences, <code>/stats</code>) answers <strong><code>503</code> with a <code>Retry-After</code>
-header</strong> instead of waiting; <code>/health</code> reports <code>sequences_ready</code> and, per index,
-<code>indexes_loaded</code>.</p>
+<p>The API answers within seconds of starting. The phage index loads in the background — about 15
+seconds on a full build — and metadata, SQL, GFF3 and BLAST requests are served from the start.</p>
+<p><strong>The protein index is not loaded at startup at all</strong>: it costs about 17 minutes and 43 GB of
+RAM, which no deployment should pay unless a protein sequence is actually wanted. The first
+request that needs it starts the load in the background and answers <strong><code>503</code> with a <code>Retry-After</code>
+header</strong>, as does every request for it until the load finishes; the rest of the API keeps
+answering throughout. <code>/stats</code> no longer needs that index, so it answers without triggering it,
+reporting <code>fasta.protein_index</code> instead of a protein FASTA count.</p>
+<p><code>/health</code> reports <code>sequences_ready</code>, the per-index <code>indexes_loaded</code>, and <code>protein_index</code> as
+<code>closed</code> / <code>loading</code> / <code>open</code>. ⚠️ <code>sequences_ready</code> covers only the indexes the server preloads,
+so it is <code>true</code> while <code>protein_index</code> is still <code>closed</code>; poll <code>protein_index</code> for that one.</p>
+<p><strong>A client has to expect that <code>503</code>.</strong> <code>APIClient</code> does: it honours <code>Retry-After</code>, logs what it
+is waiting for on the first refusal, and retries for up to 20 minutes by default
+(<code>APIClient(..., retry_unavailable=0)</code> fails immediately instead, and any other number is a
+budget in seconds). Anything talking to the API directly needs the same loop, or its first
+protein sequence request will fail on every deployment.</p>
 </div>
 <h3 id="metadata-queries">Metadata Queries<a class="headerlink" href="#metadata-queries" title="Permanent link">&para;</a></h3>
 <table>
@@ -2450,20 +2488,25 @@ post to the endpoint directly as above.</p>
 <p>Long searches should use <code>/blast/jobs</code> (async) rather than <code>/blast/search</code> (sync, 30-minute default timeout) so the caller is not blocked for the full search duration.</p>
 <h3 id="private-data-over-the-api">Private data over the API<a class="headerlink" href="#private-data-over-the-api" title="Permanent link">&para;</a></h3>
 <p>Private <strong>metadata</strong> are in the database, so private rows answer through <code>/query</code> and the metadata
-endpoints like any other. Private <strong>sequences</strong> do not: they stay in the private data directory and
-are never merged into the FASTA files, and the <code>api</code> service in <code>docker-compose.yml</code> mounts only the
-data volume (<code>pbi-data:/data:ro</code>). So <code>GET /phage/&lt;private id&gt;/sequence</code> answers <code>404</code> even though the
-phage is in the database — the <code>pbi</code> package inside the analysis container, which mounts
-<code>./private_data:/private-data:ro</code>, is the path that serves them.</p>
-<p>To serve private sequences over the API too, add to the <code>api</code> service what <code>analysis</code> already has:</p>
+endpoints like any other. Private <strong>sequences</strong> are served too, since 0.8.1: the <code>api</code> service mounts
+<code>./private_data:/private-data:ro</code> and sets <code>PBI_PRIVATE_DATA_DIR</code>, and the API reads
+<code>private_phage_mapping.json</code> from there, so <code>GET /phage/&lt;private id&gt;/sequence</code> answers with the
+sequence. Private host genomes resolve through the same mount.</p>
+<p>Until 0.8.1 the service mounted only the data volume, so a private phage answered on the metadata
+endpoints and <code>404</code>ed on its sequence — present in the database, absent over HTTP. Private sequences
+are still never merged into the public FASTA files; they are read from the private data directory
+itself, by both the analysis container and the API.</p>
+<p><strong>This widens what the API exposes, so it is worth a deliberate decision.</strong> The API is the shared
+surface: anything mounted here is reachable by every client that holds the API key. To keep private
+sequences off it, remove those two lines from the <code>api</code> service in <code>docker-compose.yml</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="w">    </span><span class="nt">volumes</span><span class="p">:</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">./private_data:/private-data:ro</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">./private_data:/private-data:ro</span><span class="w">     </span><span class="c1"># remove to withhold private sequences</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">environment</span><span class="p">:</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PBI_PRIVATE_DATA_DIR=/private-data</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PBI_PRIVATE_DATA_DIR=/private-data</span><span class="w">  </span><span class="c1"># remove as well</span>
 </code></pre></div>
-<p>This is a deployment choice about how far private data should travel: the API is the shared surface.
-The BLAST <code>private</code> database is built from the same data but lives in the data volume, so searching it
-over HTTP works either way.</p>
+<p>The API then logs that no private mapping was found and falls back to the previous behaviour; private
+metadata keep answering, because they are in the database. The BLAST <code>private</code> database is built from
+the same data but lives in the data volume, so searching it over HTTP works either way.</p>
 <h3 id="sql-queries">SQL Queries<a class="headerlink" href="#sql-queries" title="Permanent link">&para;</a></h3>
 <table>
 <thead>

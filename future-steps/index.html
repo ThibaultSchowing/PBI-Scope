@@ -1182,6 +1182,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../developer/releasing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../developer/ai-workflow/" class="md-nav__link">
         
   
@@ -1505,10 +1533,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#automatic-retention-of-run-evidence" class="md-nav__link">
+  <a href="#automatic-retention-of-run-evidence-done-in-081" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Automatic Retention of Run Evidence
+        Automatic Retention of Run Evidence — done in 0.8.1
       
     </span>
   </a>
@@ -1615,10 +1643,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#timeline-and-priorities" class="md-nav__link">
+  <a href="#priorities" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Timeline and Priorities
+        Priorities
       
     </span>
   </a>
@@ -1926,10 +1954,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#automatic-retention-of-run-evidence" class="md-nav__link">
+  <a href="#automatic-retention-of-run-evidence-done-in-081" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Automatic Retention of Run Evidence
+        Automatic Retention of Run Evidence — done in 0.8.1
       
     </span>
   </a>
@@ -2036,10 +2064,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#timeline-and-priorities" class="md-nav__link">
+  <a href="#priorities" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Timeline and Priorities
+        Priorities
       
     </span>
   </a>
@@ -2173,12 +2201,13 @@ wanted:</p>
 <h3 id="api-enhancements">API Enhancements<a class="headerlink" href="#api-enhancements" title="Permanent link">&para;</a></h3>
 <p>API-key authentication exists (<code>PBI_API_KEY</code>, enforced on every non-exempt route) and long BLAST
 searches already run as asynchronous jobs. Still wanted:</p>
+<p>Private sequences are served since 0.8.1: the <code>api</code> service mounts <code>./private_data:/private-data:ro</code>
+and the app passes the private phage mapping to the retriever, so a private phage answers on its
+sequence endpoint instead of returning <code>404</code> while sitting in the database. Removing those two lines
+withholds them again, since this widens what the shared surface exposes.</p>
+<p>Still wanted:</p>
 <ul>
 <li>Richer authentication and authorization (JWT, OAuth) for multi-user deployments</li>
-<li>Serving private sequences: the <code>api</code> service mounts only <code>pbi-data:/data:ro</code>, so private phage and
-  host sequences are invisible over HTTP even when the database rows are there. Two lines of
-  <code>docker-compose.yml</code> fix it; it is left as a deployment decision because it widens what the API
-  exposes.</li>
 <li>Rate limiting and quota management</li>
 <li>Advanced query builder interface</li>
 <li>GraphQL endpoint</li>
@@ -2259,30 +2288,31 @@ as they are produced, without a rebuild and without touching the filesystem by h
 <li>an incremental update of the database and indexes rather than a full rebuild;</li>
 <li>provenance for every submission, which overlaps with the curation item above.</li>
 </ul>
-<h3 id="automatic-retention-of-run-evidence">Automatic Retention of Run Evidence<a class="headerlink" href="#automatic-retention-of-run-evidence" title="Permanent link">&para;</a></h3>
+<h3 id="automatic-retention-of-run-evidence-done-in-081">Automatic Retention of Run Evidence — done in 0.8.1<a class="headerlink" href="#automatic-retention-of-run-evidence-done-in-081" title="Permanent link">&para;</a></h3>
 <p>Snakemake deletes a rule's outputs before re-running it. That is correct behaviour, but it means a
 partial or exploratory re-run can destroy the logs, reports and CSV summaries of the previous
 build, which are the only record of what that build contained. Several of them are not
 reproducible without re-running the whole pipeline: <code>reports/host_status_report.csv</code>,
 <code>csv/host_metadata.csv</code>, <code>csv/assembly_metadata.csv</code> and <code>csv/pipeline_run_provenance.csv</code>.</p>
-<p><strong>Today this is a human convention, not a feature.</strong> Nothing in the workflow copies, rotates or
-protects <code>pipeline_logs/</code>; the operator is expected to remember. No rule declares <code>protected()</code>
-either, and <code>protected()</code> would be the wrong tool anyway — it makes an output read-only, which
-blocks the re-run instead of preserving the evidence.</p>
-<p><strong>Proposed:</strong> an <code>onstart</code> handler that, before any job runs, copies the current <code>pipeline_logs/</code>
-to a timestamped directory under a configurable retention root, and prunes to the last <em>N</em> runs.
-Points to settle when implementing:</p>
+<p>This used to be a human convention: nothing in the workflow copied, rotated or protected
+<code>pipeline_logs/</code>, and the operator was expected to remember. <code>protected()</code> was never the answer —
+it makes an output read-only, which blocks the re-run instead of preserving the evidence.</p>
+<p><code>workflow/rules/retention.smk</code> now registers an <code>onstart</code> handler that copies <code>pipeline_logs/</code> to a
+timestamped directory before the first job runs, and prunes to the last <em>N</em> copies. The four points
+that had to be settled were settled as follows:</p>
 <ul>
-<li><strong>Cost.</strong> A full <code>pipeline_logs/</code> is on the order of 1 GB per run, so retention has to be
-  bounded and the root should be configurable (and ideally outside the repository).</li>
-<li><strong>Scope.</strong> Copy everything, or only the evidence files that cannot be regenerated cheaply? The
-  second is smaller but needs a maintained list, which will drift.</li>
-<li><strong>When not to run.</strong> A dry run must not take a copy, and a no-op invocation should not either —
-  <code>onstart</code> fires only when jobs will actually execute, which is close to the right condition but
-  worth verifying.</li>
-<li><strong>Reporting.</strong> The run's log should say where the copy went, so the path is discoverable
-  afterwards rather than from memory.</li>
+<li><strong>Cost.</strong> About 1 GB per run, so <code>log_retention.keep</code> bounds it (five copies by default) and
+  <code>log_retention.directory</code> / <code>PBI_LOGS_RETENTION_DIR</code> moves the root.</li>
+<li><strong>Scope.</strong> Everything is copied, rather than a maintained list of the irreplaceable files, which
+  would drift. <code>__pycache__</code> and the retention root itself are skipped.</li>
+<li><strong>When not to run.</strong> <code>onstart</code> does not fire under <code>--dry-run</code>, which was verified rather than
+  assumed. <code>PBI_LOGS_RETENTION=off</code> disables it outright.</li>
+<li><strong>Reporting.</strong> The run log prints the destination and each pruned copy, and every copy carries a
+  <code>RETENTION.json</code> recording when it was taken, from where, and how many files it holds.</li>
 </ul>
+<p>One limit worth stating: the default root is inside <code>pipeline_logs/</code>, so it is on the same
+filesystem as the originals. That guards against Snakemake deleting a file, not against losing the
+disk — point the root at another mount for that.</p>
 <h3 id="sequence-encoding-and-framework-interoperability">Sequence Encoding and Framework Interoperability<a class="headerlink" href="#sequence-encoding-and-framework-interoperability" title="Permanent link">&para;</a></h3>
 <p>Models do not consume DNA as text. Every project that trains on PBI-Scope output therefore writes
 the same conversion layer, and today that layer is entirely the user's to write.</p>
@@ -2391,20 +2421,32 @@ leaves private records out.</p>
 <li>Collaboration with research groups</li>
 <li>Integration with other phage databases</li>
 </ul>
-<h2 id="timeline-and-priorities">Timeline and Priorities<a class="headerlink" href="#timeline-and-priorities" title="Permanent link">&para;</a></h2>
-<p><strong>Short-term (Next 3 months)</strong>
-- Docker security improvements (user management, specific tags)
-- Basic CI/CD pipeline setup
-- ML container prototype</p>
-<p><strong>Medium-term (3-6 months)</strong>
-- Complete CI/CD implementation
-- Security scanning integration
-- Specialized analysis containers</p>
-<p><strong>Long-term (6+ months)</strong>
-- Advanced API features
-- Web-based UI
-- Community platform
-- Integration with external platforms</p>
+<h2 id="priorities">Priorities<a class="headerlink" href="#priorities" title="Permanent link">&para;</a></h2>
+<p>The order below is by what each item costs a user today, not by a calendar. The dated version of
+this section listed "basic CI/CD pipeline setup" as upcoming work long after continuous integration
+was running on every pull request, which is the hazard of promising months: the dates go stale
+before the work does.</p>
+<p><strong>Next</strong> — each removes a cost a user pays on every build, and none needs new data:</p>
+<ul>
+<li>A <code>blast.enabled</code> switch, default on. The BLAST databases are 132 GiB of the 278 GiB a finished
+  build keeps, and a user who only wants data pays for them anyway.</li>
+<li>Replacing the profiling reports with a marker file. They are the heaviest stage of the build at
+  52 GiB of memory per task. The trap is that they also <em>trigger</em> the metadata download and merge,
+  so they cannot simply be dropped.</li>
+<li>A <code>proteins.enabled</code> switch, default on. The protein lookup table costs 43 GiB and about 17
+  minutes on first use, against 1.4 GiB for the phage one.</li>
+</ul>
+<p><strong>After that</strong> — correctness and convenience, in rough order of how often they bite:</p>
+<ul>
+<li>Keying protein sequences on <code>(Protein_ID, Source_DB)</code>, and rebuilding the protein BLAST database
+  from a <code>Protein_ID</code>-first FASTA, so a hit can be traced to the protein it came from.</li>
+<li>A sequence converter (one-hot, k-mer, ordinal) and a fixed-shape batch assembler, so every
+  consumer stops rewriting the same conversion layer.</li>
+<li>Closing the GFF3 index gaps (95.9% coverage, three distinct causes).</li>
+<li>The private-data enrichment and ingestion work described above.</li>
+</ul>
+<p><strong>Open-ended</strong> — valuable, but none of it is on anyone's critical path: richer authentication, a
+web interface, a GraphQL endpoint, deployment automation, and the community platform items below.</p>
 <h2 id="contributing">Contributing<a class="headerlink" href="#contributing" title="Permanent link">&para;</a></h2>
 <p>We welcome contributions to any of these future development areas. If you're interested in working on any of these features, please:</p>
 <ol>

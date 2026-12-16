@@ -1575,6 +1575,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../developer/releasing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../developer/ai-workflow/" class="md-nav__link">
         
   
@@ -2054,6 +2082,12 @@
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">cd</span><span class="w"> </span>/path/to/PBI-Scope
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.
 </code></pre></div>
+<p>Every dependency carries an upper bound at the next major release, so a fresh install resolves to
+the versions the package has actually been tested against. DuckDB in particular is capped below
+2.0.0: its 2.x wheels require the AVX2 instruction set, which older server CPUs do not have, and
+<code>import duckdb</code> then aborts with <code>SIGILL</code> before anything else runs. The containers resolve the same
+bounds through <code>workflow/envs/*.yaml</code>. Raise a bound deliberately, after a test run, rather than
+removing it.</p>
 <h2 id="quick-start">Quick Start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
 <p>The easiest way to get started is using the <code>quick_connect()</code> function:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pbi</span><span class="w"> </span><span class="kn">import</span> <span class="n">quick_connect</span>
@@ -2393,8 +2427,12 @@ with a <code>phage_ids</code> / <code>protein_ids</code> list (see <a href="../.
 <a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="s2">    SELECT Source_DB, COUNT(*) AS phages FROM fact_phages GROUP BY 1 ORDER BY 2 DESC</span>
 <a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="s2">"""</span><span class="p">)</span><span class="o">.</span><span class="n">fetchdf</span><span class="p">()</span>
 </code></pre></div>
-<p><code>get_stats()</code> also reports how many records each FASTA index holds, and to do so it <strong>loads both
-indexes — including the ~43 GB protein index</strong>. Call it only when you need those numbers:</p>
+<p><code>get_stats()</code> also reports how many records the phage FASTA index holds. It no longer counts the
+protein index, because doing so opened it: a one-line overview call allocated ~43 GB and sat for
+~17 minutes. <code>stats['fasta']['proteins']</code> is therefore <code>None</code> unless that index is already open, and
+<code>stats['fasta']['protein_index']</code> reports <code>open</code> / <code>loading</code> / <code>closed</code>. The figure most callers
+want, <code>stats['database']['proteins']</code>, is always there. Pass <code>load_protein_index=True</code> to count the
+index and accept the cost:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="n">stats</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_stats</span><span class="p">()</span>
 <a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>
 <a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="c1"># Access statistics</span>
@@ -2404,7 +2442,7 @@ indexes — including the ~43 GB protein index</strong>. Call it only when you n
 <a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Phage-host associations: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'database'</span><span class="p">][</span><span class="s1">'phage_host_associations'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 <a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a>
 <a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Phages in FASTA: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'fasta'</span><span class="p">][</span><span class="s1">'phages'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Proteins in FASTA: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'fasta'</span><span class="p">][</span><span class="s1">'proteins'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Protein index: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'fasta'</span><span class="p">][</span><span class="s1">'protein_index'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>   <span class="c1"># closed, unless asked for</span>
 <a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Hosts in FASTA: </span><span class="si">{</span><span class="n">stats</span><span class="p">[</span><span class="s1">'fasta'</span><span class="p">][</span><span class="s1">'hosts'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </code></pre></div>
 <h2 id="advanced-sql-queries">Advanced SQL Queries<a class="headerlink" href="#advanced-sql-queries" title="Permanent link">&para;</a></h2>

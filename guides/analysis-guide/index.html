@@ -1398,6 +1398,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../developer/releasing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../developer/ai-workflow/" class="md-nav__link">
         
   
@@ -1844,8 +1872,11 @@ records you read. For how much RAM each access path actually needs, see
 <a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_metadata</span><span class="p">(</span><span class="s2">"Source_DB = 'RefSeq'"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
 </code></pre></div>
 <p>Metadata queries are cheap. The FASTA indexes load the first time a method needs a sequence — the
-phage index in about a minute, the protein index in about 17 minutes and ~43 GB of RAM — so avoid
-<code>get_stats()</code>, which loads both, unless you need its FASTA counts.</p>
+phage index in about a minute, the protein index in about 17 minutes and ~43 GB of RAM. Nothing
+opens the protein index on your behalf: it waits for the first call that asks for a protein
+sequence, and logs a warning naming the cost just before it starts, so an accidental call can be
+interrupted. <code>get_stats()</code> no longer counts it, so an overview costs a minute rather than a quarter
+of an hour.</p>
 <h2 id="where-to-start">Where to start<a class="headerlink" href="#where-to-start" title="Permanent link">&para;</a></h2>
 <p>The <a href="../../notebooks/">Notebooks</a> page says which notebook answers which question. For a first
 session: <code>05_end_to_end_walkthrough</code>, then <code>01_database_exploration</code> and <code>02_sequence_retrieval</code>.</p>
