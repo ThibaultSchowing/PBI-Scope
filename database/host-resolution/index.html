@@ -1131,6 +1131,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Stage 2 – Resolution: phage_host_assemblies.csv">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#which-route-carries-the-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which route carries the work
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -1672,6 +1689,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Stage 2 – Resolution: phage_host_assemblies.csv">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#which-route-carries-the-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which route carries the work
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -1954,6 +1988,54 @@ host candidate parsed from the metadata.</p>
 <p>The pipeline writes <strong>one row per (Phage_ID, Assembly_Accession)</strong> to
 <code>phage_host_assemblies.csv</code>.  This is the authoritative flat mapping used to
 drive host genome downloads.</p>
+<h4 id="which-route-carries-the-work">Which route carries the work<a class="headerlink" href="#which-route-carries-the-work" title="Permanent link">&para;</a></h4>
+<p>Measured on the December 2026 build (26 public sources), from
+<code>pipeline_logs/reports/host_status_report.csv</code>: of <strong>1,356,533</strong> candidate
+phage–host rows, <strong>1,252,353 (92.3%)</strong> resolved to an assembly and
+<strong>104,180 (7.7%)</strong> did not.  Among the resolved rows:</p>
+<table>
+<thead>
+<tr>
+<th>Resolution_Source</th>
+<th style="text-align: right;">Confidence</th>
+<th style="text-align: right;">Rows</th>
+<th style="text-align: right;">Share</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>accession_in_host_field</code></td>
+<td style="text-align: right;">0.95</td>
+<td style="text-align: right;">7,604</td>
+<td style="text-align: right;">0.6%</td>
+</tr>
+<tr>
+<td><code>species_to_taxid_to_assembly</code></td>
+<td style="text-align: right;">0.70</td>
+<td style="text-align: right;">963,931</td>
+<td style="text-align: right;">77.0%</td>
+</tr>
+<tr>
+<td><code>fallback</code></td>
+<td style="text-align: right;">0.30</td>
+<td style="text-align: right;">280,818</td>
+<td style="text-align: right;">22.4%</td>
+</tr>
+</tbody>
+</table>
+<p>So just over a fifth of resolved links come from the lowest-confidence route,
+where the host token was not recognisable as a species name and was searched
+anyway.  <strong>Confidence here measures how the host <em>string</em> was parsed, not how
+well the host is established</strong> — a link resolved at 0.70 may still rest on a
+computational host prediction upstream.  The two axes are independent; see
+<a href="#host-evidence-provenance">Host evidence provenance</a> below, and filter on both
+when the distinction matters.</p>
+<p>The assemblies chosen for those resolved rows are
+<strong>Complete Genome</strong> 1,135,951 (90.7%), <strong>Scaffold</strong> 56,546 (4.5%),
+<strong>Contig</strong> 50,126 (4.0%) and <strong>Chromosome</strong> 9,730 (0.8%).</p>
+<p>To recompute after a rebuild, read the report with explicit quoting — one
+free-text column contains commas, so DuckDB's strict reader rejects the file
+unless <code>quote='"', escape='"'</code> are given.</p>
 <table>
 <thead>
 <tr>
@@ -2174,6 +2256,11 @@ of machine-learning datasets.</p>
 </tr>
 </tbody>
 </table>
+<p>On the December 2026 build, of <strong>1,252,358</strong> phage-host associations: <strong>803,697 (64.2%)</strong>
+<code>predicted</code>, <strong>448,656 (35.8%)</strong> <code>source_provided_unspecified</code>, <strong>5</strong> <code>private_user_supplied</code> (the
+synthetic test source), and none NULL. So roughly two associations in three rest on a
+computational host prediction made upstream, which is the single most important thing to know
+before training anything on them.</p>
 <div class="admonition warning">
 <p class="admonition-title"><code>source_provided_unspecified</code> does not mean experimentally validated</p>
 <p>The snapshot records no per-association experimental method or reference: every non-missing

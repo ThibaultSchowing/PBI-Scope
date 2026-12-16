@@ -1248,6 +1248,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Retrieval scenarios">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#measured-on-the-december-2026-build" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Measured on the December 2026 build
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
       </ul>
@@ -1504,6 +1521,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Retrieval scenarios">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#measured-on-the-december-2026-build" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Measured on the December 2026 build
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
         
@@ -1792,6 +1826,32 @@ seeded (<code>--seed</code>, default 42), so repeated runs draw the same records
 <p>Pass <code>--host-evidence source_provided_unspecified</code> to measure the streaming
 path with computationally predicted hosts excluded (see
 <a href="../../database/host-resolution/#host-evidence-provenance">Host Resolution</a>).</p>
+<h4 id="measured-on-the-december-2026-build">Measured on the December 2026 build<a class="headerlink" href="#measured-on-the-december-2026-build" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pbi_indexed</code></td>
+<td>145 records/s (5.6 MB/s)</td>
+</tr>
+<tr>
+<td><code>pbi_streaming</code></td>
+<td>51 samples/s (182 MB/s)</td>
+</tr>
+<tr>
+<td><code>naive_scan</code></td>
+<td>241 s <strong>per record</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Hardware: Intel Xeon E5-2650 at 2.00 GHz, 16 physical / 32 logical cores, 377.8 GiB of RAM, ext4
+on a <strong>rotating disk</strong>. These are therefore a floor; an SSD- or NVMe-backed machine will do better.
+The three-order-of-magnitude gap between the indexed path and <code>naive_scan</code> is what the index buys.</p>
 <h2 id="what-it-costs-to-use-a-build">What it costs to <em>use</em> a build<a class="headerlink" href="#what-it-costs-to-use-a-build" title="Permanent link">&para;</a></h2>
 <p>Everything above measures the build. Users who install a release instead need a
 different number, and quoting the build's peak RAM at them overstates the
