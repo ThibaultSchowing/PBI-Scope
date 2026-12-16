@@ -10,4 +10,3 @@ Trust the code over these docs; fix them opportunistically.
 - Env var naming: AGENTS.md lists `DATA_PATH` (used by the `pbi` package) while the
   Snakefile uses `PBI_DATA_DIR`; both are valid, for different components.
 - `setup.py` `url` points to `ThibaultSchowing/PBI`, not `PBI-Scope`.
-- README schema image `docs/img/PBI_Schema_Note.png` is deleted in the working tree (uncommitted).

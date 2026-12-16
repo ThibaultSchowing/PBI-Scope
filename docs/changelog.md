@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+### Changed
+
+- **A new README figure.** The old one was a four-stage flow diagram of sources, pipeline, data lake and interfaces, which describes any ingestion pipeline and so never said what PBI-Scope is for. PhageScope already holds the phage records; what this project adds is the **pair** — it turns the free-text host name on a phage record into an assembled genome, keeps the evidence for that assignment, and lets you put your own tested strains beside the public data. The new figure says that, with the measured numbers in it, and the vendor logos gone. It is generated rather than drawn: `scripts/figures/make_repo_figure.py` writes `docs/img/pbi-scope-how-it-works.svg` from the shared vocabulary in `scripts/figures/figkit.py`, so it can be regenerated after a rebuild instead of going quietly stale. ⚠️ `docs/img/PBI_Schema_Note.png` is removed; any page that embedded that raw URL (an archived README copy, for instance) will show a broken image.
+
+### Documentation
+
+- **Which host-resolution route carries the work.** The three routes and their confidences were documented; how much of the data each one carries was not. Of 1,356,533 candidate rows, 1,252,353 (92.3%) resolve, and among those: an accession already in the host field 0.6%, species name to NCBI taxon to assembly 77.0%, and the looser token match at confidence 0.30 **22.4%** — so a fifth of all resolved links come from the weakest parsing route. With the assembly levels chosen, in [Host Resolution](database/host-resolution.md).
+
+- **How much of the host evidence is predicted.** 64.2% of the 1,252,358 associations are `predicted` and 35.8% `source_provided_unspecified`, which is the first thing to know before training on them. Beside the evidence categories, in the same page.
+
+- **Measured retrieval throughput** for the indexed, streaming and unindexed paths, with the hardware they were measured on, in [Benchmarking](developer/benchmarking.md#retrieval-scenarios).
+
 ## [0.8.1] - 2026-12-15
 
 ### Added

@@ -14,7 +14,7 @@
 
 > A proof-of-concept dockerized bioinformatics pipeline that makes phage genomic data from [PhageScope](https://phagescope.deepomics.org/database) and their hosts available in an efficient, structured format for training neural networks and AI models for phage-host interaction prediction.
 
-![PBI-Scope schema](https://raw.githubusercontent.com/ThibaultSchowing/PBI-Scope/main/docs/img/PBI_Schema_Note.png)
+![How PBI-Scope works: every phage genome is paired with the genome of the bacterium it infects. Public phage records from PhageScope, host reference genomes from NCBI RefSeq and your own locally mounted data are resolved into 1,252,353 phage-host links, read through SQL, the pbi Python package or the REST API.](https://raw.githubusercontent.com/ThibaultSchowing/PBI-Scope/main/docs/img/pbi-scope-how-it-works.png)
 
 **Install - Wait - Work** The pipeline takes care of everything within Docker !
 
