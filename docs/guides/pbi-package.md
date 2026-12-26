@@ -136,6 +136,14 @@ large_virulent = retriever.get_phage_metadata(
 )
 ```
 
+!!! info "`limit` returns the same rows every run"
+
+    Since 0.9.0 each query orders its rows by the columns that identify them, so `limit=1000` is a
+    reproducible subset rather than whichever thousand the database happened to return. Write your
+    own `ORDER BY …` in the filter string when you want a particular order — `"Length > 100000 ORDER
+    BY Length DESC"` — and it takes precedence. **Before 0.9.0 there was no order at all**, and the
+    same `limit` really did return different records between runs.
+
 **Available Metadata Fields:**
 - `Phage_ID` - Identifier — unique only together with `Source_DB`
 - `Source_DB` - Source database (`RefSeq`, `Genbank`, `PhagesDB`, `IMGVR`, `MetaVR`, …)

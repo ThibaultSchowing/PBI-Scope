@@ -41,6 +41,7 @@ from .query_utils import (
     association_phage_join,
     compose_result_clause,
     parse_where_clause,
+    PAIR_ROW_ORDER,
 )
 from .sequence_ops import SequenceOpsMixin
 
@@ -921,7 +922,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        query += compose_result_clause(limit_offset, limit)
+        query += compose_result_clause(limit_offset, limit, default_order=PAIR_ROW_ORDER)
 
         logging.info(f"🔍 Querying phage-host pairs...")
         result = self.conn.execute(query).fetchdf()
@@ -1272,7 +1273,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        query += compose_result_clause(limit_offset)
+        query += compose_result_clause(limit_offset, default_order=PAIR_ROW_ORDER)
 
         logging.info(f"🔍 Starting batch iteration with batch_size={batch_size}")
 

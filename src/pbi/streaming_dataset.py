@@ -43,6 +43,7 @@ from .query_utils import (
     compose_result_clause,
     host_evidence_condition,
     require_host_provenance,
+    PAIR_ROW_ORDER,
 )
 
 #: Host contig modes the datasets accept, as ``assemble_genome`` defines them.
@@ -477,7 +478,7 @@ class PhageHostStreamingDataset(IterableDataset):
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        query += compose_result_clause(limit_offset)
+        query += compose_result_clause(limit_offset, default_order=PAIR_ROW_ORDER)
 
         # Execute query and fetch in batches
         cursor = self.conn.execute(query)
@@ -805,7 +806,7 @@ class PhageHostIndexedDataset(Dataset):
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        query += compose_result_clause(limit_offset)
+        query += compose_result_clause(limit_offset, default_order=PAIR_ROW_ORDER)
 
         result = conn.execute(query).fetchdf()
         

@@ -14,6 +14,23 @@ from __future__ import annotations
 import re
 from typing import Optional, Tuple, Sequence
 
+# Deterministic row orders, keyed on what actually identifies a row.
+#
+# SQL guarantees no row order without ORDER BY, and DuckDB genuinely varies it
+# between connections: the same ``LIMIT 4`` over the pair query returned three
+# *different sets of phages* in three runs, not merely the same four reordered.
+# So an unordered ``limit=N`` is an arbitrary subset, which makes any
+# reproducible-subset claim false and left the notebooks sampling different
+# records on every execution.
+#
+# These name projected output columns rather than table-qualified ones, because
+# ``SELECT DISTINCT`` can only be ordered by its own select list. Keep them in
+# step with the projections they are passed alongside.
+PAIR_ROW_ORDER = "Phage_ID, Host_ID, Phage_Source"
+PHAGE_ROW_ORDER = "Phage_ID, Source_DB"
+HOST_ROW_ORDER = "Host_ID"
+PROTEIN_ROW_ORDER = "Protein_ID, Source_DB, Phage_ID"
+
 
 def parse_where_clause(where_clause: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
     """
@@ -85,14 +102,22 @@ def split_trailing_clause(trailing: Optional[str]) -> Tuple[Optional[str], Optio
     return clause[:limit_pos].strip() or None, clause[limit_pos:].strip() or None
 
 
-def compose_result_clause(trailing: Optional[str], limit: Optional[int] = None) -> str:
+def compose_result_clause(
+    trailing: Optional[str],
+    limit: Optional[int] = None,
+    default_order: Optional[str] = None,
+) -> str:
     """
     Build the ``ORDER BY``/``LIMIT`` suffix of a query, ready to append.
 
     An explicit ``limit`` argument overrides a ``LIMIT`` written in the clause,
-    which is the behaviour the retrieval methods have always had; any
-    ``ORDER BY`` in the clause is kept either way, so a caller can ask for a
-    reproducible subset with ``"... ORDER BY pha.Phage_ID"`` and ``limit=8``.
+    which is the behaviour the retrieval methods have always had; an
+    ``ORDER BY`` in the clause always wins, so a caller who asks for a
+    particular order still gets it.
+
+    ``default_order`` supplies an ``ORDER BY`` when the caller gave none — e.g.
+    :data:`PAIR_ROW_ORDER`. Without it the row order, and therefore *which* rows
+    a ``LIMIT`` returns, varies between runs; see the note on those constants.
 
     Returns the suffix with a leading space, or ``""`` when there is nothing to
     append.
@@ -102,6 +127,8 @@ def compose_result_clause(trailing: Optional[str], limit: Optional[int] = None) 
     parts = []
     if order_by:
         parts.append(order_by)
+    elif default_order:
+        parts.append(f"ORDER BY {default_order}")
     if limit:
         parts.append(f"LIMIT {int(limit)}")
         # The explicit limit replaces the clause's LIMIT, not its OFFSET: the REST
