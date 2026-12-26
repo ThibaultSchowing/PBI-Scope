@@ -2114,7 +2114,13 @@
 <p><strong>Measured retrieval throughput</strong> for the indexed, streaming and unindexed paths, with the hardware they were measured on, in <a href="../developer/benchmarking/#retrieval-scenarios">Benchmarking</a>.</p>
 </li>
 <li>
-<p><strong>One command to bring the services up.</strong> The README's quick start built and started <code>analysis</code> and <code>api</code> as two steps; <code>docker compose up -d --build analysis api</code> does both, and is the only command needed on every later start. Added beside it: how to check a build already exists before running the pipeline, and a warning that a bare <code>docker compose up -d</code> also starts <code>pipeline</code> — whose default command is the full Snakemake run and which carries <code>restart: unless-stopped</code>, so it would launch the 12–18 hour build and restart it on every exit.</p>
+<p><strong>One command to bring the services up.</strong> The README's quick start built and started <code>analysis</code> and <code>api</code> as two steps; <code>docker compose up -d --build analysis api</code> does both, and is the only command needed on every later start. Added beside it: how to check a build already exists before running the pipeline, and a warning that a bare <code>docker compose up -d</code> also starts <code>pipeline</code> — whose default command is the full Snakemake run and which carries <code>restart: unless-stopped</code>, so on an empty volume it launches the 12–18 hour build and restarts it on every exit, and on a complete one it loops doing nothing.</p>
+</li>
+<li>
+<p><strong>What re-running the pipeline actually costs.</strong> The README now states it plainly — rules whose outputs are up to date are skipped, existing host genomes are validated and reused rather than re-fetched, and host names go back to NCBI only once the resolution cache passes its 120-day TTL — and links to <a href="../database/host-resolution/#caching-and-ttl">Caching and TTL</a>, where the <code>skip_existing</code> check is now traced to both of the places it runs.</p>
+</li>
+<li>
+<p>⚠️ <strong>Timestamps are the only re-run trigger under Docker.</strong> Snakemake keeps its provenance metadata in <code>.snakemake/</code>, which lives at <code>/app/workflow/.snakemake</code> inside the image rather than on a mounted volume, so every <code>docker compose run --rm pipeline</code> starts with it empty and reports <code>450 jobs have missing provenance/metadata</code>. Re-run decisions therefore fall back to file timestamps alone, which means <strong>a code, parameter or config change does not trigger a re-run</strong> — force it with <code>--forcerun &lt;rule&gt;</code> or delete the outputs. Documented in <a href="../database/host-resolution/#caching-and-ttl">Caching and TTL</a>.</p>
 </li>
 </ul>
 <h2 id="081-2026-12-15">[0.8.1] - 2026-12-15<a class="headerlink" href="#081-2026-12-15" title="Permanent link">&para;</a></h2>
