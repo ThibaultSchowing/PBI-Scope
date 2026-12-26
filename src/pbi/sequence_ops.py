@@ -146,8 +146,15 @@ class SequenceOpsMixin:
         logging.info(f"✅ Retrieved {len(df):,} sequences")
         return df
 
-    def _fetch_host_sequences(self, host_ids: list) -> pd.DataFrame:
-        """Fetch host sequences for given Host IDs."""
+    def _fetch_host_sequences(self, host_ids: list, contig_mode: str = "concat") -> pd.DataFrame:
+        """Fetch host sequences for given Host IDs.
+
+        ``contig_mode`` defaults to ``"concat"``, matching the phage-host pair
+        methods and the REST API. It used to take ``get_host_sequence``'s own
+        ``"first"`` default, so a bulk host query silently returned the longest
+        contig of a draft assembly rather than its genome — and warned once per
+        host while doing it.
+        """
         if not host_ids:
             logging.warning("No Host IDs provided")
             return pd.DataFrame(columns=['Host_ID', 'Species_Name', 'Sequence', 'Length', 'GC_Content'])
@@ -159,7 +166,7 @@ class SequenceOpsMixin:
 
         for host_id in host_ids:
             try:
-                seq = self.get_host_sequence(host_id)
+                seq = self.get_host_sequence(host_id, contig_mode=contig_mode)
                 sequences.append({
                     'Host_ID': host_id,
                     'Species_Name': '',
@@ -209,7 +216,7 @@ class SequenceOpsMixin:
         self,
         seq_id: str,
         seq_type: str,
-        host_contig_mode: str = "first",
+        host_contig_mode: str = "concat",
     ) -> str:
         """Helper method for safe sequence retrieval with error handling."""
         try:

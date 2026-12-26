@@ -478,11 +478,18 @@ class APIClient:
         self,
         where_clause: Optional[str] = None,
         batch_size: int = 1000,
-        host_contig_mode: str = "first",
+        host_contig_mode: str = "concat",
         phage_contig_mode: str = "first",
         host_evidence: Optional[Sequence[str]] = None,
     ):
         """Yield batches of phage-host pairs, one API request per batch.
+
+        ``host_contig_mode`` defaults to ``"concat"``, matching
+        ``get_phage_host_pairs`` here, both methods on ``SequenceRetriever``, and
+        the ``/phage-host-pairs`` endpoint's own default. It used to be
+        ``"first"``, which overrode that endpoint default and returned the longest
+        contig of a draft assembly instead of its genome — so swapping
+        ``SequenceRetriever`` for ``APIClient`` silently changed the sequences.
 
         Pages through the result with a deterministic ``ORDER BY … LIMIT … OFFSET``,
         so memory stays at one batch and every pair is visited once. A batch can

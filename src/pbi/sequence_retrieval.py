@@ -799,8 +799,18 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
 
         return self._fetch_protein_sequences(protein_ids)
 
-    def get_host_sequences(self, query: str, limit: Optional[int] = None) -> pd.DataFrame:
-        """Get host sequences based on SQL query."""
+    def get_host_sequences(
+        self,
+        query: str,
+        limit: Optional[int] = None,
+        contig_mode: str = "concat",
+    ) -> pd.DataFrame:
+        """Get host sequences based on SQL query.
+
+        ``contig_mode="concat"`` (the default) returns the whole assembly, as the
+        phage-host pair methods and the REST API do. Pass ``"first"`` for the
+        longest contig only.
+        """
         if not self._has_host_data:
             raise ValueError(
                 "Host data not available. Please run the host genome download workflow first:\n"
@@ -823,7 +833,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         host_ids = result['Host_ID'].tolist()
         logging.info(f"📊 Retrieved {len(host_ids):,} Host IDs from query")
 
-        return self._fetch_host_sequences(host_ids)
+        return self._fetch_host_sequences(host_ids, contig_mode=contig_mode)
 
     def get_host_by_phage(self, phage_id: str) -> pd.DataFrame:
         """Get host genome(s) for a given phage."""
@@ -1187,7 +1197,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         self,
         where_clause: Optional[str] = None,
         batch_size: int = 1000,
-        host_contig_mode: str = "first",
+        host_contig_mode: str = "concat",
         phage_contig_mode: str = "first",
         host_evidence: Optional[Sequence[str]] = None,
     ):

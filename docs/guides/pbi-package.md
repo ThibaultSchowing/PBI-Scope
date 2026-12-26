@@ -326,12 +326,23 @@ The `get_host_sequence()` method also accepts an optional `contig_mode`
 parameter for inline use:
 
 ```python
-# Original behaviour (single string, first/largest contig)
+# Original behaviour (single string, longest contig only)
 seq = retriever.get_host_sequence("GCF_000005845")                      # contig_mode="first"
 
 # Concatenated full genome
 seq = retriever.get_host_sequence("GCF_000005845", contig_mode="concat")
 ```
+
+`get_host_sequence()` is the **only** retrieval call that defaults to `"first"`, because it is the
+low-level single-host lookup; it logs a warning the first time each multi-contig host is truncated
+that way. Every bulk and pair path defaults to the whole assembly:
+
+| Call | Default host mode |
+|---|---|
+| `get_host_sequence()` | `"first"` — warns when that is not the whole genome |
+| `get_host_sequences()`, `get_phage_host_pairs()`, `get_phage_host_pairs_iterator()`, `query_phage_host_pairs()` | `"concat"` |
+| `APIClient` equivalents and `GET /phage-host-pairs` | `"concat"` |
+| `PhageHostStreamingDataset`, `PhageHostIndexedDataset` | **first contig in file order; no option** — see [Machine-Learning Datasets](machine-learning.md) |
 
 **Contig ordering** (used by all genome methods):
 

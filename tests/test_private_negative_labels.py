@@ -285,6 +285,67 @@ class TestDraftAssemblyTruncationIsVisible:
         assert len(whole) == 1000
         assert not [r for r in caplog.records if "contig_mode" in r.getMessage()]
 
+    def test_bulk_host_retrieval_returns_the_whole_assembly(self, tmp_path, caplog):
+        """``get_host_sequences`` used to inherit ``get_host_sequence``'s own
+        ``"first"`` default, so a bulk query quietly returned the longest contig
+        of every draft assembly — and warned once per host while doing it."""
+        retriever = self._retriever(tmp_path, [100, 400, 500])
+        with caplog.at_level("WARNING"):
+            frame = retriever._fetch_host_sequences(["H9"])
+        assert frame.loc[0, "Length"] == 1000, "bulk retrieval must not truncate"
+        assert not [r for r in caplog.records if "contig_mode" in r.getMessage()]
+
+    def test_bulk_host_retrieval_can_still_ask_for_the_first_contig(self, tmp_path):
+        retriever = self._retriever(tmp_path, [100, 400, 500])
+        frame = retriever._fetch_host_sequences(["H9"], contig_mode="first")
+        assert frame.loc[0, "Length"] == 500
+
+
+class TestHostContigModeDefaultsAgree:
+    """Every path that returns a host genome must default to the same mode.
+
+    A user who swaps ``SequenceRetriever`` for ``APIClient``, or a pair query for
+    a bulk host query, must not silently get a different sequence for the same
+    host. ``APIClient.get_phage_host_pairs_iterator`` defaulted to ``"first"``
+    and so overrode the endpoint's own ``"concat"`` default.
+    """
+
+    @staticmethod
+    def _default(func, name):
+        import inspect
+
+        return inspect.signature(func).parameters[name].default
+
+    def test_every_pair_method_defaults_to_concat(self):
+        from pbi.api_client import APIClient
+        from pbi.sequence_retrieval import SequenceRetriever
+
+        for func in (
+            SequenceRetriever.get_phage_host_pairs,
+            SequenceRetriever.get_phage_host_pairs_iterator,
+            APIClient.get_phage_host_pairs,
+            APIClient.get_phage_host_pairs_iterator,
+        ):
+            assert self._default(func, "host_contig_mode") == "concat", (
+                f"{func.__qualname__} must default to the whole assembly"
+            )
+
+    def test_bulk_host_query_defaults_to_concat(self):
+        from pbi.sequence_ops import SequenceOpsMixin
+        from pbi.sequence_retrieval import SequenceRetriever
+
+        assert self._default(SequenceRetriever.get_host_sequences, "contig_mode") == "concat"
+        assert self._default(SequenceOpsMixin._fetch_host_sequences, "contig_mode") == "concat"
+        assert self._default(SequenceOpsMixin._get_sequence_safe, "host_contig_mode") == "concat"
+
+    def test_single_host_lookup_still_defaults_to_first(self):
+        """Deliberately unchanged: ``get_host_sequence`` is the low-level call
+        the notebooks use to *demonstrate* truncation, and it warns when it
+        truncates. The bulk and pair paths are the ones that must be whole."""
+        from pbi.sequence_retrieval import SequenceRetriever
+
+        assert self._default(SequenceRetriever.get_host_sequence, "contig_mode") == "first"
+
 
 class TestPrivateSequencesAreMeasured:
     """Without Length and GC_content, private rows are invisible to the

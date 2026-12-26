@@ -163,12 +163,23 @@ loader = DataLoader(test_ds, batch_size=32, shuffle=True)
   accumulate. Notebook 03 section 6 has a 3-mer profile transform you can copy.
 - **Missing sequences are skipped with a warning, not an error.** Pass `missing_hosts_csv` and read
   it after an epoch rather than trusting the sample count.
-- `get_phage_host_pairs` returns the whole host genome by default (`host_contig_mode="concat"`);
-  **the streaming dataset and the iterator return the longest contig only** unless you ask for
-  `"concat"`. That is the whole genome for a complete assembly, which most public host genomes are —
-  but on a draft assembly it is a fraction of one: over the 200 draft assemblies of an external
-  laboratory dataset the longest contig was a median 10.6% of the genome. A warning is now logged
-  the first time each multi-contig host is truncated this way.
+- **Host genomes come back whole on every query path.** `get_phage_host_pairs`,
+  `get_phage_host_pairs_iterator`, `query_phage_host_pairs` and `get_host_sequences` all default to
+  `host_contig_mode="concat"`, as does the `/phage-host-pairs` endpoint. Only `get_host_sequence()`,
+  the single-host call, still defaults to `"first"`, and it warns once per host when that returns
+  less than the whole assembly.
+
+    !!! warning "The streaming datasets are the exception, and they take no contig mode"
+
+        `PhageHostStreamingDataset` and `PhageHostIndexedDataset` return
+        **the first contig in file order** — not the longest, and not the assembly — and they accept
+        no `contig_mode` argument and emit no warning
+        (`streaming_dataset.py:366` and `:973`). That is the whole genome for a complete assembly,
+        which most public host genomes are, but on a draft assembly it is a fraction of one: over the
+        200 draft assemblies of an external laboratory dataset the longest contig was a median 10.6%
+        of the genome, and the first contig can be smaller still. **If your hosts include Scaffold or
+        Contig assemblies (106,742 of the 1,252,358 links) or private draft assemblies, build the
+        batch from `get_phage_host_pairs_iterator` instead**, which honours `host_contig_mode`.
 
 Columns returned with each pair: `Phage_ID`, `Host_ID`, `Phage_Source`, `Phage_Source_Type`,
 `Phage_Length`, `Phage_GC`, `Phage_Taxonomy`, `Phage_Completeness`, `Phage_Lifestyle`,
