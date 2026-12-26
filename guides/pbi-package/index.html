@@ -2338,12 +2338,41 @@ only the <strong>first</strong> contig for backward compatibility.</p>
 </code></pre></div>
 <p>The <code>get_host_sequence()</code> method also accepts an optional <code>contig_mode</code>
 parameter for inline use:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="c1"># Original behaviour (single string, first/largest contig)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="c1"># Original behaviour (single string, longest contig only)</span>
 <a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="n">seq</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_host_sequence</span><span class="p">(</span><span class="s2">"GCF_000005845"</span><span class="p">)</span>                      <span class="c1"># contig_mode="first"</span>
 <a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>
 <a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="c1"># Concatenated full genome</span>
 <a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="n">seq</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_host_sequence</span><span class="p">(</span><span class="s2">"GCF_000005845"</span><span class="p">,</span> <span class="n">contig_mode</span><span class="o">=</span><span class="s2">"concat"</span><span class="p">)</span>
 </code></pre></div>
+<p><code>get_host_sequence()</code> is the <strong>only</strong> retrieval call that defaults to <code>"first"</code>, because it is the
+low-level single-host lookup; it logs a warning the first time each multi-contig host is truncated
+that way. Every bulk and pair path defaults to the whole assembly:</p>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Default host mode</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>get_host_sequence()</code></td>
+<td><code>"first"</code> — warns when that is not the whole genome</td>
+</tr>
+<tr>
+<td><code>get_host_sequences()</code>, <code>get_phage_host_pairs()</code>, <code>get_phage_host_pairs_iterator()</code>, <code>query_phage_host_pairs()</code></td>
+<td><code>"concat"</code></td>
+</tr>
+<tr>
+<td><code>APIClient</code> equivalents and <code>GET /phage-host-pairs</code></td>
+<td><code>"concat"</code></td>
+</tr>
+<tr>
+<td><code>PhageHostStreamingDataset</code>, <code>PhageHostIndexedDataset</code></td>
+<td><strong>first contig in file order; no option</strong> — see <a href="../machine-learning/">Machine-Learning Datasets</a></td>
+</tr>
+</tbody>
+</table>
 <p><strong>Contig ordering</strong> (used by all genome methods):</p>
 <table>
 <thead>

@@ -1342,6 +1342,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#changed" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1403,7 +1414,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed" class="md-nav__link">
+  <a href="#fixed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1442,7 +1453,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_1" class="md-nav__link">
+  <a href="#fixed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1732,6 +1743,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#fixed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#changed" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1793,7 +1815,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed" class="md-nav__link">
+  <a href="#fixed_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -1832,7 +1854,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#fixed_1" class="md-nav__link">
+  <a href="#fixed_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Fixed
@@ -2098,6 +2120,15 @@
 <h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
 <p>All notable changes to this project are documented here.</p>
 <h2 id="unreleased">[Unreleased]<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
+<ul>
+<li>
+<p><strong>Bulk and streaming host retrieval silently returned part of a draft assembly.</strong> Four methods took <code>get_host_sequence</code>'s own <code>contig_mode="first"</code> default instead of the <code>"concat"</code> that <code>get_phage_host_pairs</code> and the REST API already used, so the same host came back whole from one call and truncated from another: <code>SequenceRetriever.get_host_sequences</code>, <code>SequenceOpsMixin._fetch_host_sequences</code>, <code>SequenceRetriever.get_phage_host_pairs_iterator</code> and <code>APIClient.get_phage_host_pairs_iterator</code> — the last of which actively overrode the <code>/phage-host-pairs</code> endpoint's correct default, so swapping <code>SequenceRetriever</code> for <code>APIClient</code> changed the sequences. All four now default to <code>"concat"</code>. <code>get_host_sequence</code> itself is deliberately unchanged: it is the low-level single-host call, and it warns when it truncates. <code>tests/test_private_negative_labels.py</code> asserts the defaults agree, which is how the fourth one was found. Visible effect in notebook 02: truncation warnings fall from 27 to 1, and the one that remains is the cell that demonstrates truncation on purpose.</p>
+</li>
+<li>
+<p>⚠️ <strong>Not fixed, and now documented as such:</strong> <code>PhageHostStreamingDataset</code> and <code>PhageHostIndexedDataset</code> return the <strong>first contig in file order</strong> — not the longest, not the assembly — accept no <code>contig_mode</code>, and emit no warning (<code>streaming_dataset.py:366</code>, <code>:973</code>). The ML guide previously said they returned the longest contig "unless you ask for <code>concat</code>", which promised an option that does not exist. Affects Scaffold and Contig assemblies (106,742 of 1,252,358 links) and private draft assemblies. Changing it would alter what every existing training run yields, so it is left as a decision rather than made quietly.</p>
+</li>
+</ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>A new README figure.</strong> The old one was a four-stage flow diagram of sources, pipeline, data lake and interfaces, which describes any ingestion pipeline and so never said what PBI-Scope is for. PhageScope already holds the phage records; what this project adds is the <strong>pair</strong> — it turns the free-text host name on a phage record into an assembled genome, keeps the evidence for that assignment, and lets you put your own tested strains beside the public data. The new figure says that, with the measured numbers in it, and the vendor logos gone. It is generated rather than drawn: <code>scripts/figures/make_repo_figure.py</code> writes <code>docs/img/pbi-scope-how-it-works.svg</code> from the shared vocabulary in <code>scripts/figures/figkit.py</code>, so it can be regenerated after a rebuild instead of going quietly stale. ⚠️ <code>docs/img/PBI_Schema_Note.png</code> is removed; any page that embedded that raw URL (an archived README copy, for instance) will show a broken image.</li>
@@ -2118,6 +2149,12 @@
 </li>
 <li>
 <p><strong>What re-running the pipeline actually costs.</strong> The README now states it plainly — rules whose outputs are up to date are skipped, existing host genomes are validated and reused rather than re-fetched, and host names go back to NCBI only once the resolution cache passes its 120-day TTL — and links to <a href="../database/host-resolution/#caching-and-ttl">Caching and TTL</a>, where the <code>skip_existing</code> check is now traced to both of the places it runs.</p>
+</li>
+<li>
+<p><strong>Notebook 02 was committed with a failing check, and three stale claims.</strong> Its private-data section still said ingestion computes no sequence statistics, so <code>Length</code> and <code>GC_content</code> were <code>NULL</code> on every private row — untrue since they were measured at ingestion, and the check asserting it had been failing (16 / 17) in an uncommitted re-execution. The check is inverted: it now verifies the stored values <em>agree with the sequences on disk</em>, and the notebook is <strong>17 / 17</strong> again. Also corrected: the protein-index wait, which said "a few minutes" against a measured <strong>17 minutes and 43 GB</strong>; the <code>Protein_ID</code> collision passage, which described the fix without saying it has not been done; and the closing takeaway, which gave <code>get_host_sequence</code>'s truncating default as though it applied to every path.</p>
+</li>
+<li>
+<p><strong>Which host contig mode each call uses</strong>, as a table in <a href="../guides/pbi-package/">PBI Package</a> and a warning in <a href="../guides/machine-learning/">Machine-Learning Datasets</a>.</p>
 </li>
 <li>
 <p>⚠️ <strong>Timestamps are the only re-run trigger under Docker.</strong> Snakemake keeps its provenance metadata in <code>.snakemake/</code>, which lives at <code>/app/workflow/.snakemake</code> inside the image rather than on a mounted volume, so every <code>docker compose run --rm pipeline</code> starts with it empty and reports <code>450 jobs have missing provenance/metadata</code>. Re-run decisions therefore fall back to file timestamps alone, which means <strong>a code, parameter or config change does not trigger a re-run</strong> — force it with <code>--forcerun &lt;rule&gt;</code> or delete the outputs. Documented in <a href="../database/host-resolution/#caching-and-ttl">Caching and TTL</a>.</p>
@@ -2148,7 +2185,7 @@
 <p><strong><code>docs/future-steps.md</code> no longer promises months.</strong> Its "Timeline and Priorities" section still listed basic CI/CD setup as short-term work long after continuous integration was running on every pull request. It is now ordered by what each item costs a user, with no dates to go stale.</p>
 </li>
 </ul>
-<h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
+<h3 id="fixed_1">Fixed<a class="headerlink" href="#fixed_1" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Every dependency now carries an upper bound.</strong> <code>setup.py</code> declared <code>duckdb&gt;=0.9.0</code> with nothing above it, so a fresh <code>pip install -e .</code> resolved to DuckDB 2.x, whose wheels require the AVX2 instruction set: on a CPU that has only AVX, <code>import duckdb</code> aborts with <code>SIGILL</code> before a single test runs, and the failure reads as a broken installation rather than a resolver picking a release the project was never tested against. The conda environments under <code>workflow/envs/</code> were equally open-ended, so a fresh <code>docker compose build</code> would have pulled DuckDB 2.x into the containers too, together with a storage-format change nobody had tested. DuckDB is now capped below 2.0.0 everywhere — 1.5.x is what every released database was written with — and <code>pandas</code>, <code>numpy</code>, <code>pyfaidx</code>, <code>biopython</code>, <code>pyyaml</code>, <code>aiohttp</code>, <code>aiofiles</code>, <code>requests</code>, <code>scikit-learn</code> and <code>ydata-profiling</code> are capped at their next major release in <code>setup.py</code>, <code>api/requirements.txt</code> and all six environment files. <code>tests/test_dependency_bounds.py</code> fails if any of them loses its bound.</li>
 </ul>
@@ -2177,7 +2214,7 @@
 <p><strong><code>database_build_provenance</code> table.</strong> <code>pipeline_run_provenance</code> records the last <em>full</em> run, so a database-only rebuild by newer code still carried the old run's commit and the database could not be tied to the code that wrote it. <code>create_duckdb</code> now stamps a one-row <code>database_build_provenance</code> table (build timestamp, <code>pbi_version</code>, <code>git_commit</code>, the parent run's timestamp, host-provenance profile/snapshot/checksum, DuckDB and Python versions); the validation report shows it and flags a partial rebuild.</p>
 </li>
 </ul>
-<h3 id="fixed_1">Fixed<a class="headerlink" href="#fixed_1" title="Permanent link">&para;</a></h3>
+<h3 id="fixed_2">Fixed<a class="headerlink" href="#fixed_2" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>A private pair labelled as a tested non-interaction was served as an interaction.</strong> <code>private_phage_host_associations</code> was built from <em>every</em> <code>private_interactions</code> row, whatever its <code>interaction</code> label, so a pair a user had labelled <code>no_infection</code> appeared among the positives of <code>get_phage_host_pairs</code> and — because the negative generators exclude anything the database records as an interaction — could not be drawn as a negative either. On an external laboratory dataset of 10,006 tested pairs that turned 9,673 verified non-infections into positives. Labels that deny an interaction (<code>no_infection</code>, <code>no_interaction</code>, <code>non_host</code>, <code>not_host</code>, <code>no_lysis</code>, <code>no_plaque</code>, <code>no_growth</code>, <code>negative</code>, <code>resistant</code>, <code>not_infective</code>, <code>not_susceptible</code>, <code>no</code>, <code>false</code>, <code>0</code>; case and separators ignored — <code>pbi.private_data.NON_INTERACTION_LABELS</code>) are now kept out of the <code>phage_host_associations</code> view, while the row itself is still recorded and carries <code>asserts_interaction = false</code>. A pair tested more than once counts as an interaction if any of its rows asserts one; any other label, including an empty one, still asserts an interaction, so existing datasets keep their meaning, and a database ingested before the flag existed behaves as before.</li>
 <li><strong><code>host_contig_mode="first"</code> silently returned a fraction of a draft assembly.</strong> It yields the longest contig, which is the whole genome for a complete assembly — nearly all public host genomes — and so went unnoticed; on the 200 draft assemblies of an external laboratory dataset the longest contig is a median 10.6% of the genome, and the streaming dataset defaults to this mode. The truncation is now logged once per host, with the contig count and the percentage.</li>
