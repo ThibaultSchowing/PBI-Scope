@@ -16,7 +16,11 @@ All notable changes to this project are documented here.
 
 - **Measured retrieval throughput** for the indexed, streaming and unindexed paths, with the hardware they were measured on, in [Benchmarking](developer/benchmarking.md#retrieval-scenarios).
 
-- **One command to bring the services up.** The README's quick start built and started `analysis` and `api` as two steps; `docker compose up -d --build analysis api` does both, and is the only command needed on every later start. Added beside it: how to check a build already exists before running the pipeline, and a warning that a bare `docker compose up -d` also starts `pipeline` — whose default command is the full Snakemake run and which carries `restart: unless-stopped`, so it would launch the 12–18 hour build and restart it on every exit.
+- **One command to bring the services up.** The README's quick start built and started `analysis` and `api` as two steps; `docker compose up -d --build analysis api` does both, and is the only command needed on every later start. Added beside it: how to check a build already exists before running the pipeline, and a warning that a bare `docker compose up -d` also starts `pipeline` — whose default command is the full Snakemake run and which carries `restart: unless-stopped`, so on an empty volume it launches the 12–18 hour build and restarts it on every exit, and on a complete one it loops doing nothing.
+
+- **What re-running the pipeline actually costs.** The README now states it plainly — rules whose outputs are up to date are skipped, existing host genomes are validated and reused rather than re-fetched, and host names go back to NCBI only once the resolution cache passes its 120-day TTL — and links to [Caching and TTL](database/host-resolution.md#caching-and-ttl), where the `skip_existing` check is now traced to both of the places it runs.
+
+- ⚠️ **Timestamps are the only re-run trigger under Docker.** Snakemake keeps its provenance metadata in `.snakemake/`, which lives at `/app/workflow/.snakemake` inside the image rather than on a mounted volume, so every `docker compose run --rm pipeline` starts with it empty and reports `450 jobs have missing provenance/metadata`. Re-run decisions therefore fall back to file timestamps alone, which means **a code, parameter or config change does not trigger a re-run** — force it with `--forcerun <rule>` or delete the outputs. Documented in [Caching and TTL](database/host-resolution.md#caching-and-ttl).
 
 ## [0.8.1] - 2026-12-15
 

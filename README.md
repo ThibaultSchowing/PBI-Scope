@@ -80,9 +80,16 @@ docker compose run --rm --no-deps --entrypoint sh analysis -c 'ls -lh /data/proc
 
 > [!CAUTION]
 > **Name the services.** A bare `docker compose up -d` also starts `pipeline`, whose default command
-> is the full Snakemake run and which carries `restart: unless-stopped` — so it would launch the
-> 12–18 hour build and restart it on every exit, hammering NCBI and PhageScope in a loop. Likewise
+> is the full Snakemake run and which carries `restart: unless-stopped`. On an empty or partly built
+> volume that launches the 12–18 hour build and restarts it on every exit; on a complete one it
+> finds nothing to do, exits, and loops doing nothing. Neither is what you want. Likewise
 > `docker compose stop analysis` rather than `docker compose down`, which stops the API too.
+
+Re-running the pipeline over an existing build is safe and cheap: Snakemake skips every rule whose
+outputs are present and up to date, already-downloaded host genomes are validated and reused rather
+than re-fetched, and host names are re-resolved against NCBI only when the resolution cache has
+passed its 120-day TTL. See
+[Caching and TTL](https://thibaultschowing.github.io/PBI-Scope/database/host-resolution/#caching-and-ttl).
 
 On a remote server, forward the ports, then open `http://localhost:8888` for Jupyter and
 `http://localhost:8000/docs` for the API:

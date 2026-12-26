@@ -134,7 +134,35 @@ than the input phage CSV.
 Within a single run, `skip_existing_downloads: true` (default in
 `workflow/config/config.yaml`) prevents re-downloading individual genome files
 that were already successfully retrieved (validated via size + `>ACGT` peek in
-`download_host_genomes_robust.py:_validate_file`).
+`download_host_genomes_robust.py:_validate_file`). The check runs twice: once
+before the FTP fetch (`:826`) and again before decompressing to `.fna` (`:1058`),
+so a genome already on disk costs no network traffic at all.
+
+Over a complete build the effect is that re-running the pipeline does nothing:
+
+```console
+$ docker compose run --rm pipeline snakemake ... --dry-run
+Nothing to be done (all requested files are present and up to date).
+```
+
+!!! warning "Timestamps are the only re-run trigger in Docker"
+
+    Snakemake keeps its provenance metadata in `.snakemake/`, which lives at
+    `/app/workflow/.snakemake` **inside the image** — not on a mounted volume. Every
+    `docker compose run --rm pipeline` therefore starts with that directory empty, and
+    Snakemake reports:
+
+    ```
+    450 jobs have missing provenance/metadata so that it in part cannot be used to trigger re-runs.
+    ```
+
+    Decisions fall back to **file timestamps alone**. Two consequences, and the second
+    is the one that bites:
+
+    - a code, parameter or config change does **not** trigger a re-run — the outputs
+      still look up to date;
+    - so after changing a rule's logic, force it explicitly with
+      `--forcerun <rule>` (or delete the outputs); do not assume the pipeline noticed.
 
 ### Token resolution cache (4-month TTL)
 
