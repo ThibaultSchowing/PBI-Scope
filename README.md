@@ -15,8 +15,10 @@ provenance-tracked resource for phage–bacteria interaction research.
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 > [!IMPORTANT]
-> **v0.8.1 is out.** Connecting no longer costs 43 GB of RAM, the REST API serves private sequences,
-> a run's logs survive a rebuild, and every dependency carries an upper bound. **No rebuild needed.**
+> **v0.8.2 is out.** Every bulk and paired query now returns the whole host assembly, where four of
+> them quietly returned one contig of a draft genome. **No rebuild needed**, but if you train on
+> Scaffold or Contig hosts, your sequences change — see the
+> [changelog](https://thibaultschowing.github.io/PBI-Scope/changelog/).
 > [Release notes](https://github.com/ThibaultSchowing/PBI-Scope/releases/latest) ·
 > [Changelog](https://thibaultschowing.github.io/PBI-Scope/changelog/)
 
