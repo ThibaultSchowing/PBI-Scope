@@ -2157,6 +2157,9 @@
 <p><strong>Which host contig mode each call uses</strong>, as a table in <a href="../guides/pbi-package/">PBI Package</a> and a warning in <a href="../guides/machine-learning/">Machine-Learning Datasets</a>.</p>
 </li>
 <li>
+<p><strong>Notebooks 05–09 re-executed</strong> against the 8 December build on 0.8.1, with their outputs committed: <strong>9 / 9, 16 / 16, 7 / 7, 18 / 18 and 12 / 12 checks</strong>, no failed cells. Notebook 06 gained two checks without its source changing — <code>database_build_provenance</code> did not exist when its previous outputs were produced, so the stamp checks were skipped then and now pass (<code>16f7215f…</code>, run <code>2026-12-02T17:12:33Z</code>). Notebooks 05 and 06 print <code>pbi 0.8.1</code> where they read 0.8.0. Notebook 05's claim that the protein index "takes minutes" is corrected to the measured 17 minutes and ~43 GB, with the note that nothing opens it on your behalf since 0.8.1.</p>
+</li>
+<li>
 <p>⚠️ <strong>Timestamps are the only re-run trigger under Docker.</strong> Snakemake keeps its provenance metadata in <code>.snakemake/</code>, which lives at <code>/app/workflow/.snakemake</code> inside the image rather than on a mounted volume, so every <code>docker compose run --rm pipeline</code> starts with it empty and reports <code>450 jobs have missing provenance/metadata</code>. Re-run decisions therefore fall back to file timestamps alone, which means <strong>a code, parameter or config change does not trigger a re-run</strong> — force it with <code>--forcerun &lt;rule&gt;</code> or delete the outputs. Documented in <a href="../database/host-resolution/#caching-and-ttl">Caching and TTL</a>.</p>
 </li>
 </ul>
