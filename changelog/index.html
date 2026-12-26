@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -51,7 +51,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -2112,6 +2112,9 @@
 </li>
 <li>
 <p><strong>Measured retrieval throughput</strong> for the indexed, streaming and unindexed paths, with the hardware they were measured on, in <a href="../developer/benchmarking/#retrieval-scenarios">Benchmarking</a>.</p>
+</li>
+<li>
+<p><strong>One command to bring the services up.</strong> The README's quick start built and started <code>analysis</code> and <code>api</code> as two steps; <code>docker compose up -d --build analysis api</code> does both, and is the only command needed on every later start. Added beside it: how to check a build already exists before running the pipeline, and a warning that a bare <code>docker compose up -d</code> also starts <code>pipeline</code> — whose default command is the full Snakemake run and which carries <code>restart: unless-stopped</code>, so it would launch the 12–18 hour build and restart it on every exit.</p>
 </li>
 </ul>
 <h2 id="081-2026-12-15">[0.8.1] - 2026-12-15<a class="headerlink" href="#081-2026-12-15" title="Permanent link">&para;</a></h2>
