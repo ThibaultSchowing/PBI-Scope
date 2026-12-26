@@ -67,10 +67,22 @@ tmux new -s pbi
 docker compose build pipeline
 docker compose run --rm pipeline   # ~4 h for the PhageScope data, ~12-18 h for host genomes
 
-# Then the two services that read it
-docker compose up -d --build analysis   # Jupyter Lab, published on host port 8886
-docker compose up -d --build api        # REST API on port 8000
+# Then the two services that read it — built and started in one command
+docker compose up -d --build analysis api   # Jupyter Lab on host port 8886, REST API on 8000
 ```
+
+That last line is the only one you need again afterwards: it rebuilds whatever changed and brings
+both services back up. To check a build already exists before running the pipeline at all:
+
+```bash
+docker compose run --rm --no-deps --entrypoint sh analysis -c 'ls -lh /data/processed/databases/'
+```
+
+> [!CAUTION]
+> **Name the services.** A bare `docker compose up -d` also starts `pipeline`, whose default command
+> is the full Snakemake run and which carries `restart: unless-stopped` — so it would launch the
+> 12–18 hour build and restart it on every exit, hammering NCBI and PhageScope in a loop. Likewise
+> `docker compose stop analysis` rather than `docker compose down`, which stops the API too.
 
 On a remote server, forward the ports, then open `http://localhost:8888` for Jupyter and
 `http://localhost:8000/docs` for the API:

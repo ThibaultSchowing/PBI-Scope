@@ -16,6 +16,8 @@ All notable changes to this project are documented here.
 
 - **Measured retrieval throughput** for the indexed, streaming and unindexed paths, with the hardware they were measured on, in [Benchmarking](developer/benchmarking.md#retrieval-scenarios).
 
+- **One command to bring the services up.** The README's quick start built and started `analysis` and `api` as two steps; `docker compose up -d --build analysis api` does both, and is the only command needed on every later start. Added beside it: how to check a build already exists before running the pipeline, and a warning that a bare `docker compose up -d` also starts `pipeline` — whose default command is the full Snakemake run and which carries `restart: unless-stopped`, so it would launch the 12–18 hour build and restart it on every exit.
+
 ## [0.8.1] - 2026-12-15
 
 ### Added
