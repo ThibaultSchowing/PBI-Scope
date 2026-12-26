@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+### Fixed
+
+- **The streaming datasets now return the whole host genome.** This supersedes the "deliberately not fixed" entry under 0.8.2 below, which was the wrong call: `PhageHostStreamingDataset` and `PhageHostIndexedDataset` are the package's recommended path for model training, so having them yield **the first contig in file order** — not the longest, not the assembly, with no parameter to change it and no warning — meant the default training path silently trained on partial genomes. Both classes now read host genomes through `pbi.fasta_utils.assemble_genome`, the same helper `get_host_sequence` uses, and both accept `host_contig_mode` (`"concat"` by default, `"first"` for the longest contig), validated at construction rather than mid-epoch. Affects Scaffold and Contig hosts (106,742 of 1,252,358 links) and private draft assemblies; over 200 draft assemblies of an external laboratory dataset the longest contig was a median 10.6% of the genome, and the first contig can be smaller still.
+
+    ⚠️ **If you trained a model on Scaffold or Contig hosts before this release, its host sequences were partial.** Re-run it. Passing `host_contig_mode="first"` does not reproduce the old behaviour exactly either, because it now returns the *longest* contig rather than whichever was first in the file.
+
+    ⚠️ **Expect slower epochs and larger batches on draft-assembly hosts.** Returning the assembly means reading every contig of a host rather than one, so both the bytes read per sample and the sequence length handed to your transform go up — on a Scaffold host by however much of the genome was previously being dropped. This is the cost of the sequence being correct; `host_contig_mode="first"` buys the old speed back at the old price.
+
+- `SequenceRetriever.create_streaming_dataset` and `create_indexed_dataset` accept and forward `host_contig_mode`. They are the documented way to build these datasets, so without this the parameter was unreachable for anyone following the guide.
+
+- **`get_host_sequence` defaults to `"concat"`.** It was the last call that truncated by default, and it is what every bulk and pair path delegates to — so the whole-assembly guarantee rested on four callers each remembering to override it. `"first"` remains available and still warns once per host. With this, **no call in the package returns less than the whole assembly unless asked**, and `tests/test_private_negative_labels.py` now walks every `*contig_mode` parameter in the package and fails if any defaults to `"first"`, rather than naming each site by hand.
+
+- **A failed dataset construction no longer raises a confusing `AttributeError`.** `_closed` was set at the end of `__init__`, after `_load_metadata` opens the database, so any constructor failure triggered `__del__` → `close()` → `AttributeError: no attribute '_closed'`, masking the real error. It is now set before anything that can raise, and `PhageHostIndexedDataset.__del__` swallows cleanup errors as the streaming class already did.
+
+### Changed
+
+- **`phage_contig_mode` defaults to `"concat"`** on all four pair methods and the `/phage-host-pairs` endpoint, so no parameter in the package still defaults to a truncated genome. This changes no behaviour: a phage is a single FASTA record on every path, public or private, so there is nothing to assemble and the parameter has never had an effect. It is documented as such rather than quietly accepted and ignored.
+
 ## [0.8.2] - 2026-12-26
 
 ### Fixed

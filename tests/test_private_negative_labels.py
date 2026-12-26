@@ -338,13 +338,60 @@ class TestHostContigModeDefaultsAgree:
         assert self._default(SequenceOpsMixin._fetch_host_sequences, "contig_mode") == "concat"
         assert self._default(SequenceOpsMixin._get_sequence_safe, "host_contig_mode") == "concat"
 
-    def test_single_host_lookup_still_defaults_to_first(self):
-        """Deliberately unchanged: ``get_host_sequence`` is the low-level call
-        the notebooks use to *demonstrate* truncation, and it warns when it
-        truncates. The bulk and pair paths are the ones that must be whole."""
+    def test_single_host_lookup_also_defaults_to_concat(self):
+        """0.9.0: the last ``"first"`` default is gone.
+
+        ``get_host_sequence`` is what every bulk and pair path delegates to, so
+        leaving it truncating meant the whole-assembly guarantee rested on four
+        callers each remembering to override it. ``"first"`` is still available
+        and still warns; it is simply no longer what you get by not asking.
+        """
         from pbi.sequence_retrieval import SequenceRetriever
 
-        assert self._default(SequenceRetriever.get_host_sequence, "contig_mode") == "first"
+        assert self._default(SequenceRetriever.get_host_sequence, "contig_mode") == "concat"
+
+    def test_streaming_datasets_default_to_concat(self):
+        """They had no such parameter at all and always took contig 0."""
+        from pbi.streaming_dataset import (
+            PhageHostIndexedDataset,
+            PhageHostStreamingDataset,
+        )
+
+        for cls in (PhageHostStreamingDataset, PhageHostIndexedDataset):
+            assert self._default(cls.__init__, "host_contig_mode") == "concat", (
+                f"{cls.__name__} must default to the whole assembly"
+            )
+
+    def test_no_first_default_survives_anywhere(self):
+        """A regression net: catch a new truncating default wherever it appears.
+
+        Every parameter named ``*contig_mode`` across the package must default to
+        ``"concat"``. This is the check that would have caught all four of the
+        0.8.2 sites and both 0.9.0 ones without anyone reading a signature.
+        """
+        import inspect
+
+        from pbi import api_client, sequence_ops, sequence_retrieval, streaming_dataset
+
+        offenders = []
+        for module in (sequence_retrieval, sequence_ops, api_client, streaming_dataset):
+            for _, cls in inspect.getmembers(module, inspect.isclass):
+                if cls.__module__ != module.__name__:
+                    continue
+                for fname, func in inspect.getmembers(cls, inspect.isfunction):
+                    try:
+                        params = inspect.signature(func).parameters
+                    except (ValueError, TypeError):  # pragma: no cover
+                        continue
+                    for pname, param in params.items():
+                        if not pname.endswith("contig_mode"):
+                            continue
+                        if param.default == "first":
+                            offenders.append(f"{cls.__name__}.{fname}({pname})")
+
+        assert not offenders, (
+            "these default to a truncated genome: " + ", ".join(sorted(offenders))
+        )
 
 
 class TestPrivateSequencesAreMeasured:

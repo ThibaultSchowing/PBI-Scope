@@ -651,7 +651,7 @@ async def get_phage_host_pairs(
     where: Optional[str] = Query(None, description="SQL WHERE clause fragment"),
     limit: Optional[int] = Query(None, ge=1, le=MAX_ROW_LIMIT, description=LIMIT_QUERY_DESCRIPTION),
     host_contig_mode: str = Query("concat", description="Host genome: 'concat' (all contigs joined) or 'first' (first contig)"),
-    phage_contig_mode: str = Query("first", description="Phage genome: 'first' or 'concat'"),
+    phage_contig_mode: str = Query("concat", description="Phage genome: has no effect, a phage is a single FASTA record"),
     host_evidence: Optional[List[str]] = Query(None, description=HOST_EVIDENCE_QUERY_DESCRIPTION),
 ):
     """Get phage-host pairs with sequences and metadata.
