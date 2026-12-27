@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     )
 
 # Package metadata
-__version__ = "0.8.2"
+__version__ = "0.9.0"
 __author__ = "Thibault Schowing, CI4CB"
 
 # Public exports used by `from pbi import *`

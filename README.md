@@ -15,9 +15,10 @@ provenance-tracked resource for phage–bacteria interaction research.
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 > [!IMPORTANT]
-> **v0.8.2 is out.** Every bulk and paired query now returns the whole host assembly, where four of
-> them quietly returned one contig of a draft genome. **No rebuild needed**, but if you train on
-> Scaffold or Contig hosts, your sequences change — see the
+> **v0.9.0 is out.** The streaming datasets — the recommended path for model training — returned the
+> first contig of a host assembly rather than the whole genome, and a `limit=N` returned a different
+> set of rows on every run. Both are fixed. **No rebuild needed**, but **re-run any model trained on
+> draft-assembly hosts** — see the
 > [changelog](https://thibaultschowing.github.io/PBI-Scope/changelog/).
 > [Release notes](https://github.com/ThibaultSchowing/PBI-Scope/releases/latest) ·
 > [Changelog](https://thibaultschowing.github.io/PBI-Scope/changelog/)

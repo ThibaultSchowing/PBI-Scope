@@ -1,6 +1,6 @@
 # PBI-Scope
 
-**Phage–Bacteria Interactions, v0.8.2**
+**Phage–Bacteria Interactions, v0.9.0**
 
 PBI-Scope builds one reproducible, queryable resource of phage–host data. It downloads public phage
 data from [PhageScope](https://phagescope.deepomics.org/) (26 source databases, about 1.35 million
