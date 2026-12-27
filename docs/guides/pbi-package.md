@@ -136,6 +136,14 @@ large_virulent = retriever.get_phage_metadata(
 )
 ```
 
+!!! info "`limit` returns the same rows every run"
+
+    Since 0.9.0 each query orders its rows by the columns that identify them, so `limit=1000` is a
+    reproducible subset rather than whichever thousand the database happened to return. Write your
+    own `ORDER BY …` in the filter string when you want a particular order — `"Length > 100000 ORDER
+    BY Length DESC"` — and it takes precedence. **Before 0.9.0 there was no order at all**, and the
+    same `limit` really did return different records between runs.
+
 **Available Metadata Fields:**
 - `Phage_ID` - Identifier — unique only together with `Source_DB`
 - `Source_DB` - Source database (`RefSeq`, `Genbank`, `PhagesDB`, `IMGVR`, `MetaVR`, …)
@@ -282,10 +290,9 @@ hosts = retriever.get_host_sequences(
 ### Retrieving Full Host Genomes (Multi-Contig Support)
 
 Many bacterial genomes are sequenced as draft assemblies split across hundreds
-of scaffolds or contigs.  The standard `get_host_sequences()` method returns
-only the **first** contig for backward compatibility.
-
-Use `get_host_genome()` to retrieve and assemble the **full genome**:
+of scaffolds or contigs.  Every retrieval call returns the **whole assembly** by
+default; `get_host_genome()` additionally gives you control over gaps, ordering
+and the per-contig breakdown:
 
 ```python
 # Default: concatenate all contigs into a single string (sorted by length desc)
@@ -326,23 +333,24 @@ The `get_host_sequence()` method also accepts an optional `contig_mode`
 parameter for inline use:
 
 ```python
-# Original behaviour (single string, longest contig only)
-seq = retriever.get_host_sequence("GCF_000005845")                      # contig_mode="first"
+# Default: the whole assembly, all contigs joined
+seq = retriever.get_host_sequence("GCF_000005845")                      # contig_mode="concat"
 
-# Concatenated full genome
-seq = retriever.get_host_sequence("GCF_000005845", contig_mode="concat")
+# Only the longest contig; warns when that is not the whole genome
+seq = retriever.get_host_sequence("GCF_000005845", contig_mode="first")
 ```
 
-`get_host_sequence()` is the **only** retrieval call that defaults to `"first"`, because it is the
-low-level single-host lookup; it logs a warning the first time each multi-contig host is truncated
-that way. Every bulk and pair path defaults to the whole assembly:
+**Every path returns the whole assembly by default.** There is no call that quietly gives you less:
 
 | Call | Default host mode |
 |---|---|
-| `get_host_sequence()` | `"first"` — warns when that is not the whole genome |
-| `get_host_sequences()`, `get_phage_host_pairs()`, `get_phage_host_pairs_iterator()`, `query_phage_host_pairs()` | `"concat"` |
+| `get_host_sequence()`, `get_host_sequences()` | `"concat"` |
+| `get_phage_host_pairs()`, `get_phage_host_pairs_iterator()`, `query_phage_host_pairs()` | `"concat"` |
 | `APIClient` equivalents and `GET /phage-host-pairs` | `"concat"` |
-| `PhageHostStreamingDataset`, `PhageHostIndexedDataset` | **first contig in file order; no option** — see [Machine-Learning Datasets](machine-learning.md) |
+| `PhageHostStreamingDataset`, `PhageHostIndexedDataset` | `"concat"` (since 0.9.0; before that, the first contig in file order with no option) |
+
+Passing `contig_mode="first"` anywhere returns the **longest** contig and logs a warning the first
+time each multi-contig host is truncated that way.
 
 **Contig ordering** (used by all genome methods):
 
@@ -380,13 +388,13 @@ pairs = retriever.get_phage_host_pairs(
 ### Memory-Efficient Batch Iteration with Full Genomes
 
 ```python
-# Iterator default (single contig per host)
+# Iterator default: the whole host assembly in each batch
 for batch_df in retriever.get_phage_host_pairs_iterator(batch_size=1000):
     print(f"Processing {len(batch_df)} pairs")
 
-# Full concatenated host genome in each batch
+# Only the longest contig, if that is genuinely what you want
 for batch_df in retriever.get_phage_host_pairs_iterator(
-    host_contig_mode="concat",
+    host_contig_mode="first",
     batch_size=500,
 ):
     print(f"Batch: {len(batch_df)} pairs")

@@ -23,6 +23,10 @@ from .query_utils import (
     compose_result_clause,
     parse_where_clause,
     table_exists,
+    HOST_ROW_ORDER,
+    PAIR_ROW_ORDER,
+    PHAGE_ROW_ORDER,
+    PROTEIN_ROW_ORDER,
 )
 
 
@@ -309,7 +313,7 @@ class MetadataQueriesMixin:
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        query += compose_result_clause(limit_offset, limit)
+        query += compose_result_clause(limit_offset, limit, default_order=PHAGE_ROW_ORDER)
 
         logging.info(f"🔍 Querying phage metadata...")
         result = self.conn.execute(query).fetchdf()
@@ -342,7 +346,7 @@ class MetadataQueriesMixin:
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        query += compose_result_clause(limit_offset, limit)
+        query += compose_result_clause(limit_offset, limit, default_order=HOST_ROW_ORDER)
 
         logging.info(f"🔍 Querying host metadata...")
         result = self.conn.execute(query).fetchdf()
@@ -405,7 +409,7 @@ class MetadataQueriesMixin:
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        query += compose_result_clause(limit_offset, limit)
+        query += compose_result_clause(limit_offset, limit, default_order=PAIR_ROW_ORDER)
 
         logging.info(f"🔍 Querying phage-host metadata...")
         result = self.conn.execute(query).fetchdf()
@@ -434,7 +438,7 @@ class MetadataQueriesMixin:
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        query += compose_result_clause(limit_offset, limit)
+        query += compose_result_clause(limit_offset, limit, default_order=PROTEIN_ROW_ORDER)
 
         logging.info(f"🔍 Querying protein metadata...")
         result = self.conn.execute(query).fetchdf()

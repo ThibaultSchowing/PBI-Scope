@@ -260,7 +260,7 @@ class APIClient:
         where_clause: Optional[str] = None,
         limit: Optional[int] = 1000,
         host_contig_mode: str = "concat",
-        phage_contig_mode: str = "first",
+        phage_contig_mode: str = "concat",
         host_evidence: Optional[Sequence[str]] = None,
     ) -> pd.DataFrame:
         """Get phage-host pairs with sequences and metadata.
@@ -479,7 +479,7 @@ class APIClient:
         where_clause: Optional[str] = None,
         batch_size: int = 1000,
         host_contig_mode: str = "concat",
-        phage_contig_mode: str = "first",
+        phage_contig_mode: str = "concat",
         host_evidence: Optional[Sequence[str]] = None,
     ):
         """Yield batches of phage-host pairs, one API request per batch.

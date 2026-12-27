@@ -375,9 +375,19 @@ client.close()
 | `limit` | int | 1000 | Maximum rows returned (1–100,000). It replaces a `LIMIT` written in `where` but keeps its `OFFSET`; when omitted, a `LIMIT` in `where` applies instead of the default |
 | `host_evidence` | string, repeatable | — | Phage–host endpoints only: keep pairs with these evidence values |
 
-**Paging.** Put a deterministic order and the offset in `where` and the page size in `limit`:
-`where=Source_DB = 'RefSeq' ORDER BY Phage_ID LIMIT 500 OFFSET 1000` (adding `limit=500` changes nothing). Without an
-`ORDER BY`, pages are not guaranteed to be disjoint.
+**Paging.** Put the offset in `where` and the page size in `limit`:
+`where=Source_DB = 'RefSeq' LIMIT 500 OFFSET 1000` (adding `limit=500` changes nothing). Since 0.9.0 the
+rows come back in a deterministic order by default, so pages are disjoint without your having to
+supply one; add your own `ORDER BY …` in `where` when you want a particular order rather than merely
+a stable one.
+
+!!! warning "Before 0.9.0 a `limit` returned an arbitrary subset"
+
+    No default order meant no guaranteed row order, and DuckDB genuinely varied it between
+    connections — the same unordered `LIMIT 4` returned three *different sets of records* in three
+    runs. Pages could overlap or skip rows, and the same request could answer differently each time.
+    If you have stored results from an earlier version, do not assume a repeat of the request
+    reproduces them.
 
 ### `/phage-host-pairs`
 

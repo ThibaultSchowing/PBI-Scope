@@ -41,6 +41,7 @@ from .query_utils import (
     association_phage_join,
     compose_result_clause,
     parse_where_clause,
+    PAIR_ROW_ORDER,
 )
 from .sequence_ops import SequenceOpsMixin
 
@@ -631,8 +632,18 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         except Exception:  # pragma: no cover - a warning must never break retrieval
             pass
 
-    def get_host_sequence(self, host_id: str, contig_mode: str = "first") -> str:
-        """Get sequence for a specific host ID."""
+    def get_host_sequence(self, host_id: str, contig_mode: str = "concat") -> str:
+        """Get sequence for a specific host ID.
+
+        ``contig_mode="concat"`` (the default) returns the whole assembly, as
+        every other path in the package now does. ``"first"`` returns only the
+        longest contig and warns when that is a fraction of the genome.
+
+        .. versionchanged:: 0.9.0
+           The default was ``"first"``. A multi-contig host therefore came back
+           truncated unless the caller knew to ask otherwise, and this method is
+           what the pair and bulk methods delegate to.
+        """
         if not self._has_host_data:
             raise ValueError("Host FASTA not configured")
 
@@ -854,7 +865,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         where_clause: str = None,
         limit: Optional[int] = None,
         host_contig_mode: str = "concat",
-        phage_contig_mode: str = "first",
+        phage_contig_mode: str = "concat",
         host_evidence: Optional[Sequence[str]] = None,
     ) -> pd.DataFrame:
         """Get phage-host interaction pairs with sequences and metadata.
@@ -911,7 +922,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        query += compose_result_clause(limit_offset, limit)
+        query += compose_result_clause(limit_offset, limit, default_order=PAIR_ROW_ORDER)
 
         logging.info(f"🔍 Querying phage-host pairs...")
         result = self.conn.execute(query).fetchdf()
@@ -991,7 +1002,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         host_filters: Optional[Dict[str, str]] = None,
         limit: Optional[int] = None,
         host_contig_mode: str = "concat",
-        phage_contig_mode: str = "first",
+        phage_contig_mode: str = "concat",
         host_evidence: Optional[Sequence[str]] = None,
     ) -> pd.DataFrame:
         """Query phage-host pairs using structured filter dictionaries.
@@ -1066,9 +1077,10 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             - get_phage_sequences(query: str, limit: Optional[int] = None) -> pd.DataFrame
             - get_protein_sequences(query: str, limit: Optional[int] = None) -> pd.DataFrame
             - get_host_sequences(query: str, limit: Optional[int] = None) -> pd.DataFrame
-            - get_host_sequence(host_id: str, contig_mode: str = "first") -> str
-                  contig_mode="first"   : return only the first/largest contig (default)
-                  contig_mode="concat"  : concatenate all contigs into one string
+            - get_host_sequence(host_id: str, contig_mode: str = "concat") -> str
+                  contig_mode="concat"  : the whole assembly, all contigs joined (default)
+                  contig_mode="first"   : only the longest contig, and warns when
+                                          that is a fraction of the genome
 
         Full-genome retrieval (multi-contig support):
             - get_host_genome(host_id, mode="concat", gap=0, order="length_desc")
@@ -1087,12 +1099,15 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
 
         Pair retrieval methods:
             - get_phage_host_pairs(where_clause=None, limit=None,
-                                   host_contig_mode="concat", phage_contig_mode="first")
+                                   host_contig_mode="concat", phage_contig_mode="concat")
                    -> pd.DataFrame  with Phage_Sequence, Host_Sequence columns
                    Default host mode returns full fragmented host genomes.
             - get_phage_host_pairs_iterator(where_clause=None, batch_size=1000,
-                                            host_contig_mode="first", phage_contig_mode="first")
+                                            host_contig_mode="concat", phage_contig_mode="concat")
                   -> iterator of DataFrame batches (memory-efficient)
+                  Every path defaults to the whole host assembly. phage_contig_mode
+                  has no effect: a phage is one FASTA record, so there is nothing
+                  to assemble.
 
         Metadata methods:
             - get_phage_metadata(where_clause=None, limit=None) -> pd.DataFrame
@@ -1145,11 +1160,16 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         transform: Optional[object] = None,
         missing_hosts_csv: Optional[str] = None,
         host_evidence: Optional[Sequence[str]] = None,
+        host_contig_mode: str = "concat",
     ):
         """Create a PhageHostStreamingDataset for memory-efficient iteration.
 
         ``host_evidence`` keeps only pairs whose upstream host evidence is in the
         list (e.g. ``["source_provided_unspecified"]``); ``None`` keeps all.
+
+        ``host_contig_mode`` is passed straight through: ``"concat"`` (the
+        default) yields whole host assemblies, ``"first"`` only the longest
+        contig of each.
         """
         from .streaming_dataset import PhageHostStreamingDataset
 
@@ -1165,6 +1185,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             transform=transform,
             missing_hosts_csv=missing_hosts_csv,
             host_evidence=host_evidence,
+            host_contig_mode=host_contig_mode,
         )
 
     def create_indexed_dataset(
@@ -1173,10 +1194,12 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         transform: Optional[object] = None,
         missing_hosts_csv: Optional[str] = None,
         host_evidence: Optional[Sequence[str]] = None,
+        host_contig_mode: str = "concat",
     ):
         """Create a PhageHostIndexedDataset for random access with caching.
 
-        ``host_evidence`` filters pairs as in :meth:`create_streaming_dataset`.
+        ``host_evidence`` and ``host_contig_mode`` behave as in
+        :meth:`create_streaming_dataset`.
         """
         from .streaming_dataset import PhageHostIndexedDataset
 
@@ -1191,6 +1214,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
             transform=transform,
             missing_hosts_csv=missing_hosts_csv,
             host_evidence=host_evidence,
+            host_contig_mode=host_contig_mode,
         )
 
     def get_phage_host_pairs_iterator(
@@ -1198,7 +1222,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         where_clause: Optional[str] = None,
         batch_size: int = 1000,
         host_contig_mode: str = "concat",
-        phage_contig_mode: str = "first",
+        phage_contig_mode: str = "concat",
         host_evidence: Optional[Sequence[str]] = None,
     ):
         """Get an iterator that yields batches of phage-host pairs as DataFrames.
@@ -1249,7 +1273,7 @@ class SequenceRetriever(MetadataQueriesMixin, SequenceOpsMixin):
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        query += compose_result_clause(limit_offset)
+        query += compose_result_clause(limit_offset, default_order=PAIR_ROW_ORDER)
 
         logging.info(f"🔍 Starting batch iteration with batch_size={batch_size}")
 

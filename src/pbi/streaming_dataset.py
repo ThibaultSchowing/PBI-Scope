@@ -36,13 +36,27 @@ from pyfaidx import Fasta
 logger = logging.getLogger(__name__)
 
 
+from .fasta_utils import assemble_genome
 from .query_utils import parse_where_clause  # noqa: F401 — re-exported for backward compat
 from .query_utils import (
     association_phage_join,
     compose_result_clause,
     host_evidence_condition,
     require_host_provenance,
+    PAIR_ROW_ORDER,
 )
+
+#: Host contig modes the datasets accept, as ``assemble_genome`` defines them.
+HOST_CONTIG_MODES = ("concat", "first")
+
+
+def _validate_host_contig_mode(mode: str) -> str:
+    """Reject an unknown host contig mode at construction rather than mid-epoch."""
+    if mode not in HOST_CONTIG_MODES:
+        raise ValueError(
+            f"host_contig_mode must be one of {HOST_CONTIG_MODES}, got {mode!r}."
+        )
+    return mode
 
 
 def phage_host_collate_fn(batch):
@@ -161,9 +175,23 @@ class PhageHostStreamingDataset(IterableDataset):
         transform: Optional[Callable] = None,
         missing_hosts_csv: Optional[str] = None,
         host_evidence: Optional[Sequence[str]] = None,
+        host_contig_mode: str = "concat",
     ):
         """
         Args:
+            host_contig_mode: How to assemble a multi-contig host genome.
+                ``'concat'`` (the default) returns the whole assembly, matching
+                :meth:`SequenceRetriever.get_host_sequences`, the phage-host pair
+                methods and the REST API. ``'first'`` returns only the longest
+                contig.
+
+                Before 0.9.0 this dataset had no such parameter and always
+                returned the first contig *in file order* — neither the longest
+                nor the assembly, and with no warning. On a complete genome that
+                is the whole genome, since there is only one contig; on a draft
+                assembly it was a fraction of one. Pass ``'first'`` to get the
+                nearest equivalent of the old behaviour, though it now returns
+                the *longest* contig rather than an arbitrary one.
             host_evidence: Keep only pairs whose upstream host evidence is in this
                 list, e.g. ``['source_provided_unspecified', 'private_user_supplied']``
                 to exclude BLAST/DeepHost predictions. ``None`` (the default)
@@ -187,7 +215,12 @@ class PhageHostStreamingDataset(IterableDataset):
         """
         if not TORCH_AVAILABLE:
             logger.warning("PyTorch not available. Dataset will work but cannot be used with DataLoader.")
-        
+
+        # Set before anything that can raise: __del__ calls close(), which reads
+        # it, so a failed construction would otherwise raise AttributeError from
+        # the destructor and mask the real error.
+        self._closed = False
+
         # Validate paths
         if not Path(db_path).exists():
             raise FileNotFoundError(f"Database not found: {db_path}")
@@ -203,6 +236,7 @@ class PhageHostStreamingDataset(IterableDataset):
         self.transform = transform
         self.missing_hosts_csv = missing_hosts_csv
         self.host_evidence = list(host_evidence) if host_evidence else None
+        self.host_contig_mode = _validate_host_contig_mode(host_contig_mode)
         
         # Determine host mode
         self.use_host_mapping = False
@@ -356,16 +390,18 @@ class PhageHostStreamingDataset(IterableDataset):
                         return ""
                 
                 fasta_obj = self.host_fasta_cache[host_id]
-                keys = list(fasta_obj.keys())
-                if not keys:
+                if not list(fasta_obj.keys()):
                     failure_reason = "FASTA file is empty (no sequences found)"
                     logger.warning(f"⚠️  {failure_reason} for {host_id}")
                     if sample_metadata:
                         self._track_missing_host(host_id, sample_metadata, failure_reason)
                     return ""
-                return str(fasta_obj[keys[0]][:].seq)
+                # Shared with SequenceRetriever.get_host_sequence, so a host genome
+                # is the same sequence whichever path a caller reaches it by.
+                return str(assemble_genome(fasta_obj, mode=self.host_contig_mode))
             else:
-                # Legacy single-file mode
+                # Legacy single-file mode: one record per host_id, so there is
+                # nothing to assemble — the key selects the whole stored sequence.
                 return str(self.host_fasta[host_id][:].seq)
         except KeyError:
             failure_reason = "Host sequence ID not found in FASTA file (KeyError)"
@@ -442,7 +478,7 @@ class PhageHostStreamingDataset(IterableDataset):
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        query += compose_result_clause(limit_offset)
+        query += compose_result_clause(limit_offset, default_order=PAIR_ROW_ORDER)
 
         # Execute query and fetch in batches
         cursor = self.conn.execute(query)
@@ -666,15 +702,25 @@ class PhageHostIndexedDataset(Dataset):
         transform: Optional[Callable] = None,
         missing_hosts_csv: Optional[str] = None,
         host_evidence: Optional[Sequence[str]] = None,
+        host_contig_mode: str = "concat",
     ):
         """
         Args:
+            host_contig_mode: How to assemble a multi-contig host genome.
+                ``'concat'`` (the default) returns the whole assembly;
+                ``'first'`` only its longest contig. See
+                :class:`PhageHostStreamingDataset` for what this returned before
+                0.9.0 and what that means for a model trained then.
             host_evidence: Keep only pairs whose upstream host evidence is in this
                 list. See :class:`PhageHostStreamingDataset` for the full
                 semantics and caveats.
         """
         if not TORCH_AVAILABLE:
             logger.warning("PyTorch not available. Dataset will work but cannot be used with DataLoader.")
+
+        # Set before anything that can raise — notably _load_metadata, which
+        # opens the database. See the note in PhageHostStreamingDataset.
+        self._closed = False
 
         # Validate paths
         if not Path(db_path).exists():
@@ -689,6 +735,7 @@ class PhageHostIndexedDataset(Dataset):
         self.transform = transform
         self.missing_hosts_csv = missing_hosts_csv
         self.host_evidence = list(host_evidence) if host_evidence else None
+        self.host_contig_mode = _validate_host_contig_mode(host_contig_mode)
         
         # Determine host mode
         self.use_host_mapping = False
@@ -759,7 +806,7 @@ class PhageHostIndexedDataset(Dataset):
         if where_conditions:
             query += f" WHERE {where_conditions}"
 
-        query += compose_result_clause(limit_offset)
+        query += compose_result_clause(limit_offset, default_order=PAIR_ROW_ORDER)
 
         result = conn.execute(query).fetchdf()
         
@@ -963,16 +1010,18 @@ class PhageHostIndexedDataset(Dataset):
                         return ""
                 
                 fasta_obj = self.host_fasta_cache[host_id]
-                keys = list(fasta_obj.keys())
-                if not keys:
+                if not list(fasta_obj.keys()):
                     failure_reason = "FASTA file is empty (no sequences found)"
                     logger.warning(f"⚠️  {failure_reason} for {host_id}")
                     if sample_metadata:
                         self._track_missing_host(host_id, sample_metadata, failure_reason)
                     return ""
-                return str(fasta_obj[keys[0]][:].seq)
+                # Shared with SequenceRetriever.get_host_sequence, so a host genome
+                # is the same sequence whichever path a caller reaches it by.
+                return str(assemble_genome(fasta_obj, mode=self.host_contig_mode))
             else:
-                # Legacy single-file mode
+                # Legacy single-file mode: one record per host_id, so there is
+                # nothing to assemble — the key selects the whole stored sequence.
                 return str(self.host_fasta[host_id][:].seq)
         except KeyError:
             failure_reason = "Host sequence ID not found in FASTA file (KeyError)"
@@ -1086,4 +1135,9 @@ class PhageHostIndexedDataset(Dataset):
     
     def __del__(self):
         """Destructor to ensure cleanup when object is deleted."""
-        self.close()
+        try:
+            self.close()
+        except Exception:
+            # Ignore errors during cleanup in destructor, as the streaming
+            # dataset already does: a destructor must not raise.
+            pass
