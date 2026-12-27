@@ -815,6 +815,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#a-real-worked-example-from-public-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A real worked example, from public data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#directory-structure" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1552,6 +1563,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#a-real-worked-example-from-public-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A real worked example, from public data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#directory-structure" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1767,21 +1789,48 @@
 </code></pre></div>
 <p>Without this step, the pipeline will reuse the cached manifest and your changes will be ignored.</p>
 </div>
+<h2 id="a-real-worked-example-from-public-data">A real worked example, from public data<a class="headerlink" href="#a-real-worked-example-from-public-data" title="Permanent link">&para;</a></h2>
+<p><code>private_data/test_private/</code> is synthetic and deliberately tiny — five phages, three hosts — so it
+shows the layout but exercises nothing. For a real one, build the published <em>Klebsiella</em> host-range
+panel of Boeckaerts <em>et al.</em> (2024) into a private source:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python3<span class="w"> </span>scripts/fetch_klebsiella_panel.py<span class="w">        </span><span class="c1"># ~357 MB download, a few minutes</span>
+</code></pre></div>
+<p>It downloads the data from Zenodo (<a href="https://doi.org/10.5281/zenodo.11061100">doi:10.5281/zenodo.11061100</a>,
+CC BY 4.0), verifies each file against a pinned MD5, converts it to the layout below, and asserts the
+result: <strong>10,006 laboratory-tested pairs</strong> (333 interactions and 9,673 tested non-interactions) over
+105 phages and 200 host strains. The data are <strong>not redistributed</strong> with PBI-Scope — the script
+fetches them, so the result is reproducible without anyone re-hosting somebody else's archive. Output
+goes to <code>private_data/klebsiella_panel/</code>, which <code>.gitignore</code> excludes like any other private source.</p>
+<p>Two things make this panel worth having as the worked example:</p>
+<ul>
+<li><strong>It records tested non-interactions</strong>, which no public phage aggregation does. PhageScope records
+  interactions, observed or predicted, and has no category for a pair that was tested and did not
+  interact. So it is the only way to check the negative-sampling behaviour against real negatives —
+  see <a href="https://github.com/ThibaultSchowing/PBI-Scope/blob/main/scripts/compare_negative_strategies.py"><code>scripts/compare_negative_strategies.py</code></a>.</li>
+<li><strong>Its hosts are draft assemblies of clinical isolates</strong>, a median of 93.5 contigs each, where the
+  public build is almost all complete reference genomes. That is the shape of data a laboratory
+  actually has, and it is what exercises the contig handling described under
+  <a href="#mandatory-rules">Mandatory rules</a>.</li>
+</ul>
+<p>The script's docstring sets out the three conversions any such dataset needs — host contigs renamed
+to the <code>Host_ID</code>, records newline-terminated before concatenation, and outcomes given a label from
+<a href="#labels-that-deny-an-interaction"><code>NON_INTERACTION_LABELS</code></a> — plus the two traps in the published
+archives (BLAST index files beside the FASTA files, and macOS resource forks).</p>
 <h2 id="directory-structure">Directory structure<a class="headerlink" href="#directory-structure" title="Permanent link">&para;</a></h2>
 <p>Each private source is a subdirectory under the private data root. There are two modes:</p>
 <h3 id="phage-host-mode-full">Phage + Host mode (full)<a class="headerlink" href="#phage-host-mode-full" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>private_data/
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>  &lt;Source_DB&gt;/
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    metadata.csv
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    phage.fasta
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>    hosts/
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>      &lt;Host_ID&gt;.fna
-</code></pre></div>
-<h3 id="phage-only-mode">Phage-only mode<a class="headerlink" href="#phage-only-mode" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>private_data/
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>  &lt;Source_DB&gt;/
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    metadata.csv
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    phage.fasta
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    hosts/
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>      &lt;Host_ID&gt;.fna
+</code></pre></div>
+<h3 id="phage-only-mode">Phage-only mode<a class="headerlink" href="#phage-only-mode" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>private_data/
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>  &lt;Source_DB&gt;/
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    metadata.csv
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    phage.fasta
 </code></pre></div>
 <p>When you do not have host genomes, use <strong>phage-only mode</strong>. Set <code>Host_ID</code> and <code>Host_name</code> to <code>unknown</code> in <code>metadata.csv</code> and omit the <code>hosts/</code> directory entirely.</p>
 <h2 id="metadatacsv-format">metadata.csv format<a class="headerlink" href="#metadatacsv-format" title="Permanent link">&para;</a></h2>
@@ -1818,14 +1867,14 @@
 </table>
 <p>Any additional columns are stored as entity attributes.</p>
 <h3 id="example-phage-host">Example: Phage + Host<a class="headerlink" href="#example-phage-host" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>Phage_ID,Host_ID,Host_name,Source_DB,interaction
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>MyPhage_1,Escherichia_coli_K12,Escherichia coli,MyPrivateDB,virulent
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>MyPhage_2,Escherichia_coli_K12,Escherichia coli,MyPrivateDB,temperate
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>Phage_ID,Host_ID,Host_name,Source_DB,interaction
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>MyPhage_1,Escherichia_coli_K12,Escherichia coli,MyPrivateDB,virulent
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>MyPhage_2,Escherichia_coli_K12,Escherichia coli,MyPrivateDB,temperate
 </code></pre></div>
 <h3 id="example-phage-only">Example: Phage-only<a class="headerlink" href="#example-phage-only" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>Phage_ID,Host_ID,Host_name,Source_DB,interaction
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>MyPhage_1,unknown,unknown,MyPrivateDB,virulent
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>MyPhage_2,unknown,unknown,MyPrivateDB,temperate
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>Phage_ID,Host_ID,Host_name,Source_DB,interaction
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>MyPhage_1,unknown,unknown,MyPrivateDB,virulent
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>MyPhage_2,unknown,unknown,MyPrivateDB,temperate
 </code></pre></div>
 <h2 id="mandatory-rules">Mandatory rules<a class="headerlink" href="#mandatory-rules" title="Permanent link">&para;</a></h2>
 <ul>
@@ -1836,7 +1885,7 @@
 <li>Every <code>Phage_ID</code> in metadata must exist in <code>phage.fasta</code></li>
 </ul>
 <h2 id="validate-before-pipeline">Validate before pipeline<a class="headerlink" href="#validate-before-pipeline" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>pbi<span class="w"> </span>validate-private
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>pbi<span class="w"> </span>validate-private
 </code></pre></div>
 <h2 id="runtime-behavior">Runtime behavior<a class="headerlink" href="#runtime-behavior" title="Permanent link">&para;</a></h2>
 <ul>
@@ -1848,10 +1897,10 @@
 </ul>
 <h2 id="validate-what-was-ingested">Validate what was ingested<a class="headerlink" href="#validate-what-was-ingested" title="Permanent link">&para;</a></h2>
 <p>Use DuckDB (or <code>SequenceRetriever</code>) to inspect available source labels:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">Source_DB</span><span class="p">,</span><span class="w"> </span><span class="n">source_type</span><span class="p">,</span><span class="w"> </span><span class="k">COUNT</span><span class="p">(</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">phage_count</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">FROM</span><span class="w"> </span><span class="n">fact_phages</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="k">GROUP</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">Source_DB</span><span class="p">,</span><span class="w"> </span><span class="n">source_type</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">source_type</span><span class="p">,</span><span class="w"> </span><span class="n">Source_DB</span><span class="p">;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">Source_DB</span><span class="p">,</span><span class="w"> </span><span class="n">source_type</span><span class="p">,</span><span class="w"> </span><span class="k">COUNT</span><span class="p">(</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">phage_count</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="k">FROM</span><span class="w"> </span><span class="n">fact_phages</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="k">GROUP</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">Source_DB</span><span class="p">,</span><span class="w"> </span><span class="n">source_type</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">source_type</span><span class="p">,</span><span class="w"> </span><span class="n">Source_DB</span><span class="p">;</span>
 </code></pre></div>
 <p>If you filter <code>Source_DB = 'test_private'</code> and get <code>0</code>, first check this query to confirm the exact source name currently present (for example <code>test_private_2</code>).</p>
 <h3 id="what-private-rows-carry">What private rows carry<a class="headerlink" href="#what-private-rows-carry" title="Permanent link">&para;</a></h3>
@@ -1898,8 +1947,8 @@ or ordering on <code>Length</code> or <code>GC_content</code> left private recor
 <h3 id="labels-that-deny-an-interaction">Labels that deny an interaction<a class="headerlink" href="#labels-that-deny-an-interaction" title="Permanent link">&para;</a></h3>
 <p>A label that <em>denies</em> an interaction is not served as one. These labels are read as a denial
 (case, spaces, hyphens and slashes are ignored):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>no_infection   no_interaction   non_host   not_host   no_lysis   no_plaque
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>no_growth      negative         resistant  not_infective  not_susceptible  no  false  0
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>no_infection   no_interaction   non_host   not_host   no_lysis   no_plaque
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>no_growth      negative         resistant  not_infective  not_susceptible  no  false  0
 </code></pre></div>
 <p>Such a pair is <strong>kept</strong> — in <code>private_interactions</code>, and in
 <code>private_phage_host_associations</code> with <code>asserts_interaction = false</code> — but it is left out of the
@@ -1909,12 +1958,12 @@ any of its rows asserts one.</p>
 <p>Anything else, including an empty label, is read as an asserted interaction, so a dataset ingested
 before this existed keeps the meaning it had.</p>
 <p>Read your own labels back with <code>get_private_interactions()</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pbi</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">r</span> <span class="o">=</span> <span class="n">pbi</span><span class="o">.</span><span class="n">quick_connect</span><span class="p">()</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">all_rows</span>  <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">get_private_interactions</span><span class="p">(</span><span class="n">source_db</span><span class="o">=</span><span class="s2">"MyLab"</span><span class="p">)</span>                      <span class="c1"># both outcomes</span>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="n">positives</span> <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">get_private_interactions</span><span class="p">(</span><span class="n">source_db</span><span class="o">=</span><span class="s2">"MyLab"</span><span class="p">,</span> <span class="n">asserts_interaction</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="n">negatives</span> <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">get_private_interactions</span><span class="p">(</span><span class="n">source_db</span><span class="o">=</span><span class="s2">"MyLab"</span><span class="p">,</span> <span class="n">asserts_interaction</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pbi</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="n">r</span> <span class="o">=</span> <span class="n">pbi</span><span class="o">.</span><span class="n">quick_connect</span><span class="p">()</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="n">all_rows</span>  <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">get_private_interactions</span><span class="p">(</span><span class="n">source_db</span><span class="o">=</span><span class="s2">"MyLab"</span><span class="p">)</span>                      <span class="c1"># both outcomes</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="n">positives</span> <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">get_private_interactions</span><span class="p">(</span><span class="n">source_db</span><span class="o">=</span><span class="s2">"MyLab"</span><span class="p">,</span> <span class="n">asserts_interaction</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="n">negatives</span> <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">get_private_interactions</span><span class="p">(</span><span class="n">source_db</span><span class="o">=</span><span class="s2">"MyLab"</span><span class="p">,</span> <span class="n">asserts_interaction</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </code></pre></div>
 <p>Laboratory-tested negatives are worth more than sampled ones: they say a phage was <em>tried</em> on a
 strain and failed, which no public phage database records. Train on them in preference to generated
