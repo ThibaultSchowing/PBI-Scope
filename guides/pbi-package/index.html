@@ -2181,6 +2181,14 @@ for every method below run on a real build.</p>
 <a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>    <span class="s2">"Lifestyle = 'virulent' AND Length &gt; 100000"</span>
 <a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="p">)</span>
 </code></pre></div>
+<div class="admonition info">
+<p class="admonition-title"><code>limit</code> returns the same rows every run</p>
+<p>Since 0.9.0 each query orders its rows by the columns that identify them, so <code>limit=1000</code> is a
+reproducible subset rather than whichever thousand the database happened to return. Write your
+own <code>ORDER BY …</code> in the filter string when you want a particular order — <code>"Length &gt; 100000 ORDER
+BY Length DESC"</code> — and it takes precedence. <strong>Before 0.9.0 there was no order at all</strong>, and the
+same <code>limit</code> really did return different records between runs.</p>
+</div>
 <p><strong>Available Metadata Fields:</strong>
 - <code>Phage_ID</code> - Identifier — unique only together with <code>Source_DB</code>
 - <code>Source_DB</code> - Source database (<code>RefSeq</code>, <code>Genbank</code>, <code>PhagesDB</code>, <code>IMGVR</code>, <code>MetaVR</code>, …)
@@ -2303,9 +2311,9 @@ before relying on it.</p>
 </code></pre></div>
 <h3 id="retrieving-full-host-genomes-multi-contig-support">Retrieving Full Host Genomes (Multi-Contig Support)<a class="headerlink" href="#retrieving-full-host-genomes-multi-contig-support" title="Permanent link">&para;</a></h3>
 <p>Many bacterial genomes are sequenced as draft assemblies split across hundreds
-of scaffolds or contigs.  The standard <code>get_host_sequences()</code> method returns
-only the <strong>first</strong> contig for backward compatibility.</p>
-<p>Use <code>get_host_genome()</code> to retrieve and assemble the <strong>full genome</strong>:</p>
+of scaffolds or contigs.  Every retrieval call returns the <strong>whole assembly</strong> by
+default; <code>get_host_genome()</code> additionally gives you control over gaps, ordering
+and the per-contig breakdown:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1"># Default: concatenate all contigs into a single string (sorted by length desc)</span>
 <a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="n">full_genome</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_host_genome</span><span class="p">(</span><span class="s2">"GCF_000005845"</span><span class="p">)</span>
 <a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Total length: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">full_genome</span><span class="p">)</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> bp"</span><span class="p">)</span>
@@ -2338,15 +2346,13 @@ only the <strong>first</strong> contig for backward compatibility.</p>
 </code></pre></div>
 <p>The <code>get_host_sequence()</code> method also accepts an optional <code>contig_mode</code>
 parameter for inline use:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="c1"># Original behaviour (single string, longest contig only)</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="n">seq</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_host_sequence</span><span class="p">(</span><span class="s2">"GCF_000005845"</span><span class="p">)</span>                      <span class="c1"># contig_mode="first"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="c1"># Default: the whole assembly, all contigs joined</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="n">seq</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_host_sequence</span><span class="p">(</span><span class="s2">"GCF_000005845"</span><span class="p">)</span>                      <span class="c1"># contig_mode="concat"</span>
 <a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="c1"># Concatenated full genome</span>
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="n">seq</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_host_sequence</span><span class="p">(</span><span class="s2">"GCF_000005845"</span><span class="p">,</span> <span class="n">contig_mode</span><span class="o">=</span><span class="s2">"concat"</span><span class="p">)</span>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="c1"># Only the longest contig; warns when that is not the whole genome</span>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="n">seq</span> <span class="o">=</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_host_sequence</span><span class="p">(</span><span class="s2">"GCF_000005845"</span><span class="p">,</span> <span class="n">contig_mode</span><span class="o">=</span><span class="s2">"first"</span><span class="p">)</span>
 </code></pre></div>
-<p><code>get_host_sequence()</code> is the <strong>only</strong> retrieval call that defaults to <code>"first"</code>, because it is the
-low-level single-host lookup; it logs a warning the first time each multi-contig host is truncated
-that way. Every bulk and pair path defaults to the whole assembly:</p>
+<p><strong>Every path returns the whole assembly by default.</strong> There is no call that quietly gives you less:</p>
 <table>
 <thead>
 <tr>
@@ -2356,11 +2362,11 @@ that way. Every bulk and pair path defaults to the whole assembly:</p>
 </thead>
 <tbody>
 <tr>
-<td><code>get_host_sequence()</code></td>
-<td><code>"first"</code> — warns when that is not the whole genome</td>
+<td><code>get_host_sequence()</code>, <code>get_host_sequences()</code></td>
+<td><code>"concat"</code></td>
 </tr>
 <tr>
-<td><code>get_host_sequences()</code>, <code>get_phage_host_pairs()</code>, <code>get_phage_host_pairs_iterator()</code>, <code>query_phage_host_pairs()</code></td>
+<td><code>get_phage_host_pairs()</code>, <code>get_phage_host_pairs_iterator()</code>, <code>query_phage_host_pairs()</code></td>
 <td><code>"concat"</code></td>
 </tr>
 <tr>
@@ -2369,10 +2375,12 @@ that way. Every bulk and pair path defaults to the whole assembly:</p>
 </tr>
 <tr>
 <td><code>PhageHostStreamingDataset</code>, <code>PhageHostIndexedDataset</code></td>
-<td><strong>first contig in file order; no option</strong> — see <a href="../machine-learning/">Machine-Learning Datasets</a></td>
+<td><code>"concat"</code> (since 0.9.0; before that, the first contig in file order with no option)</td>
 </tr>
 </tbody>
 </table>
+<p>Passing <code>contig_mode="first"</code> anywhere returns the <strong>longest</strong> contig and logs a warning the first
+time each multi-contig host is truncated that way.</p>
 <p><strong>Contig ordering</strong> (used by all genome methods):</p>
 <table>
 <thead>
@@ -2415,13 +2423,13 @@ that way. Every bulk and pair path defaults to the whole assembly:</p>
 <a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a><span class="p">)</span>
 </code></pre></div>
 <h3 id="memory-efficient-batch-iteration-with-full-genomes">Memory-Efficient Batch Iteration with Full Genomes<a class="headerlink" href="#memory-efficient-batch-iteration-with-full-genomes" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1"># Iterator default (single contig per host)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1"># Iterator default: the whole host assembly in each batch</span>
 <a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="k">for</span> <span class="n">batch_df</span> <span class="ow">in</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs_iterator</span><span class="p">(</span><span class="n">batch_size</span><span class="o">=</span><span class="mi">1000</span><span class="p">):</span>
 <a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Processing </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">batch_df</span><span class="p">)</span><span class="si">}</span><span class="s2"> pairs"</span><span class="p">)</span>
 <a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="c1"># Full concatenated host genome in each batch</span>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="c1"># Only the longest contig, if that is genuinely what you want</span>
 <a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="k">for</span> <span class="n">batch_df</span> <span class="ow">in</span> <span class="n">retriever</span><span class="o">.</span><span class="n">get_phage_host_pairs_iterator</span><span class="p">(</span>
-<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>    <span class="n">host_contig_mode</span><span class="o">=</span><span class="s2">"concat"</span><span class="p">,</span>
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>    <span class="n">host_contig_mode</span><span class="o">=</span><span class="s2">"first"</span><span class="p">,</span>
 <a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a>    <span class="n">batch_size</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span>
 <a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="p">):</span>
 <a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Batch: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">batch_df</span><span class="p">)</span><span class="si">}</span><span class="s2"> pairs"</span><span class="p">)</span>

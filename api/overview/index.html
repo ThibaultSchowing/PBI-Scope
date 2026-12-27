@@ -2713,9 +2713,19 @@ the same data but lives in the data volume, so searching it over HTTP works eith
 </tr>
 </tbody>
 </table>
-<p><strong>Paging.</strong> Put a deterministic order and the offset in <code>where</code> and the page size in <code>limit</code>:
-<code>where=Source_DB = 'RefSeq' ORDER BY Phage_ID LIMIT 500 OFFSET 1000</code> (adding <code>limit=500</code> changes nothing). Without an
-<code>ORDER BY</code>, pages are not guaranteed to be disjoint.</p>
+<p><strong>Paging.</strong> Put the offset in <code>where</code> and the page size in <code>limit</code>:
+<code>where=Source_DB = 'RefSeq' LIMIT 500 OFFSET 1000</code> (adding <code>limit=500</code> changes nothing). Since 0.9.0 the
+rows come back in a deterministic order by default, so pages are disjoint without your having to
+supply one; add your own <code>ORDER BY …</code> in <code>where</code> when you want a particular order rather than merely
+a stable one.</p>
+<div class="admonition warning">
+<p class="admonition-title">Before 0.9.0 a <code>limit</code> returned an arbitrary subset</p>
+<p>No default order meant no guaranteed row order, and DuckDB genuinely varied it between
+connections — the same unordered <code>LIMIT 4</code> returned three <em>different sets of records</em> in three
+runs. Pages could overlap or skip rows, and the same request could answer differently each time.
+If you have stored results from an earlier version, do not assume a repeat of the request
+reproduces them.</p>
+</div>
 <h3 id="phage-host-pairs"><code>/phage-host-pairs</code><a class="headerlink" href="#phage-host-pairs" title="Permanent link">&para;</a></h3>
 <table>
 <thead>

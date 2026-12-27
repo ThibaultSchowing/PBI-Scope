@@ -1757,22 +1757,23 @@ megabases — so for anything beyond a few thousand pairs, stream.</p>
 <li><strong>Missing sequences are skipped with a warning, not an error.</strong> Pass <code>missing_hosts_csv</code> and read
   it after an epoch rather than trusting the sample count.</li>
 <li>
-<p><strong>Host genomes come back whole on every query path.</strong> <code>get_phage_host_pairs</code>,
-  <code>get_phage_host_pairs_iterator</code>, <code>query_phage_host_pairs</code> and <code>get_host_sequences</code> all default to
-  <code>host_contig_mode="concat"</code>, as does the <code>/phage-host-pairs</code> endpoint. Only <code>get_host_sequence()</code>,
-  the single-host call, still defaults to <code>"first"</code>, and it warns once per host when that returns
-  less than the whole assembly.</p>
+<p><strong>Host genomes come back whole on every path, including these datasets.</strong>
+  <code>PhageHostStreamingDataset</code>, <code>PhageHostIndexedDataset</code>, <code>get_phage_host_pairs</code>,
+  <code>get_phage_host_pairs_iterator</code>, <code>query_phage_host_pairs</code>, <code>get_host_sequences</code>,
+  <code>get_host_sequence</code> and the <code>/phage-host-pairs</code> endpoint all default to the whole assembly. Pass
+  <code>host_contig_mode="first"</code> to get only the longest contig; nothing gives you less by default.</p>
 <div class="admonition warning">
-<p class="admonition-title">The streaming datasets are the exception, and they take no contig mode</p>
-<p><code>PhageHostStreamingDataset</code> and <code>PhageHostIndexedDataset</code> return
-<strong>the first contig in file order</strong> — not the longest, and not the assembly — and they accept
-no <code>contig_mode</code> argument and emit no warning
-(<code>streaming_dataset.py:366</code> and <code>:973</code>). That is the whole genome for a complete assembly,
-which most public host genomes are, but on a draft assembly it is a fraction of one: over the
-200 draft assemblies of an external laboratory dataset the longest contig was a median 10.6%
-of the genome, and the first contig can be smaller still. <strong>If your hosts include Scaffold or
-Contig assemblies (106,742 of the 1,252,358 links) or private draft assemblies, build the
-batch from <code>get_phage_host_pairs_iterator</code> instead</strong>, which honours <code>host_contig_mode</code>.</p>
+<p class="admonition-title">If you trained a model before 0.9.0, your host sequences have changed</p>
+<p>Until 0.9.0 the two dataset classes returned <strong>the first contig in file order</strong> — not the
+longest, and not the assembly — with no parameter to change it and no warning. That is the
+whole genome for a complete assembly, which most public host genomes are, but on a draft
+assembly it was a fraction of one: over the 200 draft assemblies of an external laboratory
+dataset the longest contig was a median 10.6% of the genome, and the first contig can be
+smaller still.</p>
+<p><strong>A run that included Scaffold or Contig hosts (106,742 of the 1,252,358 links) or private
+draft assemblies was trained on partial genomes.</strong> Re-run it, or pin the old shape with
+<code>host_contig_mode="first"</code> — though note even that is not identical, because it now returns
+the <em>longest</em> contig rather than whichever happened to be first in the file.</p>
 </div>
 </li>
 </ul>
