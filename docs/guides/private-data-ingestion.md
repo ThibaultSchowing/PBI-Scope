@@ -14,6 +14,39 @@ PBI-Scope can ingest private sources from `private_data/` in addition to public 
 
     Without this step, the pipeline will reuse the cached manifest and your changes will be ignored.
 
+## A real worked example, from public data
+
+`private_data/test_private/` is synthetic and deliberately tiny — five phages, three hosts — so it
+shows the layout but exercises nothing. For a real one, build the published *Klebsiella* host-range
+panel of Boeckaerts *et al.* (2024) into a private source:
+
+```bash
+python3 scripts/fetch_klebsiella_panel.py        # ~357 MB download, a few minutes
+```
+
+It downloads the data from Zenodo ([doi:10.5281/zenodo.11061100](https://doi.org/10.5281/zenodo.11061100),
+CC BY 4.0), verifies each file against a pinned MD5, converts it to the layout below, and asserts the
+result: **10,006 laboratory-tested pairs** (333 interactions and 9,673 tested non-interactions) over
+105 phages and 200 host strains. The data are **not redistributed** with PBI-Scope — the script
+fetches them, so the result is reproducible without anyone re-hosting somebody else's archive. Output
+goes to `private_data/klebsiella_panel/`, which `.gitignore` excludes like any other private source.
+
+Two things make this panel worth having as the worked example:
+
+- **It records tested non-interactions**, which no public phage aggregation does. PhageScope records
+  interactions, observed or predicted, and has no category for a pair that was tested and did not
+  interact. So it is the only way to check the negative-sampling behaviour against real negatives —
+  see [`scripts/compare_negative_strategies.py`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/scripts/compare_negative_strategies.py).
+- **Its hosts are draft assemblies of clinical isolates**, a median of 93.5 contigs each, where the
+  public build is almost all complete reference genomes. That is the shape of data a laboratory
+  actually has, and it is what exercises the contig handling described under
+  [Mandatory rules](#mandatory-rules).
+
+The script's docstring sets out the three conversions any such dataset needs — host contigs renamed
+to the `Host_ID`, records newline-terminated before concatenation, and outcomes given a label from
+[`NON_INTERACTION_LABELS`](#labels-that-deny-an-interaction) — plus the two traps in the published
+archives (BLAST index files beside the FASTA files, and macOS resource forks).
+
 ## Directory structure
 
 Each private source is a subdirectory under the private data root. There are two modes:

@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+### Added
+
+- **`scripts/fetch_klebsiella_panel.py` builds a real private source from public data.** Until now the only worked example of the private-data path was `private_data/test_private/`, which is synthetic and deliberately tiny: five phages, three hosts, nothing exercised. This script downloads the published *Klebsiella* host-range panel of Boeckaerts *et al.* (2024) from Zenodo ([doi:10.5281/zenodo.11061100](https://doi.org/10.5281/zenodo.11061100), CC BY 4.0), verifies each file against a pinned MD5, converts it to the documented private-source layout and asserts the result: **10,006 laboratory-tested pairs** (333 interactions, 9,673 tested non-interactions) over 105 phages and 200 host strains, 18,764 host contigs. The output passes `validate_private_source` with no errors and no warnings.
+
+    **Nothing is redistributed.** The data stay with their authors; the script fetches them, so the example is reproducible without PBI-Scope re-hosting a 357 MB archive, and the **version** DOI is pinned rather than the concept DOI so a later release cannot silently change those counts.
+
+    Two properties make this panel the right example. It records **tested non-interactions**, which no public phage aggregation does — PhageScope records interactions, observed or predicted, with no category for a pair that was tested and did not interact — so it is the only way to check negative sampling against real negatives, which is what [`scripts/compare_negative_strategies.py`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/scripts/compare_negative_strategies.py) does. And its hosts are **draft assemblies of clinical isolates**, a median of 93.5 contigs each, where the public build is almost all complete reference genomes.
+
+    The script's docstring documents the three conversions any laboratory dataset needs, each a property of the format rather than an accident of this one: host contigs renamed to `<Host_ID>`, `<Host_ID>_c2`, … because the validator requires the first token of a host file's first header to be the `Host_ID` and forbids repeats within a file; every record newline-terminated, because **56 of the 105 published phage files do not end in a newline** and concatenating them as given glues one record's last line onto the next header and loses those 56; and outcomes labelled with a term from `NON_INTERACTION_LABELS`, so a tested non-interaction is stored as a denial rather than served as a link. It also handles two traps in the archives themselves — `klebsiella_genomes.zip` ships BLAST index files (`.ndb`, `.ntf`, `.nto`, `.not`) beside the 200 FASTA files, and both archives carry macOS `__MACOSX`/`._*` resource forks.
+
+    `tests/test_fetch_klebsiella_panel.py` (16 tests, no network) covers the conversion logic, including a zip member that would escape the archive. The newline fix is mutation-tested: removing it makes the test report the real failure, `ACGT>p2 …`.
+
 ## [0.9.0] - 2026-12-27
 
 ### Fixed
