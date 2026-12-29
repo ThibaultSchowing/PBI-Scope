@@ -43,6 +43,7 @@ nav:
       - Analysis Container: guides/analysis-guide.md
       - Building Custom Containers: guides/custom-containers.md
       - Private Data Ingestion: guides/private-data-ingestion.md
+      - Public Datasets: guides/public-datasets.md
       - Pipeline Logs: guides/logging.md
       - Docker Guide: guides/docker-guide.md
       - n8n Workflows: guides/n8n-integration.md

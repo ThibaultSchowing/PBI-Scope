@@ -354,8 +354,10 @@ def _db(tmp_path, provenance_parquet, *, with_provenance=True, with_private=Fals
 def test_view_exposes_evidence_columns(tmp_path, provenance_parquet):
     conn = _db(tmp_path, provenance_parquet)
     cols = [r[0] for r in conn.execute("DESCRIBE phage_host_associations").fetchall()]
+    # Phage_Source_DB is appended, not inserted: the view's contract is that
+    # the key columns come first and later work adds to the tail.
     assert cols == ["Phage_ID", "Source_DB", "Host_ID", "Host_Evidence",
-                    "Host_Method", "Provenance_Match_Status"]
+                    "Host_Method", "Provenance_Match_Status", "Phage_Source_DB"]
 
 
 def test_view_gives_shared_accession_its_per_source_evidence(tmp_path, provenance_parquet):
@@ -405,8 +407,10 @@ def test_view_without_provenance_still_has_the_columns(tmp_path, provenance_parq
     """Builds without the snapshot must keep every consumer query valid."""
     conn = _db(tmp_path, provenance_parquet, with_provenance=False)
     cols = [r[0] for r in conn.execute("DESCRIBE phage_host_associations").fetchall()]
+    # Phage_Source_DB is appended, not inserted: the view's contract is that
+    # the key columns come first and later work adds to the tail.
     assert cols == ["Phage_ID", "Source_DB", "Host_ID", "Host_Evidence",
-                    "Host_Method", "Provenance_Match_Status"]
+                    "Host_Method", "Provenance_Match_Status", "Phage_Source_DB"]
     assert conn.execute(
         "SELECT COUNT(*) FROM phage_host_associations WHERE Host_Evidence IS NULL"
     ).fetchone()[0] == 4

@@ -51,7 +51,14 @@ RUN pip install --no-cache-dir --trusted-host pypi.org --trusted-host files.pyth
     scikit-learn>=1.3.0 \
     keras>=2.15.0 \
     tensorflow>=2.15.0 \
-    pyyaml>=6.0
+    pyyaml>=6.0 \
+    openpyxl>=3.1.0,<4.0.0
+
+# Note on the block above: it deliberately runs AFTER `pip install -e /app/`,
+# whose bounds then already hold. A bare `duckdb>=0.9.0` here is a no-op rather
+# than an upgrade, because pip leaves a satisfied requirement alone -- verified,
+# not assumed. Reordering these two steps, or adding `-U`, would lose the cap
+# that `tests/test_dependency_bounds.py` guards in setup.py.
 
 # Expose Jupyter Lab port
 EXPOSE 8888

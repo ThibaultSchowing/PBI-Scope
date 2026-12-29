@@ -30,6 +30,14 @@ PAIR_ROW_ORDER = "Phage_ID, Host_ID, Phage_Source"
 PHAGE_ROW_ORDER = "Phage_ID, Source_DB"
 HOST_ROW_ORDER = "Host_ID"
 PROTEIN_ROW_ORDER = "Protein_ID, Source_DB, Phage_ID"
+# One interaction can have several conditions and several measurements, so the
+# identity alone does not order them; the second term is what makes a
+# ``limit=N`` over these tables return the same rows twice running.
+INTERACTION_ROW_ORDER = "Phage_ID, Host_ID, Source_DB, Interaction_ID"
+CONDITION_ROW_ORDER = "Interaction_ID, Agent, Dose_Value"
+MEASUREMENT_ROW_ORDER = "Interaction_ID, Metric, Observation_Index"
+COMPOUND_ROW_ORDER = "Name, Compound_Key"
+ATTRIBUTE_ROW_ORDER = "entity_id, attribute_key"
 
 
 def parse_where_clause(where_clause: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
@@ -317,15 +325,27 @@ def association_phage_join(conn, pha: str = "pha", p: str = "p") -> str:
     pairs carries a different host evidence label, the duplicate is not
     harmless once evidence is in play.
 
-    Databases built before ``Source_DB`` was carried onto the associations
-    cannot tell the two apart; for those the old ``Phage_ID``-only join is the
-    best available and is kept so they still answer.
+    ⚠️ **The column it joins on is ``Phage_Source_DB``, not ``Source_DB``.**
+    ``Source_DB`` is *who observed*; ``Phage_Source_DB`` is *where the phage
+    lives*. They were the same thing while entities and observations always
+    came from one source, and they are still equal in every public row and in
+    every private row written before cross-source references existed - so this
+    changes nothing that already exists. Once a private source records an
+    interaction against a phage held by another source, the association carries
+    the observer's name in ``Source_DB`` and joining on it finds **nothing**,
+    turning the fix above into a silent data loss.
+
+    Databases built before either column was carried onto the associations
+    cannot tell the two apart; for those the older join is the best available
+    and is kept so they still answer.
     """
     try:
         cols = {row[0] for row in conn.execute("DESCRIBE phage_host_associations").fetchall()}
     except Exception:  # pragma: no cover - view missing; the main query will say so
         cols = set()
     condition = f"{pha}.Phage_ID = {p}.Phage_ID"
-    if "Source_DB" in cols:
+    if "Phage_Source_DB" in cols:
+        condition += f" AND {pha}.Phage_Source_DB = {p}.Source_DB"
+    elif "Source_DB" in cols:
         condition += f" AND {pha}.Source_DB = {p}.Source_DB"
     return condition

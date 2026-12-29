@@ -70,6 +70,11 @@ setup(
             "torch>=2.0.0,<3.0.0",
             "scikit-learn>=1.3.0,<2.0.0",
         ],
+        # Public-dataset adapters (``pbi datasets``). Optional because only an
+        # adapter whose deposit is a workbook needs it, and most are not.
+        "datasets": [
+            "openpyxl>=3.1.0,<4.0.0",
+        ],
     },
     
     # Command-line scripts (optional)

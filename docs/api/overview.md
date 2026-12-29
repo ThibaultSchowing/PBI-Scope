@@ -96,6 +96,66 @@ excludes BLAST and DeepHost predictions. An unknown value, or a database built w
 provenance, is answered with `400` rather than an empty result. See
 [Host Resolution](../database/host-resolution.md#host-evidence-provenance).
 
+### Interactions, conditions and measurements
+
+New in 0.10.0. These serve the private-data tables that record *what was done to the bacterium* and
+*what was measured* — a phage–antibiotic synergy assay is a phage, a host, a compound at a
+concentration, and an outcome, and before 0.10.0 an interaction was one free-text label on a pair
+with nowhere to put either half.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/interactions` | Private interaction rows with their own labels and `Interaction_ID` |
+| GET | `/interaction-conditions` | What was applied, with the compound's name, InChIKey and weight joined in |
+| GET | `/interaction-measurements` | What was measured; summary rows and raw observations |
+| GET | `/interaction-attributes` | Columns a dataset carried that PBI-Scope does not model |
+| GET | `/compounds` | The compound dimension |
+
+All five are keyed on `Interaction_ID` and compose: take an observation from `/interactions`, then
+ask what was applied to it and what came out.
+
+```bash
+# Observations made under a perturbation. They are deliberately absent from
+# phage_host_associations, so this is the only way to reach one.
+curl -s -H "X-API-Key: $PBI_API_KEY" \
+  "http://localhost:8000/interactions?has_condition=true&limit=5"
+
+curl -s -H "X-API-Key: $PBI_API_KEY" \
+  "http://localhost:8000/interaction-conditions?interaction_id=<id>"
+curl -s -H "X-API-Key: $PBI_API_KEY" \
+  "http://localhost:8000/interaction-measurements?interaction_id=<id>"
+
+# What this build failed to resolve to a structure, and what it actually uses
+curl -s -H "X-API-Key: $PBI_API_KEY" "http://localhost:8000/compounds?key_type=name"
+curl -s -H "X-API-Key: $PBI_API_KEY" "http://localhost:8000/compounds?used_only=true"
+```
+
+Three things to know before relying on them:
+
+!!! warning "A build made before 0.10.0 answers `400`, not an empty result"
+    These tables do not exist on an older database, and a client cannot inspect the schema over
+    HTTP — so an empty `200` would be indistinguishable from "nothing was recorded", which is the
+    opposite of the truth. The `400` names the missing table and says to rebuild. This follows the
+    same rule as `host_evidence` above.
+
+    The `pbi` package behaves **differently on purpose**: `retriever.get_interaction_conditions()`
+    returns an empty frame with its full column list, so a notebook runs against an older build
+    without a `try`/`except`. Local code can check the schema; a remote client cannot.
+
+- **`Metric`, `Call` and `Condition_Type` are open vocabularies** and are *not* validated. The
+  metric vocabulary genuinely is open — FICI, Bliss, HSA, Loewe, ZIP — and plenty of published work
+  reports no synergy metric at all. An unrecognised value therefore gives `200` with no rows, not
+  `400`. `key_type` is the one closed vocabulary (`inchikey` or `name`), so an unknown value there
+  *is* a `400`.
+- **A `Call` means nothing without its thresholds**, so `Threshold_Synergy` and
+  `Threshold_Antagonism` are returned beside it: published work does not agree on the FICI cutoffs.
+- **`summary_only=true`** keeps the summary rows (`N`, `Dispersion`) and drops the raw
+  per-observation rows behind them. Without it, averaging `Value` mixes a mean into the population
+  it summarises.
+
+See [Private Data Ingestion](../guides/private-data-ingestion.md#reading-conditions-measurements-and-compounds-back)
+for the same five readers on a local build.
+
 ### Sequence Retrieval
 
 | Method | Endpoint | Description |

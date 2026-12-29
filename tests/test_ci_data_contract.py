@@ -229,3 +229,316 @@ class TestNegativesAndBatches:
         # longer (it once asked DuckDB for batch_size * 2048 rows).
         assert sum(batches) > 0, "the iterator yielded nothing"
         assert max(batches) <= 7
+
+
+# ---------------------------------------------------------------------------
+# Every recorded interaction has a re-derivable identity
+# ---------------------------------------------------------------------------
+
+class TestInteractionIdentity:
+    """Checks the identity against a database the pipeline actually built.
+
+    The unit tests build their own databases, so they verify the code. These
+    verify the *product*: that a real `create_duckdb` run wrote identities, that
+    they are unique, and that each one still recomputes from the row it
+    addresses. Anything referring to an interaction - curated notes, derived
+    features, the conditions and measurements tables - depends on that holding
+    on the real build and not only in a fixture.
+    """
+
+    @pytest.fixture(scope="class")
+    def interactions(self, conn):
+        if "private_interactions" not in {
+            row[0] for row in conn.execute("SHOW TABLES").fetchall()
+        }:
+            _missing("no private_interactions table in this build")
+        if "Interaction_ID" not in _columns(conn, "private_interactions"):
+            _missing("private_interactions has no Interaction_ID (database built before 0.10.0)")
+        cursor = conn.execute("SELECT * FROM private_interactions WHERE source_type = 'private'")
+        names = [description[0] for description in cursor.description]
+        rows = [dict(zip(names, row)) for row in cursor.fetchall()]
+        if not rows:
+            _missing("no private interactions in this build")
+        return rows
+
+    def test_every_private_interaction_is_identified(self, interactions):
+        unidentified = [row for row in interactions if not row["Interaction_ID"]]
+        assert unidentified == [], f"{len(unidentified)} private rows carry no Interaction_ID"
+
+    def test_identities_are_unique(self, interactions):
+        ids = [row["Interaction_ID"] for row in interactions]
+        assert len(set(ids)) == len(ids)
+
+    @pytest.fixture(scope="class")
+    def conditions_by_interaction(self, conn):
+        """Stored conditions, grouped, so an identity can be recomputed."""
+        if "private_interaction_conditions" not in {
+            row[0] for row in conn.execute("SHOW TABLES").fetchall()
+        }:
+            return {}
+        from pbi.private_data import CONDITION_COLUMNS
+
+        cursor = conn.execute(
+            "SELECT * FROM private_interaction_conditions WHERE source_type = 'private'"
+        )
+        names = [description[0] for description in cursor.description]
+        grouped: dict = {}
+        for row in cursor.fetchall():
+            record = dict(zip(names, row))
+            grouped.setdefault(record["Interaction_ID"], []).append(
+                {field: record.get(field) for field in CONDITION_COLUMNS}
+            )
+        return grouped
+
+    def test_each_identity_recomputes_from_its_stored_row(
+        self, interactions, conditions_by_interaction
+    ):
+        """The property the whole design rests on, checked on the real build.
+
+        An id that cannot be recomputed from the row it addresses is a number,
+        not an identifier - and nothing downstream could verify that a stored
+        reference still points where it did.
+
+        A condition-bearing interaction is recomputed from its stored condition
+        rows as well, with the resolved ``Compound_Key`` dropped: that value is
+        derived at ingestion and deliberately outside the identity, so a reader
+        re-deriving an id must drop it too. If this fails on a build where the
+        unit tests pass, the resolution has leaked into the key.
+        """
+        from pbi.interaction_id import compute_interaction_id
+        from pbi.private_data import condition_identity_view
+
+        mismatched = []
+        for row in interactions:
+            stored_id = row["Interaction_ID"]
+            if not stored_id:
+                continue
+            views = [
+                condition_identity_view(condition)
+                for condition in conditions_by_interaction.get(stored_id, [])
+            ]
+            again = compute_interaction_id(
+                {key: value for key, value in row.items() if key != "Interaction_ID"},
+                conditions=views or None,
+            )
+            if again != stored_id:
+                mismatched.append(stored_id)
+        assert mismatched == [], f"{len(mismatched)} identities do not match their row"
+
+    def test_the_key_columns_are_present(self, conn, interactions):
+        """A key component the build does not store makes the above impossible."""
+        from pbi.interaction_id import INTERACTION_KEY_FIELDS
+
+        columns = _columns(conn, "private_interactions")
+        assert set(INTERACTION_KEY_FIELDS) <= columns
+
+    def test_attributes_point_at_an_interaction_that_exists(self, conn, interactions):
+        orphans = conn.execute("""
+            SELECT COUNT(*) FROM private_entity_attributes a
+            WHERE a.entity_type = 'interaction'
+              AND NOT EXISTS (
+                  SELECT 1 FROM private_interactions i
+                  WHERE i.Interaction_ID = a.entity_id
+              )
+        """).fetchone()[0]
+        assert orphans == 0, f"{orphans} attribute rows reference no interaction"
+
+    def test_a_numeric_attribute_is_typed_as_one(self, conn, interactions):
+        """`test_private` carries `Year_Isolated`, which is a number."""
+        if "attribute_value_num" not in _columns(conn, "private_entity_attributes"):
+            _missing("private_entity_attributes has no attribute_value_num (built before 0.10.0)")
+        rows = conn.execute("""
+            SELECT value_type, attribute_value_num
+            FROM private_entity_attributes
+            WHERE attribute_key = 'Year_Isolated'
+        """).fetchall()
+        if not rows:
+            _missing("this build's private source has no Year_Isolated column")
+        assert {row[0] for row in rows} == {"number"}
+        assert all(row[1] is not None for row in rows)
+
+
+class TestConditionsAndMeasurements:
+    """The two 0.10.0 link tables, checked against a database the pipeline built.
+
+    Every assertion here is about referential integrity and about the one rule a
+    future change is most likely to break by accident: a condition-bearing
+    interaction must not reach ``phage_host_associations``.
+    """
+
+    @pytest.fixture(scope="class")
+    def tables(self, conn):
+        present = {row[0] for row in conn.execute("SHOW TABLES").fetchall()}
+        for table in ("private_interaction_conditions", "private_interaction_measurements"):
+            if table not in present:
+                _missing(f"no {table} in this build (database built before 0.10.0)")
+        return present
+
+    def test_both_tables_exist_even_with_no_conditions(self, tables):
+        """Created unconditionally, so a query or an endpoint can join them
+        without first asking whether they exist."""
+        assert "private_interaction_conditions" in tables
+        assert "private_interaction_measurements" in tables
+
+    def test_every_condition_points_at_an_interaction(self, conn, tables):
+        orphans = conn.execute("""
+            SELECT COUNT(*) FROM private_interaction_conditions c
+            WHERE NOT EXISTS (
+                SELECT 1 FROM private_interactions i
+                WHERE i.Interaction_ID = c.Interaction_ID
+            )
+        """).fetchone()[0]
+        assert orphans == 0, f"{orphans} condition rows reference no interaction"
+
+    def test_every_measurement_points_at_an_interaction(self, conn, tables):
+        orphans = conn.execute("""
+            SELECT COUNT(*) FROM private_interaction_measurements m
+            WHERE NOT EXISTS (
+                SELECT 1 FROM private_interactions i
+                WHERE i.Interaction_ID = m.Interaction_ID
+            )
+        """).fetchone()[0]
+        assert orphans == 0, f"{orphans} measurement rows reference no interaction"
+
+    def test_has_condition_agrees_with_the_conditions_table(self, conn, tables):
+        """``has_condition`` is stored rather than recomputed, so it can drift.
+
+        It is the column every consumer filters on, and a drift would quietly
+        move interactions in or out of ``phage_host_associations``.
+        """
+        if "has_condition" not in _columns(conn, "private_interactions"):
+            _missing("private_interactions has no has_condition (built before 0.10.0)")
+        disagreeing = conn.execute("""
+            SELECT COUNT(*) FROM private_interactions i
+            WHERE i.source_type = 'private'
+              AND COALESCE(i.has_condition, FALSE) <> EXISTS (
+                  SELECT 1 FROM private_interaction_conditions c
+                  WHERE c.Interaction_ID = i.Interaction_ID
+              )
+        """).fetchone()[0]
+        assert disagreeing == 0, f"{disagreeing} interactions disagree with their conditions"
+
+    def test_no_conditioned_pair_reaches_the_association_table(self, conn, tables):
+        """The rule with the furthest reach: a pair that clears infection only
+        under a perturbation has not been shown to interact on its own."""
+        if "has_condition" not in _columns(conn, "private_interactions"):
+            _missing("private_interactions has no has_condition (built before 0.10.0)")
+        leaked = conn.execute("""
+            SELECT COUNT(*) FROM private_phage_host_associations a
+            WHERE NOT EXISTS (
+                SELECT 1 FROM private_interactions i
+                WHERE i.Phage_ID = a.Phage_ID AND i.Host_ID = a.Host_ID
+                  AND i.Source_DB = a.Source_DB
+                  AND COALESCE(i.has_condition, FALSE) = FALSE
+            )
+        """).fetchone()[0]
+        assert leaked == 0, f"{leaked} association rows come only from conditioned interactions"
+
+    def test_a_resolved_compound_key_names_a_compound_that_exists(self, conn, tables):
+        """A dangling key would join to nothing and read as a missing compound
+        rather than as a broken reference."""
+        dangling = conn.execute("""
+            SELECT COUNT(*) FROM private_interaction_conditions c
+            WHERE c.Compound_Key IS NOT NULL
+              AND NOT EXISTS (
+                  SELECT 1 FROM dim_compound d WHERE d.Compound_Key = c.Compound_Key
+              )
+        """).fetchone()[0]
+        assert dangling == 0, f"{dangling} conditions name a compound that is not in dim_compound"
+
+    def test_the_shipped_compound_seed_is_loaded(self, conn, tables):
+        """Without the seed a laboratory writing a common antibiotic's name gets
+        a name key, and name keys do not join across laboratories."""
+        seeded = conn.execute(
+            "SELECT COUNT(*) FROM dim_compound WHERE Key_Type = 'inchikey'"
+        ).fetchone()[0]
+        if seeded == 0:
+            _missing("this build shipped no compound seed")
+        assert seeded >= 40, f"only {seeded} structure-keyed compounds; the seed ships 49"
+
+
+class TestTheReadersAgainstARealBuild:
+    """The four 0.10.0 accessors, run against a database the pipeline built.
+
+    The unit tests cover them against sources they construct themselves. What
+    only a real build can check is that they survive the shipped compound seed
+    and a public catalogue beside the private rows: every one of them touches
+    tables that exist on a build with no private data at all, and must answer
+    rather than raise there.
+    """
+
+    @pytest.fixture(scope="class")
+    def tables(self, conn):
+        present = {row[0] for row in conn.execute("SHOW TABLES").fetchall()}
+        if "private_interaction_conditions" not in present:
+            _missing("no conditions table in this build (database built before 0.10.0)")
+        return present
+
+    def test_each_reader_answers_on_this_build(self, retriever, tables):
+        """Including on a build with no private data, which is the common case.
+
+        An accessor that raised here would break a notebook on every public-only
+        build, and that is exactly where most readers will run it.
+        """
+        from pbi.metadata_queries import MetadataQueriesMixin
+
+        expected = {
+            "get_interaction_conditions": MetadataQueriesMixin.CONDITION_RESULT_COLUMNS,
+            "get_interaction_measurements": MetadataQueriesMixin.MEASUREMENT_RESULT_COLUMNS,
+            "get_interaction_attributes": MetadataQueriesMixin.ATTRIBUTE_RESULT_COLUMNS,
+        }
+        for method, columns in expected.items():
+            frame = getattr(retriever, method)(limit=5)
+            assert list(frame.columns) == columns, method
+            assert len(frame) <= 5, method
+
+    def test_the_seed_is_readable_and_structure_keyed(self, retriever, tables):
+        compounds = retriever.get_compounds(key_type="inchikey", limit=100)
+        if compounds.empty:
+            _missing("this build shipped no compound seed")
+        assert len(compounds) >= 40
+        assert compounds["InChIKey"].notna().all()
+
+    def test_a_conditioned_observation_is_only_reachable_through_the_reader(
+        self, retriever, conn, tables
+    ):
+        """The regression this commit repairs, checked on real data.
+
+        A conditioned interaction is absent from ``phage_host_associations`` by
+        design, so ``get_private_interactions`` is the only way to it - and it
+        must report ``asserts_interaction`` from the interaction itself, never
+        by joining to the association table, which holds condition-free rows
+        only and therefore defaults a conditioned denial to True.
+        """
+        conditioned = retriever.get_private_interactions(has_condition=True)
+        if conditioned.empty:
+            _missing("this build records no conditioned interactions")
+
+        assert conditioned["Interaction_ID"].notna().all()
+        identities = set(conditioned["Interaction_ID"])
+        stored = conn.execute(
+            """
+            SELECT Interaction_ID, COALESCE(asserts_interaction, TRUE)
+            FROM private_interactions
+            WHERE COALESCE(has_condition, FALSE)
+            """
+        ).fetchall()
+        assert {i for i, _ in stored} == identities
+        reported = dict(zip(conditioned["Interaction_ID"], conditioned["asserts_interaction"]))
+        for identity, flag in stored:
+            assert bool(reported[identity]) is bool(flag), identity
+
+    def test_conditions_and_measurements_resolve_to_their_interaction(
+        self, retriever, tables
+    ):
+        """The accessors compose on ``Interaction_ID``, which is the whole point
+        of giving an interaction an identity."""
+        conditions = retriever.get_interaction_conditions(limit=1)
+        if conditions.empty:
+            _missing("this build records no conditions")
+
+        identity = conditions["Interaction_ID"].iloc[0]
+        assert not retriever.get_interaction_conditions(interaction_id=identity).empty
+        assert not retriever.get_private_interactions().query(
+            "Interaction_ID == @identity"
+        ).empty

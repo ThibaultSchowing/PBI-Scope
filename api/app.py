@@ -443,6 +443,13 @@ async def root():
             "phage_host_metadata": "/phage-host-metadata",
             "phage_host_pairs": "/phage-host-pairs",
             "protein_metadata": "/protein-metadata",
+            # Interactions, conditions and measurements (0.10.0). A build made
+            # before 0.10.0 answers 400 on these rather than an empty 200.
+            "interactions": "/interactions",
+            "interaction_conditions": "/interaction-conditions",
+            "interaction_measurements": "/interaction-measurements",
+            "interaction_attributes": "/interaction-attributes",
+            "compounds": "/compounds",
             # Sequences
             "phages": "/phages (POST)",
             "proteins": "/proteins (POST)",
@@ -706,6 +713,305 @@ async def get_protein_metadata(
         return {"success": True, "rows": len(df), "data": _df_to_records(df)}
     except Exception as e:
         logger.error(f"Error getting protein metadata: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ── Interactions, conditions, measurements and compounds (0.10.0) ────────────
+#
+# These serve the private-data tables that record *what was done to the
+# bacterium* and *what was measured*. They follow the ``host_evidence``
+# precedent above on one point that matters for a remote client: a build that
+# cannot answer the question answers **400**, not an empty 200. A client cannot
+# inspect the schema over HTTP, so an empty 200 is indistinguishable from
+# "nothing was recorded", which is the opposite of the truth.
+#
+# ⚠️ That applies to the *table being absent*, not to filter values. ``Metric``,
+# ``Call`` and ``Condition_Type`` are **open vocabularies** - ingestion stores
+# them as given - so the API must not reject an unrecognised one: it would then
+# be unable to query data the database legitimately holds. ``key_type`` is the
+# one closed vocabulary (``compound_key()`` only ever produces ``inchikey`` or
+# ``name``), so there an unknown value really is a client error.
+
+CONDITION_TABLE = "private_interaction_conditions"
+MEASUREMENT_TABLE = "private_interaction_measurements"
+ATTRIBUTE_TABLE = "private_entity_attributes"
+COMPOUND_TABLE = "dim_compound"
+
+
+def _require_private_table(table: str, what: str) -> None:
+    """400 when this build has no such table, rather than an empty 200.
+
+    ⚠️ The message says the table is **absent**, not why. Since 0.10.0 the
+    pipeline creates these tables whether or not any private data exist
+    (``pbi.private_data.ensure_private_tables``), so a 0.10.0 build with no
+    private data answers an honest empty 200 and only an older build reaches
+    here. But a database can also be built by other means, so claiming a
+    version outright would be asserting something this function cannot check.
+    """
+    from pbi.query_utils import table_exists
+    if not table_exists(retriever.conn, table):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"{what} is not available on this build: it has no '{table}' table. "
+                "Databases built by PBI-Scope 0.10.0 and later always have it, empty "
+                "if no private data were ingested, so this build predates 0.10.0. "
+                "Rebuild the database to use this endpoint."
+            ),
+        )
+
+
+@app.get("/interactions")
+async def get_interactions_endpoint(
+    source_db: Optional[str] = Query(None, description="Keep one private source only"),
+    interaction: Optional[str] = Query(None, description="Keep one label only (case-insensitive)"),
+    asserts_interaction: Optional[bool] = Query(
+        None,
+        description="true for asserted interactions, false for tested non-interactions, omit for both",
+    ),
+    has_condition: Optional[bool] = Query(
+        None,
+        description=(
+            "true for observations made under a perturbation (an antibiotic, an inducer). "
+            "These are deliberately absent from phage_host_associations, so this is the only "
+            "way to reach one. Always false on a database written before 0.10.0."
+        ),
+    ),
+    limit: Optional[int] = Query(None, ge=1, le=MAX_ROW_LIMIT, description=LIMIT_QUERY_DESCRIPTION),
+):
+    """Private interaction rows with their own labels and identities.
+
+    ``phage_host_associations`` holds asserted, condition-free interactions only,
+    so a pair a user labelled as a tested non-infection, or one tested only under
+    an antibiotic, is not there. This is where those rows live, one per recorded
+    observation, identified by ``Interaction_ID``.
+    """
+    if retriever is None:
+        raise HTTPException(status_code=503, detail="Database not connected")
+    _require_private_table("private_interactions", "Private interactions")
+    try:
+        df = retriever.get_private_interactions(
+            source_db=source_db,
+            interaction=interaction,
+            asserts_interaction=asserts_interaction,
+            has_condition=has_condition,
+            limit=limit,
+        )
+        return {"success": True, "rows": len(df), "data": _df_to_records(df)}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error getting private interactions: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/interaction-conditions")
+async def get_interaction_conditions_endpoint(
+    interaction_id: Optional[str] = Query(None, description="One interaction only"),
+    source_db: Optional[str] = Query(None, description="One private source only"),
+    agent: Optional[str] = Query(None, description="The agent as written (case-insensitive)"),
+    compound: Optional[str] = Query(
+        None,
+        description=(
+            "A Compound_Key: an InChIKey, or 'name:<slug>'. Matches the *resolved* "
+            "molecule, so it finds rows whatever spelling of the name they used."
+        ),
+    ),
+    condition_type: Optional[str] = Query(
+        None,
+        description="compound, genetic, physical or none. An open vocabulary: not validated.",
+    ),
+    where: Optional[str] = Query(None, description="SQL WHERE clause fragment"),
+    limit: Optional[int] = Query(None, ge=1, le=MAX_ROW_LIMIT, description=LIMIT_QUERY_DESCRIPTION),
+):
+    """What was applied to the bacterium, per interaction.
+
+    A condition is not necessarily a compound: a host induced to filament against
+    an ``mreB`` construct is perturbed too. The compound's name, InChIKey and
+    molecular weight are joined in, so a client reading a dose does not need a
+    second request to learn what it was a dose of.
+    """
+    if retriever is None:
+        raise HTTPException(status_code=503, detail="Database not connected")
+    _require_private_table(CONDITION_TABLE, "Interaction conditions")
+    where = _validate_where_clause(where)
+    limit = _effective_limit(where, limit)
+    try:
+        df = retriever.get_interaction_conditions(
+            interaction_id=interaction_id,
+            source_db=source_db,
+            agent=agent,
+            compound=compound,
+            condition_type=condition_type,
+            where_clause=where,
+            limit=limit,
+        )
+        return {"success": True, "rows": len(df), "data": _df_to_records(df)}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error getting interaction conditions: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/interaction-measurements")
+async def get_interaction_measurements_endpoint(
+    interaction_id: Optional[str] = Query(None, description="One interaction only"),
+    source_db: Optional[str] = Query(None, description="One private source only"),
+    metric: Optional[str] = Query(
+        None,
+        description="plaque_radius_mm, MIC, FICI, ... An open vocabulary: not validated.",
+    ),
+    call: Optional[str] = Query(
+        None,
+        description=(
+            "synergy, additive, indifferent, antagonistic. An open vocabulary: not "
+            "validated. A call is returned with the thresholds that produced it, "
+            "because published work does not agree on the cutoffs."
+        ),
+    ),
+    summary_only: bool = Query(
+        False,
+        description=(
+            "Drop rows that carry an Observation_Index, keeping the summary rows "
+            "(N, Dispersion) only. Without it a client averaging Value mixes a mean "
+            "into the population it summarises."
+        ),
+    ),
+    where: Optional[str] = Query(None, description="SQL WHERE clause fragment"),
+    limit: Optional[int] = Query(None, ge=1, le=MAX_ROW_LIMIT, description=LIMIT_QUERY_DESCRIPTION),
+):
+    """What was measured, per interaction.
+
+    Long rather than wide, so one interaction can have several rows: a plaque
+    radius and a cell length from the same assay are two measurements of one
+    observation, not two observations.
+    """
+    if retriever is None:
+        raise HTTPException(status_code=503, detail="Database not connected")
+    _require_private_table(MEASUREMENT_TABLE, "Interaction measurements")
+    where = _validate_where_clause(where)
+    limit = _effective_limit(where, limit)
+    try:
+        df = retriever.get_interaction_measurements(
+            interaction_id=interaction_id,
+            source_db=source_db,
+            metric=metric,
+            call=call,
+            summary_only=summary_only,
+            where_clause=where,
+            limit=limit,
+        )
+        return {"success": True, "rows": len(df), "data": _df_to_records(df)}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error getting interaction measurements: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/interaction-attributes")
+async def get_interaction_attributes_endpoint(
+    interaction_id: Optional[str] = Query(None, description="One interaction only"),
+    source_db: Optional[str] = Query(None, description="One private source only"),
+    attribute_key: Optional[str] = Query(None, description="One column name only (case-insensitive)"),
+    numeric_only: bool = Query(False, description="Keep only values that parsed as a number"),
+    where: Optional[str] = Query(None, description="SQL WHERE clause fragment"),
+    limit: Optional[int] = Query(None, ge=1, le=MAX_ROW_LIMIT, description=LIMIT_QUERY_DESCRIPTION),
+):
+    """Columns a dataset carried that PBI-Scope does not model.
+
+    ``attribute_value`` is always the text as written; ``attribute_value_num``
+    holds the number where it parsed as one, so an MIC can be compared and
+    ordered. Rows are keyed on ``Interaction_ID`` — on a database written before
+    0.10.0 they are keyed on the pair instead, which cannot tell two observations
+    of one pair apart.
+    """
+    if retriever is None:
+        raise HTTPException(status_code=503, detail="Database not connected")
+    _require_private_table(ATTRIBUTE_TABLE, "Interaction attributes")
+    where = _validate_where_clause(where)
+    limit = _effective_limit(where, limit)
+    try:
+        df = retriever.get_interaction_attributes(
+            interaction_id=interaction_id,
+            source_db=source_db,
+            attribute_key=attribute_key,
+            numeric_only=numeric_only,
+            where_clause=where,
+            limit=limit,
+        )
+        return {"success": True, "rows": len(df), "data": _df_to_records(df)}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error getting interaction attributes: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+#: ``compound_key()`` only ever produces these two, so unlike Metric and Call
+#: this really is closed and an unknown value really is a client error.
+COMPOUND_KEY_TYPES = ("inchikey", "name")
+
+
+@app.get("/compounds")
+async def get_compounds_endpoint(
+    compound: Optional[str] = Query(None, description="One Compound_Key"),
+    name: Optional[str] = Query(None, description="Match the name, case-insensitively"),
+    key_type: Optional[str] = Query(
+        None,
+        description=(
+            "inchikey (keyed on structure, joins across laboratories) or name "
+            "(joins only with rows that spelled the name the same way). Passing "
+            "'name' is the quickest way to see what a build failed to resolve."
+        ),
+    ),
+    used_only: bool = Query(
+        False,
+        description=(
+            "Keep only compounds some condition refers to. The shipped seed is "
+            "loaded whether or not a dataset uses it, so without this the answer "
+            "is mostly the seed."
+        ),
+    ),
+    where: Optional[str] = Query(None, description="SQL WHERE clause fragment"),
+    limit: Optional[int] = Query(None, ge=1, le=MAX_ROW_LIMIT, description=LIMIT_QUERY_DESCRIPTION),
+):
+    """The compound dimension.
+
+    A compound is shared rather than private — ciprofloxacin is ciprofloxacin,
+    and only a measurement made with it is confidential — so this table carries
+    no ``source_type`` and is the one part of the private layer that can be
+    handed to a colleague.
+    """
+    if retriever is None:
+        raise HTTPException(status_code=503, detail="Database not connected")
+    _require_private_table(COMPOUND_TABLE, "Compounds")
+    if key_type is not None and key_type.strip().lower() not in COMPOUND_KEY_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"key_type must be one of {', '.join(COMPOUND_KEY_TYPES)}, got '{key_type}'"
+            ),
+        )
+    if used_only:
+        _require_private_table(CONDITION_TABLE, "used_only")
+    where = _validate_where_clause(where)
+    limit = _effective_limit(where, limit)
+    try:
+        df = retriever.get_compounds(
+            compound=compound,
+            name=name,
+            key_type=key_type,
+            used_only=used_only,
+            where_clause=where,
+            limit=limit,
+        )
+        return {"success": True, "rows": len(df), "data": _df_to_records(df)}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error getting compounds: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 

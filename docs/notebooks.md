@@ -18,6 +18,12 @@ both how to do something and that it worked on the build it was run against.
 | work with gene annotations (GFF3) | [`07_gff3_annotations`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/07_gff3_annotations.ipynb) | minutes |
 | use the REST API from Python, and know what HTTP costs | [`08_api_client`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/08_api_client.ipynb) | minutes; needs the `api` service |
 | search sequences with BLAST and read the hits correctly | [`09_blast_search`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/09_blast_search.ipynb) | minutes to an hour, per database |
+| record an interaction that was *measured* — under an antibiotic, on a strain with no genome, or by a second laboratory | [`10_interactions_and_compounds`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/10_interactions_and_compounds.ipynb) | seconds; needs no build |
+| turn a published dataset into a private source and query it | [`11_antibiotic_synergy_dataset`](https://github.com/ThibaultSchowing/PBI-Scope/blob/main/notebooks/11_antibiotic_synergy_dataset.ipynb) | a minute; downloads ~6 MB |
+
+Notebooks **10** and **11** are the exception to "these read the real build": they build their own small
+database, so they run on a laptop with no pipeline run and no Docker volume. That is deliberate — they
+describe a *contract* rather than a dataset, and a contract is better shown on rows a reader can see in full.
 
 `04_data_release_exploration` explores a published data-release archive (the database without the
 sequence files). The release layout has changed since it was written; it will be updated with the
@@ -50,6 +56,15 @@ notebook to get the figures for yours.
   enforcement, why private sequences are not served, and per-request vs batched vs local timings.
 - **09 — BLAST.** Self-hit verification on each database, what `sseqid` means (protein hits carry
   the *phage* identifier), and timeouts and threads for the large databases.
+- **10 — interactions.** `Interaction_ID` recomputed from the CSV row alone and idempotent on
+  re-ingestion; a free-text agent name resolved to an InChIKey with its PubChem cross-references; a
+  conditioned observation deliberately absent from `phage_host_associations` while still readable; a
+  tested non-interaction kept with its denial as a flag; `Host_Source_DB: none` recorded without a
+  dangling join; and a second source referencing the first with no copied sequences.
+- **11 — a published synergy dataset.** The licence gate failing closed on an unrecognised licence;
+  every published count reproduced exactly; 34,496 measurements over 7 metrics, with 24 values the
+  paper reports bare stored bare; two metrics per microscope image; and sublethal ciprofloxacin and
+  cephalexin both enlarging the plaques, recomputed from 1,556 individual plaques in one SQL join.
 
 ## Running them
 

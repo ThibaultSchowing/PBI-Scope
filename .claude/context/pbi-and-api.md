@@ -10,6 +10,13 @@ Version: `__version__` in `src/pbi/__init__.py` (read by `setup.py`).
   - Inherits `MetadataQueriesMixin` (`metadata_queries.py`): `get_stats`, `get_phages`,
     `get_interactions`, `get_pair_ids_only`, `get_phage_metadata`, `get_host_metadata`,
     `get_phage_host_metadata`, `get_protein_metadata` (most take `where_clause`, `limit`).
+    Private observations: `get_private_interactions` (`asserts_interaction=`, `has_condition=`)
+    and, since 0.10.0, `get_interaction_conditions`, `get_interaction_measurements`,
+    `get_compounds`, `get_interaction_attributes` — all keyed on `Interaction_ID`, each
+    returning an empty frame with its full column list on a pre-0.10.0 database.
+    ⚠️ `asserts_interaction` is read from `private_interactions`, **never** by joining to
+    `private_phage_host_associations`: that table holds condition-free interactions only, so
+    the join reported every conditioned row as asserting an interaction.
   - Inherits `SequenceOpsMixin` (`sequence_ops.py`): private low-level fetchers.
   - Own: `get_phage_sequence(s)`, `get_protein_sequences`, `get_host_sequence(s)`,
     `get_host_genome`, `get_host_genome_stats`, `get_phage_genome`, `get_host_by_phage`,

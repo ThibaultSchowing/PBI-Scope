@@ -9,6 +9,7 @@ import pandas as pd
 import numpy as np
 import logging
 from typing import Optional, List
+from pbi.query_utils import column_exists, table_exists
 from pbi.sequence_retrieval import SequenceRetriever
 
 
@@ -135,6 +136,21 @@ class NegativeExampleGenerator:
         Cached after the first call. Returns an empty set (with a warning) if
         the association table is unavailable, so generation degrades to the
         supplied positives rather than failing.
+
+        ⚠️ This is the **exclusion** set, and it is deliberately *wider* than
+        the set of pairs a training label would call positive. Two different
+        sets, both intentional:
+
+        * the positive set — pairs asserting an interaction with **no
+          condition** — is what ``phage_host_associations`` holds and what
+          labels a training set;
+        * the exclusion set — pairs asserting an interaction under **any**
+          condition — is this, because a pair known to interact when the
+          bacterium is perturbed is a poor sampled negative even though it has
+          not been shown to interact on its own.
+
+        The two differing reads like a bug, which is why it is written down
+        here and guarded by a test.
         """
         if self._database_positive_set is None:
             # Deliberately unfiltered: a user training on, e.g., source-provided
@@ -146,6 +162,14 @@ class NegativeExampleGenerator:
                     "SELECT DISTINCT Phage_ID, Host_ID FROM phage_host_associations"
                 ).fetchdf()
                 self._database_positive_set = set(zip(df['Phage_ID'], df['Host_ID']))
+                conditioned = self._get_conditioned_pairs()
+                if conditioned:
+                    new = conditioned - self._database_positive_set
+                    self._database_positive_set |= conditioned
+                    logging.info(
+                        f"   {len(new):,} further pair(s) interact only under a recorded "
+                        f"condition; excluded from negatives, not counted as positives"
+                    )
                 logging.info(
                     f"   Loaded {len(self._database_positive_set):,} known interactions "
                     f"from the database for negative filtering"
@@ -158,6 +182,43 @@ class NegativeExampleGenerator:
                 )
                 self._database_positive_set = set()
         return self._database_positive_set
+
+    def _get_conditioned_pairs(self) -> set:
+        """Pairs asserting an interaction only under a perturbation.
+
+        These are absent from ``phage_host_associations`` by design (see
+        :func:`pbi.private_data.ingest_private_sources_into_db`), so without
+        this they would be available as sampled negatives — which they are not:
+        the phage was observed to clear that host, under conditions.
+
+        Returns an empty set on any database that predates 0.10.0, where the
+        table or the ``has_condition`` column does not exist.
+        """
+        if not table_exists(self.conn, "private_interactions"):
+            return set()
+        if not column_exists(self.conn, "private_interactions", "has_condition"):
+            return set()
+        asserts = (
+            "AND COALESCE(asserts_interaction, TRUE)"
+            if column_exists(self.conn, "private_interactions", "asserts_interaction")
+            else ""
+        )
+        try:
+            df = self.conn.execute(
+                f"""
+                SELECT DISTINCT Phage_ID, Host_ID
+                FROM private_interactions
+                WHERE COALESCE(has_condition, FALSE)
+                  {asserts}
+                """
+            ).fetchdf()
+        except Exception as exc:  # pragma: no cover - catalogue says it exists
+            logging.warning(
+                f"⚠️  Could not read condition-bearing interactions ({exc}); "
+                f"pairs that interact only under a condition may be sampled as negatives."
+            )
+            return set()
+        return set(zip(df["Phage_ID"], df["Host_ID"]))
 
     def _get_positive_set(self, positive_pairs: pd.DataFrame) -> set:
         """

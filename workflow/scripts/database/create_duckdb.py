@@ -16,7 +16,7 @@ SRC_PATH = REPO_ROOT / "src"
 if str(SRC_PATH) not in sys.path:
     sys.path.insert(0, str(SRC_PATH))
 
-from pbi.private_data import ingest_private_sources_into_db
+from pbi.private_data import ensure_private_tables, ingest_private_sources_into_db
 
 
 def _table_exists(conn, table_name: str) -> bool:
@@ -104,11 +104,20 @@ def _create_host_provenance_table(conn, reconciliation_csv: str) -> int:
 def _create_phage_host_associations_view(conn) -> None:
     """(Re)create the ``phage_host_associations`` view.
 
-    Exposes ``(Phage_ID, Source_DB, Host_ID)``. ``Source_DB`` belongs to the key
-    because ``Phage_ID`` is not globally unique: IMGVR and MetaVR share
-    ``IMGVR_UViG_*`` identifiers, so a Phage_ID-only projection collapses two
-    distinct phages into one association — and those are precisely the records
-    whose upstream host evidence differs.
+    Exposes ``(Phage_ID, Source_DB, Host_ID)`` first, as every consumer expects,
+    then the columns later work appended. ``Source_DB``
+    belongs to the key because ``Phage_ID`` is not globally unique: IMGVR and
+    MetaVR share ``IMGVR_UViG_*`` identifiers, so a Phage_ID-only projection
+    collapses two distinct phages into one association — and those are precisely
+    the records whose upstream host evidence differs.
+
+    ``Phage_Source_DB`` says where the phage *lives*, where ``Source_DB`` says
+    who *observed*. They are equal for every public row and for every private
+    row written before cross-source references existed, so nothing that already
+    exists changes meaning. A join to ``fact_phages`` must nevertheless use
+    ``Phage_Source_DB``: an interaction recorded by one private source against a
+    phage held by another carries the observer's name in ``Source_DB``, and
+    joining on that finds nothing.
 
     Also exposes ``Host_Evidence``, ``Host_Method`` and
     ``Provenance_Match_Status`` so that predicted host annotations can be
@@ -140,6 +149,7 @@ def _create_phage_host_associations_view(conn) -> None:
             phl.Phage_ID,
             phl.Source_DB,
             h.Host_ID,
+            phl.Source_DB AS Phage_Source_DB,
             FALSE AS is_private
         FROM dim_phage_host_links phl
         JOIN dim_hosts h ON phl.Assembly_Accession = h.Assembly_Accession
@@ -153,17 +163,34 @@ def _create_phage_host_associations_view(conn) -> None:
     # ``private_interactions`` with its label. A pair tested more than once
     # survives if any of its rows asserts an interaction. Databases ingested
     # before the flag existed have no such column and keep the old behaviour.
+    #
+    # ⚠️ ``private_phage_host_associations`` is itself already restricted to
+    # **condition-free** interactions by ``ingest_private_sources_into_db``: a
+    # pair that clears infection only under a perturbation has not been shown to
+    # interact on its own. So there is deliberately no condition filter here;
+    # adding one would be redundant, and *removing* the one upstream would quietly
+    # widen this view. See pbi.private_data for the reasoning.
     if _table_exists(conn, "private_phage_host_associations") and _column_exists(
         conn, "private_phage_host_associations", "asserts_interaction"
     ):
         private_where = "WHERE asserts_interaction"
     else:
         private_where = ""
+    # ``Phage_Source_DB`` is where the phage lives; ``Source_DB`` is who
+    # observed. They are equal in every row written before cross-source
+    # references existed, so a database ingested without the column keeps its
+    # meaning by falling back to ``Source_DB``.
+    private_phage_source = (
+        "COALESCE(NULLIF(Phage_Source_DB, ''), Source_DB)"
+        if _column_exists(conn, "private_phage_host_associations", "Phage_Source_DB")
+        else "Source_DB"
+    )
     private_sql = f"""
         SELECT DISTINCT
             Phage_ID,
             Source_DB,
             Host_ID,
+            {private_phage_source} AS Phage_Source_DB,
             TRUE AS is_private
         FROM private_phage_host_associations
         {private_where}
@@ -185,7 +212,8 @@ def _create_phage_host_associations_view(conn) -> None:
                NULL::VARCHAR AS Host_ID,
                NULL::VARCHAR AS Host_Evidence,
                NULL::VARCHAR AS Host_Method,
-               NULL::VARCHAR AS Provenance_Match_Status
+               NULL::VARCHAR AS Provenance_Match_Status,
+               NULL::VARCHAR AS Phage_Source_DB
         WHERE FALSE
         """)
         logging.info("✅ Created phage_host_associations view (empty)")
@@ -206,7 +234,8 @@ def _create_phage_host_associations_view(conn) -> None:
             CASE WHEN b.is_private THEN 'user_supplied'
                  ELSE p.Host_Method END AS Host_Method,
             CASE WHEN b.is_private THEN 'not_applicable_private'
-                 ELSE p.Provenance_Match_Status END AS Provenance_Match_Status
+                 ELSE p.Provenance_Match_Status END AS Provenance_Match_Status,
+            b.Phage_Source_DB
         FROM base b
         LEFT JOIN dim_host_provenance p
                ON p.Phage_ID = b.Phage_ID
@@ -225,7 +254,8 @@ def _create_phage_host_associations_view(conn) -> None:
             CASE WHEN is_private THEN 'private_user_supplied' END AS Host_Evidence,
             CASE WHEN is_private THEN 'user_supplied' END AS Host_Method,
             CASE WHEN is_private THEN 'not_applicable_private' END
-                AS Provenance_Match_Status
+                AS Provenance_Match_Status,
+            Phage_Source_DB
         FROM base
         """
 
@@ -858,6 +888,16 @@ def create_star_schema_duckdb():
     # Driven entirely by the manifest produced by prepare_private_sources.
     # If the manifest is empty (no valid sources) nothing is ingested and
     # the PhageScope-only database is produced unchanged.
+    #
+    # The *tables* are still created, though, even with no private data at all.
+    # Ingestion is what used to create them, and it only runs when a valid
+    # source is found, so a public-only build had none of them — which makes
+    # "this build records no conditions" indistinguishable from "this build
+    # cannot record conditions". The REST API answers 400 for the second, so
+    # without this it would blame the build's version for the absence of
+    # private data. Empty tables make the public-only answer an honest 200.
+    ensure_private_tables(conn)
+
     private_ingestion_summary = {"ingested": [], "skipped": []}
     if private_manifest_path and os.path.exists(private_manifest_path):
         try:

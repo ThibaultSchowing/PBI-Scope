@@ -27,7 +27,38 @@ CSVs are read with `all_varchar=true, ignore_errors=true` and columns are `TRY_C
   `workflow/resources/host_provenance/`).
 - Private (from `src/pbi/private_data.py::ingest_private_sources_into_db`):
   `private_entity_attributes`, `private_interactions`, `private_phage_host_associations`
-  (and private rows merged into `dim_hosts`).
+  (and private rows merged into `dim_hosts`). `private_interactions` is keyed on
+  **`Interaction_ID`** — a deterministic hash of the observation's natural key
+  (`pbi.interaction_id`), so one pair can carry several rows: the same phage and host
+  assayed two ways, in two model systems or at two timepoints are two observations.
+  The key columns (`assay`, `model_system`, `host_state`, `replicate`, `MOI`,
+  `Timepoint_h`, `Phage_Source_DB`, `Host_Source_DB`) are stored beside it so the id is
+  re-derivable from the row; everything else in a `metadata.csv` goes to
+  `private_entity_attributes`, keyed on the same `Interaction_ID`. All NULL on a database
+  written before 0.10.0, which is migrated in place on the next ingestion.
+- `dim_compound` — the compound dimension, keyed on `Compound_Key` (an InChIKey, or
+  `name:<slug>` when none is known; `pbi.compounds.joins_across_sources()` tells them
+  apart). Shared rather than private: it carries no `source_type`, because only a
+  measurement is confidential. Created unconditionally, and seeded from
+  `workflow/resources/compounds/compound_seed.tsv` (49 antibiotics fetched from PubChem).
+  A seed row never replaces one already present.
+- `private_interaction_conditions` — what was applied, keyed on `Interaction_ID`.
+  `Condition_Type` is `compound | genetic | physical | none`, so a genetic perturbation
+  has somewhere to go. `Agent` is verbatim; `Compound_Key` is **resolved** from it against
+  `dim_compound`; `Dose_mg_L` is derived from `Dose_Value`/`Dose_Unit` (and
+  `Molecular_Weight` for molar units), NULL when it cannot be converted.
+  ⚠️ Both `Compound_Key` and `Dose_mg_L` are derived and therefore **outside the identity**
+  (`private_data.condition_identity_view`); an id must not depend on whether the seed
+  happened to hold the compound.
+- `private_interaction_measurements` — the readout, long rather than wide, keyed on
+  `Interaction_ID`. ⚠️ **Not part of the identity**, so two rows differing only in `Metric`
+  are one interaction with two measurements; built from the rows *before* the
+  `drop_duplicates(subset=["Interaction_ID"])` that `private_interactions` uses.
+- ⚠️ `private_phage_host_associations` is built from **condition-free interactions only**
+  (`has_condition = FALSE`). A pair that clears infection only under a perturbation has not
+  been shown to interact on its own. The consequence: the *positive* set
+  (`phage_host_associations`) and the *exclusion* set used by `exclude_known_positives` in
+  `negative_examples.py` differ on purpose — the latter also holds conditioned pairs.
 
 ## Views
 `phage_host_associations` — **(Phage_ID, Source_DB, Host_ID, Host_Evidence, Host_Method,

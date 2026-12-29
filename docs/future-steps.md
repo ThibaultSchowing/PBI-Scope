@@ -131,6 +131,31 @@ Still wanted:
 - Query optimization
 - Materialized views for common queries
 
+### Ingesting vOTUs for Leakage-Free Train/Test Splits
+
+PhageScope 2.0 publishes viral operational taxonomic units (vOTUs) — the MIUViG species-level
+grouping, at least 95% average nucleotide identity over at least 85% of the shorter genome,
+computed with vclust — and recommends them as the species-level grouping. The annotated genomes
+form 607,395 vOTUs, and the mapping is distributed as a downloadable table. **PBI-Scope does not
+ingest it.**
+
+It matters most for machine learning. A model trained on phage–host pairs and evaluated on a random
+split will usually have near-identical genomes on both sides of it, and will score far better than
+it deserves. The grouping PBI-Scope exposes today, `Cluster` / `Subcluster`, is a weaker instrument
+for this: measured against the vOTU partition on a 50,923-genome benchmark, the MMseqs2 subclusters
+reach an adjusted Rand index of 0.17, and in a test on 1,000 circularly permuted RefSeq genomes
+vclust placed every copy with its original where the subclusters placed 174
+([PhageScope 2.0](https://doi.org/10.1093/nar/gkag1226)). Those cluster identifiers are also
+recomputed for each release, so a split made against one release cannot be reproduced against the
+next.
+
+What it needs: a download step for the vOTU table, pinned by checksum the way every other source
+is; a dimension table keyed on `(Phage_ID, Source_DB)` carrying the vOTU and its representative
+flag; exposure through the `pbi` package and the REST API both as a filter and as a group key for
+splitting; and a notebook showing a vOTU-disjoint split beside the host-species split used today.
+Only the annotated records carry a vOTU — mapped records are linked to a representative instead —
+which is a further reason to state in the documentation which collection a build covers.
+
 ### Build Configuration
 
 The three items below are all about the same thing: a build currently costs 82 GiB of RAM and
@@ -358,6 +383,8 @@ before the work does.
 - A sequence converter (one-hot, k-mer, ordinal) and a fixed-shape batch assembler, so every
   consumer stops rewriting the same conversion layer.
 - Closing the GFF3 index gaps (95.9% coverage, three distinct causes).
+- Ingesting the vOTU table, so a train/test split can be made on the species-level grouping
+  PhageScope 2.0 recommends rather than on sequence clusters that are recomputed every release.
 - The private-data enrichment and ingestion work described above.
 
 **Open-ended** — valuable, but none of it is on anyone's critical path: richer authentication, a

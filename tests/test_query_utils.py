@@ -149,18 +149,35 @@ class TestDefaultOrder:
         Checked by source inspection rather than by naming each site, so a new
         query added without a default_order is caught here instead of by a
         notebook producing different numbers on a later run.
+
+        ⚠️ The inspection reads the whole **call**, not the line the call starts
+        on. A line-by-line version of this check was disarmed by nothing more
+        than wrapping the arguments over two lines, which any formatter will do
+        once a call grows - so it reported four accessors that do pass a
+        default_order, and would equally have passed one that did not.
         """
+        import ast
         import pathlib
-        import re
 
         root = pathlib.Path(__file__).parent.parent / "src" / "pbi"
         offenders = []
         for path in sorted(root.glob("*.py")):
-            for i, line in enumerate(path.read_text().splitlines(), 1):
-                if "compose_result_clause(" not in line or "def compose_result_clause" in line:
+            tree = ast.parse(path.read_text(), filename=str(path))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
                     continue
-                if "default_order=" not in line:
-                    offenders.append(f"{path.name}:{i}")
+                name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", None)
+                if name != "compose_result_clause":
+                    continue
+                keywords = {kw.arg for kw in node.keywords}
+                # ``**kwargs`` forwarding appears as arg=None; a positional
+                # third argument is the default_order too.
+                if (
+                    "default_order" not in keywords
+                    and None not in keywords
+                    and len(node.args) < 3
+                ):
+                    offenders.append(f"{path.name}:{node.lineno}")
 
         assert not offenders, (
             "these build a result clause without a deterministic order, so which "

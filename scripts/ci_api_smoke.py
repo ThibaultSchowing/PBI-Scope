@@ -179,6 +179,36 @@ def main(argv=None) -> int:
     check("POST /proteins", r.status == 200 and r.json()["count"] >= 1, str(r.status))
     check("GET /stats", get("/stats").status == 200)
 
+    # -- interactions, conditions, measurements, compounds (0.10.0) -------
+    # These answer 400 on a database built before 0.10.0, which is a correct
+    # answer rather than a failure, so each check accepts either 200 or 400 and
+    # the detail says which. What is *not* acceptable is a 500, or a 200 whose
+    # body is missing the keys a client reads.
+    for path in ("/interactions", "/interaction-conditions",
+                 "/interaction-measurements", "/interaction-attributes", "/compounds"):
+        r = get(path, limit=5)
+        ok = r.status in (200, 400)
+        if r.status == 200:
+            body = r.json()
+            ok = body.get("success") is True and "rows" in body and "data" in body
+            detail = f"200, {body.get('rows')} rows"
+        elif r.status == 400:
+            # Only the pre-0.10.0 refusal is expected here; any other 400 is a
+            # defect in the endpoint, not in the build.
+            ok = "0.10.0" in r.text
+            detail = "400, build predates 0.10.0" if ok else f"400, unexpected: {r.text[:80]}"
+        else:
+            detail = f"{r.status}: {r.text[:80]}"
+        check(f"GET {path}", ok, detail)
+
+    # key_type is the one closed vocabulary, so an unknown value must be
+    # refused; an open-vocabulary filter must not be.
+    r = get("/compounds", key_type="smiles")
+    check("GET /compounds?key_type=smiles -> 400", r.status == 400, str(r.status))
+    r = get("/interaction-measurements", metric="a_metric_nobody_defined")
+    check("an unknown metric is not an error", r.status in (200, 400),
+          f"{r.status} (metric is an open vocabulary)")
+
     # -- SQL -------------------------------------------------------------
     check("POST /query select", post("/query", {"query": "SELECT COUNT(*) AS n FROM fact_phages"}).status == 200)
     check("POST /query write -> 400", post("/query", {"query": "DELETE FROM fact_phages"}).status == 400)

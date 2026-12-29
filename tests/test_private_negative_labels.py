@@ -152,8 +152,13 @@ class TestAssociationsExcludeDenials:
         """One denial must not erase a positive result for the same pair."""
         ingested.execute(
             """
+            -- Named rather than positional: the table gains columns (most
+            -- recently Phage_Source_DB), and a positional insert writes into
+            -- whichever column happens to sit at that offset.
             INSERT INTO private_phage_host_associations
-            VALUES ('P1', 'H2', 'LabSet', 'private', 'infection', TRUE)
+                (Phage_ID, Host_ID, Source_DB, Phage_Source_DB, source_type,
+                 interaction, asserts_interaction)
+            VALUES ('P1', 'H2', 'LabSet', 'LabSet', 'private', 'infection', TRUE)
             """
         )
         _load_create_duckdb()._create_phage_host_associations_view(ingested)

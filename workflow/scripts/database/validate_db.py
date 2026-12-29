@@ -561,7 +561,14 @@ def validate_database():
         # 4. Collect private data statistics (optional tables)
         logging.info("Collecting private data statistics...")
         private_data = {}
-        for priv_table in ('private_interactions', 'private_phage_host_associations', 'private_entity_attributes'):
+        for priv_table in (
+            'private_interactions',
+            'private_phage_host_associations',
+            'private_entity_attributes',
+            'private_interaction_conditions',
+            'private_interaction_measurements',
+            'dim_compound',
+        ):
             if priv_table in table_names:
                 row_count = conn.execute(f"SELECT COUNT(*) FROM {priv_table}").fetchone()[0]
                 private_data[priv_table] = {'row_count': row_count}
@@ -1358,6 +1365,13 @@ def generate_html_report(results, report_path):
     priv_interaction_count = priv_interactions.get('row_count', 0)
     priv_per_source = priv_interactions.get('per_source', {})
     priv_lifestyle = priv_interactions.get('lifestyle_distribution', {})
+    priv_condition_count = private_data.get(
+        'private_interaction_conditions', {}
+    ).get('row_count', 0)
+    priv_measurement_count = private_data.get(
+        'private_interaction_measurements', {}
+    ).get('row_count', 0)
+    compound_count = private_data.get('dim_compound', {}).get('row_count', 0)
 
     if priv_phage_count or priv_interaction_count:
         html_content += f"""
@@ -1376,6 +1390,18 @@ def generate_html_report(results, report_path):
                 <div class="stat-card">
                     <div class="stat-title">Private Interactions</div>
                     <div class="stat-value">{priv_interaction_count:,}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-title">Conditions</div>
+                    <div class="stat-value">{priv_condition_count:,}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-title">Measurements</div>
+                    <div class="stat-value">{priv_measurement_count:,}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-title">Compounds</div>
+                    <div class="stat-value">{compound_count:,}</div>
                 </div>
             </div>
         """

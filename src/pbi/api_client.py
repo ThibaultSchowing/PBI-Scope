@@ -314,6 +314,235 @@ class APIClient:
         result = self._get("/protein-metadata", params)
         return self._records_to_df(result.get("data", []))
 
+    # ── Interactions, conditions, measurements, compounds (0.10.0) ─────────
+    #
+    # These mirror the retriever's accessors of the same names, so code can
+    # move between a local build and a served one by swapping the object. One
+    # difference is deliberate and visible: the retriever returns an empty
+    # frame on a database older than 0.10.0, while the API answers **400**, so
+    # these raise. A remote client cannot inspect the schema, and an empty
+    # result would be indistinguishable from "nothing was recorded".
+
+    def get_private_interactions(
+        self,
+        source_db: Optional[str] = None,
+        interaction: Optional[str] = None,
+        asserts_interaction: Optional[bool] = None,
+        has_condition: Optional[bool] = None,
+        limit: Optional[int] = 1000,
+    ) -> pd.DataFrame:
+        """Private interaction rows with their own labels and identities.
+
+        ``phage_host_associations`` holds asserted, condition-free interactions
+        only, so a tested non-infection, or a pair tested only under an
+        antibiotic, is not there. This is how to reach those.
+
+        Parameters
+        ----------
+        source_db:
+            Keep one private source only.
+        interaction:
+            Keep one label only, compared case-insensitively.
+        asserts_interaction:
+            True for asserted interactions, False for tested non-interactions,
+            None for both.
+        has_condition:
+            True for observations made under a perturbation, False for plain
+            phage-host tests, None for both.
+        limit:
+            Maximum rows to return.
+        """
+        params: Dict[str, Any] = {"limit": limit}
+        if source_db:
+            params["source_db"] = source_db
+        if interaction is not None:
+            params["interaction"] = interaction
+        if asserts_interaction is not None:
+            params["asserts_interaction"] = asserts_interaction
+        if has_condition is not None:
+            params["has_condition"] = has_condition
+        result = self._get("/interactions", params)
+        return self._records_to_df(result.get("data", []))
+
+    def get_interaction_conditions(
+        self,
+        interaction_id: Optional[str] = None,
+        source_db: Optional[str] = None,
+        agent: Optional[str] = None,
+        compound: Optional[str] = None,
+        condition_type: Optional[str] = None,
+        where_clause: Optional[str] = None,
+        limit: Optional[int] = 1000,
+    ) -> pd.DataFrame:
+        """What was applied to the bacterium, per interaction.
+
+        The compound's name, InChIKey and molecular weight come back with the
+        dose, so reading a concentration does not need a second request.
+
+        Parameters
+        ----------
+        interaction_id:
+            One interaction only.
+        source_db:
+            One private source only.
+        agent:
+            The agent as written, matched case-insensitively.
+        compound:
+            A ``Compound_Key``. Matches the *resolved* molecule, so it finds
+            rows whatever spelling of the name they used.
+        condition_type:
+            ``compound``, ``genetic``, ``physical`` or ``none``.
+        where_clause:
+            SQL WHERE fragment.
+        limit:
+            Maximum rows to return.
+        """
+        params: Dict[str, Any] = {"limit": limit}
+        for key, value in (
+            ("interaction_id", interaction_id),
+            ("source_db", source_db),
+            ("agent", agent),
+            ("compound", compound),
+            ("condition_type", condition_type),
+            ("where", where_clause),
+        ):
+            if value is not None:
+                params[key] = value
+        result = self._get("/interaction-conditions", params)
+        return self._records_to_df(result.get("data", []))
+
+    def get_interaction_measurements(
+        self,
+        interaction_id: Optional[str] = None,
+        source_db: Optional[str] = None,
+        metric: Optional[str] = None,
+        call: Optional[str] = None,
+        summary_only: bool = False,
+        where_clause: Optional[str] = None,
+        limit: Optional[int] = 1000,
+    ) -> pd.DataFrame:
+        """What was measured, per interaction.
+
+        One interaction can have several rows: a plaque radius and a cell length
+        from one assay are two measurements of one observation.
+
+        Parameters
+        ----------
+        interaction_id:
+            One interaction only.
+        source_db:
+            One private source only.
+        metric:
+            ``plaque_radius_mm``, ``MIC``, ``FICI``, ... An open vocabulary.
+        call:
+            ``synergy``, ``additive``, ``indifferent``, ``antagonistic``. The
+            thresholds that produced it are returned beside it, because
+            published work does not agree on the cutoffs.
+        summary_only:
+            Drop rows carrying an ``Observation_Index``, keeping summary rows
+            only. Without it, averaging ``Value`` mixes a mean into the
+            population it summarises.
+        where_clause:
+            SQL WHERE fragment.
+        limit:
+            Maximum rows to return.
+        """
+        params: Dict[str, Any] = {"limit": limit, "summary_only": summary_only}
+        for key, value in (
+            ("interaction_id", interaction_id),
+            ("source_db", source_db),
+            ("metric", metric),
+            ("call", call),
+            ("where", where_clause),
+        ):
+            if value is not None:
+                params[key] = value
+        result = self._get("/interaction-measurements", params)
+        return self._records_to_df(result.get("data", []))
+
+    def get_interaction_attributes(
+        self,
+        interaction_id: Optional[str] = None,
+        source_db: Optional[str] = None,
+        attribute_key: Optional[str] = None,
+        numeric_only: bool = False,
+        where_clause: Optional[str] = None,
+        limit: Optional[int] = 1000,
+    ) -> pd.DataFrame:
+        """Columns a dataset carried that PBI-Scope does not model.
+
+        ``attribute_value`` is the text as written; ``attribute_value_num`` holds
+        the number where it parsed as one.
+
+        Parameters
+        ----------
+        interaction_id:
+            One interaction only.
+        source_db:
+            One private source only.
+        attribute_key:
+            One column name only, matched case-insensitively.
+        numeric_only:
+            Keep only values that parsed as a number.
+        where_clause:
+            SQL WHERE fragment.
+        limit:
+            Maximum rows to return.
+        """
+        params: Dict[str, Any] = {"limit": limit, "numeric_only": numeric_only}
+        for key, value in (
+            ("interaction_id", interaction_id),
+            ("source_db", source_db),
+            ("attribute_key", attribute_key),
+            ("where", where_clause),
+        ):
+            if value is not None:
+                params[key] = value
+        result = self._get("/interaction-attributes", params)
+        return self._records_to_df(result.get("data", []))
+
+    def get_compounds(
+        self,
+        compound: Optional[str] = None,
+        name: Optional[str] = None,
+        key_type: Optional[str] = None,
+        used_only: bool = False,
+        where_clause: Optional[str] = None,
+        limit: Optional[int] = 1000,
+    ) -> pd.DataFrame:
+        """The compound dimension.
+
+        Shared rather than private: a compound is not confidential, only a
+        measurement made with it is.
+
+        Parameters
+        ----------
+        compound:
+            One ``Compound_Key``.
+        name:
+            Match the name, case-insensitively.
+        key_type:
+            ``inchikey`` or ``name``. Passing ``name`` is the quickest way to
+            see what a build failed to resolve to a structure.
+        used_only:
+            Keep only compounds some condition refers to.
+        where_clause:
+            SQL WHERE fragment.
+        limit:
+            Maximum rows to return.
+        """
+        params: Dict[str, Any] = {"limit": limit, "used_only": used_only}
+        for key, value in (
+            ("compound", compound),
+            ("name", name),
+            ("key_type", key_type),
+            ("where", where_clause),
+        ):
+            if value is not None:
+                params[key] = value
+        result = self._get("/compounds", params)
+        return self._records_to_df(result.get("data", []))
+
     # ── Sequence methods ──────────────────────────────────────────────────
 
     def get_phage_sequence(self, phage_id: str) -> Optional[str]:

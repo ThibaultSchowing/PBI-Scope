@@ -53,15 +53,54 @@ dim_antimicrobial_resistance_genes ------------------+
              dim_phage_host_links -------------------+
               dim_host_provenance -------------------+
 
-VIEW phage_host_associations (Phage_ID, Source_DB, Host_ID, Host_Evidence, Host_Method)
+VIEW phage_host_associations (Phage_ID, Source_DB, Host_ID, Host_Evidence, Host_Method,
+                              Provenance_Match_Status, Phage_Source_DB)
         └── Host_ID ──> dim_hosts ── Assembly_Accession ──> dim_assembly_metadata
 
 dataset_provenance, pipeline_run_provenance,     (build identity; see notebook 06_reproducibility)
 database_build_provenance
 private_interactions, private_phage_host_associations, private_entity_attributes
   (private_phage_host_associations.asserts_interaction = false keeps a tested
-   non-interaction out of phage_host_associations; the row is still recorded)
+   non-interaction out of phage_host_associations; the row is still recorded.
+   It is also built from condition-free interactions only - see below)
+private_interaction_conditions, private_interaction_measurements, dim_compound
+  (what was applied to the bacterium, what was measured, and the molecule;
+   all three new in 0.10.0)
 ```
+
+### Conditions, measurements and the compound dimension
+
+One row of `private_interactions` is one *observation*, addressed by its
+`Interaction_ID`. Two tables hang off it:
+
+- **`private_interaction_conditions`** — what was applied. `Condition_Type` is
+  `compound`, `genetic`, `physical` or `none`, because a host perturbed
+  genetically is perturbed all the same. A named `Agent` is resolved against
+  `dim_compound`, so `ciprofloxacin` carries an InChIKey and two laboratories
+  that wrote the name join. The dose is kept verbatim with `Dose_mg_L` beside it
+  where the conversion is meaningful.
+- **`private_interaction_measurements`** — the readout, long rather than wide, so
+  a new metric is a new row. It holds a summary (`N`, `Dispersion`,
+  `Dispersion_Type`) and the raw per-observation rows behind it, and stores a
+  `Call` of `synergy` together with the `Threshold_Synergy` that produced it,
+  because published work does not agree on the cutoffs.
+
+`dim_compound` is keyed on `Compound_Key`: the InChIKey when one is known,
+otherwise `name:<slug>`, which joins only with rows that spelled the name the
+same way. It carries no `source_type` — a compound is shared, only a measurement
+made with it is confidential — so it is the one table in the private layer that
+can be handed to a colleague.
+
+!!! warning "`phage_host_associations` holds condition-free interactions only"
+    A pair that clears infection only under a perturbation has not been shown to
+    interact on its own, so including it would give every consumer a positive
+    pair the phage did not earn. **The untreated control row is the one that
+    says the phage infects the host.**
+
+    Two sets follow, deliberately different: the *positive* set labels a
+    training set and holds condition-free pairs; the *exclusion* set used by
+    `exclude_known_positives` is wider and also holds pairs that interact under
+    any condition, since such a pair is a poor sampled negative.
 
 Host genome **metadata** is in `dim_hosts`; host **sequences** stay in indexed FASTA files, located through
 `host_fasta_mapping.json`.

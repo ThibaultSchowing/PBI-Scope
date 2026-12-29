@@ -87,6 +87,19 @@ as a negative.
     no sampling rule for a model to rediscover. Prefer them, and fall back to sampling for whatever
     they do not cover.
 
+!!! note "A pair that interacts only under an antibiotic is neither a positive nor a negative"
+    Since 0.10.0 a private source can record what was applied to the bacterium
+    (see [Private Data Ingestion](private-data-ingestion.md#optional-columns-for-an-antibiotic-a-dose-and-a-readout)).
+    Such an interaction stays out of `phage_host_associations`, so it never becomes a positive
+    label: the phage was not shown to clear that host on its own. It *is* excluded from sampled
+    negatives, because a pair known to interact when the host is perturbed is a poor negative.
+
+    So the set that labels your positives and the set the generators avoid are not the same set,
+    on purpose. If you want the conditioned observations, read them with
+    `get_private_interactions(has_condition=True)` and treat them as their own class; what was
+    applied and what was measured come from `get_interaction_conditions()` and
+    `get_interaction_measurements()` on the same `Interaction_ID`.
+
 | Strategy | Method | How a negative is drawn | What to watch |
 |---|---|---|---|
 | Random | `generate_random_negatives` | any phage × any host not recorded together | some may be untested true interactions |

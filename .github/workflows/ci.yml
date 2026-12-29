@@ -38,7 +38,7 @@ jobs:
         # httpx 0.28 removed.
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]" -r api/requirements.txt "httpx<0.28"
+          pip install -e ".[dev,datasets]" -r api/requirements.txt "httpx<0.28"
 
       - name: Run unit tests
         run: python -m pytest tests/ -q -rs -p no:cacheprovider
@@ -105,11 +105,19 @@ jobs:
             -e PBI_EXPECT_GIT_COMMIT=${{ github.sha }} \
             ${{ env.IMAGE_NAME }}:latest \
             bash -c "
-              pip install -e /app/. pytest && \
+              pip install -e /app/. openpyxl pytest && \
               python -m pytest -v -rs \
                 /app/tests/test_pbi_ci_smoke.py \
                 /app/tests/test_ci_data_contract.py \
                 /app/tests/test_private_data_ingestion.py \
+                /app/tests/test_interaction_identity_ingestion.py \
+                /app/tests/test_interaction_conditions.py \
+                /app/tests/test_interaction_readers.py \
+                /app/tests/test_cross_source_references.py \
+                /app/tests/test_unsequenced_hosts.py \
+                /app/tests/test_datasets_registry.py \
+                /app/tests/test_bulssico_adapter.py \
+                /app/tests/test_compound_dimension.py \
                 /app/tests/test_gff3_retrieval.py
             "
 

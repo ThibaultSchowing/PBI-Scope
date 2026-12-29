@@ -117,6 +117,38 @@ Sequence similarity search against the five pre-built databases, each search che
   `query_hash` for caching
 - Timeouts and `num_threads` for the large databases
 
+### 🧪 `10_interactions_and_compounds.ipynb` — The interaction schema, checked against itself
+What replaced "one free-text label on a pair" in 0.10.0: an identity, three tables and an escape hatch.
+Unlike the others, **this notebook builds its own small database** — a contract is better shown on two rows
+a reader can see in full than on 1.35 million they cannot, and it therefore runs on a laptop with no
+pipeline run, no Docker volume and no download:
+- `Interaction_ID` as a **content hash of the row**: recomputed from the CSV alone, idempotent on
+  re-ingestion, and what keeps two assays of one pair apart
+- Conditions, compounds and doses: a free-text agent name resolved to an **InChIKey** with its PubChem
+  cross-references, and a dose stored both as written and normalised to mg/L where that is meaningful
+- **What reaches `phage_host_associations` and what deliberately does not** — a conditioned observation
+  stays out of it, which is why the recommended layout pairs a control with each treated row
+- A tested **non**-interaction: the denial travels with the row as a flag rather than deleting it, because
+  a laboratory-verified negative is the best negative there is
+- `Host_Source_DB: none` — a strain tested but never deposited, recorded without handing every downstream
+  join a `Host_ID` it cannot resolve
+- Two sources about the same strains, with no copied sequences, and the `source.yaml` declaration that
+  makes the reference legal
+
+### 💊 `11_antibiotic_synergy_dataset.ipynb` — A published synergy dataset, end to end
+The same walk on real data: the phage–antibiotic synergy deposit of Bulssico *et al.* (2023), fetched from
+its archive, converted, validated, ingested and queried. Downloads one 0.8 MB workbook and three reference
+genomes (~5 MB); needs `openpyxl` and builds its own database.
+- `pbi datasets list / show / fetch`, the **licence gate that fails closed**, and why the *version* DOI and
+  the **sequence** checksum are what get pinned
+- 34,496 measurements resolving to a countable set of observations, with the published values beside the
+  raw plaques and cells they summarise — including **24 values the paper reports bare**, stored bare
+- Two metrics measured on one microscope image, recombinable through `Readout` + `Observation_Index`
+- **One question answered in SQL:** does sublethal ciprofloxacin change the plaque radius? (It does, and so
+  does cephalexin — recomputed from 1,556 individual plaques)
+- What the adapter deliberately omits and why, and the traps in the workbook: a compound name with a
+  trailing space, headers in U+00B5 MICRO SIGN, and a figure whose phage is **T5, not HK620**
+
 ## Subdirectories
 
 ### `_shared/`

@@ -1,28 +1,41 @@
-"""Tests for scripts/fetch_klebsiella_panel.py.
+"""Tests for the Klebsiella host-range panel adapter.
 
 None of these touch the network. They build small archives shaped like the ones
 on Zenodo, including the two traps that archive carries (macOS resource forks and
 BLAST index files beside the FASTA files) and the one the phage files carry (56
 of 105 are not newline-terminated), and check that the conversion handles each.
 
-The counts of the real panel are asserted by the script itself at run time; what
-is checked here is the conversion logic, which is what a reader's own dataset
-will go through.
+The counts of the real panel are asserted by the conversion itself at run time;
+what is checked here is the conversion logic, which is what a reader's own
+dataset will go through.
+
+⚠️ **The conversion moved.** It used to be local functions in
+``scripts/fetch_klebsiella_panel.py``; it is now
+:mod:`pbi.datasets.klebsiella_panel`, adapter #1, and the script is a thin
+wrapper that still works because its exact path is cited in material already
+written. The logic these tests exercise did not change, so they are retargeted
+rather than rewritten: ``panel`` below is a small shim giving the moved helpers
+their former names and signatures, which also documents what moved where.
 """
 from __future__ import annotations
 
 import csv
 import importlib.util
 import sys
+import types
 import zipfile
 from pathlib import Path
 
 import pytest
 
+from pbi import datasets as ds
+from pbi.datasets import klebsiella_panel as adapter
+
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/fetch_klebsiella_panel.py"
 
 
 def load_script():
+    """Import the wrapper script, to check the published command line still works."""
     spec = importlib.util.spec_from_file_location("fetch_klebsiella_panel", SCRIPT)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -30,7 +43,27 @@ def load_script():
     return module
 
 
-panel = load_script()
+def _shim() -> types.SimpleNamespace:
+    """The former module surface, in terms of where each piece now lives."""
+    return types.SimpleNamespace(
+        # Moved to the shared package, because adapter two needs them too.
+        fasta_members=lambda archive: ds.safe_members(archive, ".fasta"),
+        verdict=lambda counts: ds.verdict(adapter.DATASET, counts, echo=lambda *_: None),
+        # Still the adapter's own: specific to this deposit's layout.
+        read_matrix=adapter.read_matrix,
+        write_phage_fasta=adapter.write_phage_fasta,
+        write_host_fasta=adapter.write_host_fasta,
+        # Declarations, now fields of the Dataset rather than module constants.
+        EXPECTED=dict(adapter.DATASET.expected),
+        FILES={name: (spec.size, spec.md5) for name, spec in adapter.DATASET.files.items()},
+        ZENODO_DOI=adapter.DATASET.data_doi,
+        ZENODO_RECORD=adapter.ZENODO_RECORD,
+        url_for=adapter._url,
+        main=lambda argv: load_script().main(argv),
+    )
+
+
+panel = _shim()
 
 
 def make_zip(path: Path, members: dict[str, bytes]) -> Path:

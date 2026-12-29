@@ -23,7 +23,12 @@ from .query_utils import (
     compose_result_clause,
     parse_where_clause,
     table_exists,
+    ATTRIBUTE_ROW_ORDER,
+    COMPOUND_ROW_ORDER,
+    CONDITION_ROW_ORDER,
     HOST_ROW_ORDER,
+    INTERACTION_ROW_ORDER,
+    MEASUREMENT_ROW_ORDER,
     PAIR_ROW_ORDER,
     PHAGE_ROW_ORDER,
     PROTEIN_ROW_ORDER,
@@ -210,54 +215,111 @@ class MetadataQueriesMixin:
         source_db: Optional[str] = None,
         interaction: Optional[str] = None,
         asserts_interaction: Optional[bool] = None,
+        has_condition: Optional[bool] = None,
         limit: Optional[int] = None,
     ) -> pd.DataFrame:
         """Return private interaction rows with their own labels.
 
         ``phage_host_associations`` holds asserted interactions only, so a pair
         a user labelled as a tested non-infection is not there. This is where
-        those rows live: one per ``(Phage_ID, Host_ID, Source_DB)`` as supplied,
-        with the free-form ``interaction`` label and ``asserts_interaction``
-        (False for the labels in ``pbi.private_data.NON_INTERACTION_LABELS``).
-        It is the accessor to use for training sets that need laboratory-tested
-        negatives rather than sampled ones.
+        those rows live: one per recorded observation, identified by
+        ``Interaction_ID``, with the free-form ``interaction`` label and
+        ``asserts_interaction`` (False for the labels in
+        ``pbi.private_data.NON_INTERACTION_LABELS``). It is the accessor to use
+        for training sets that need laboratory-tested negatives rather than
+        sampled ones.
+
+        One pair can have several rows here: the same phage and host assayed two
+        ways, in two model systems or at two timepoints are two observations.
+        ``Interaction_ID`` is what tells them apart, and it is NULL on a
+        database written before 0.10.0.
 
         Args:
             source_db: Keep one private source only.
             interaction: Keep one label only (compared case-insensitively).
             asserts_interaction: True for asserted interactions, False for
                 tested non-interactions, None for both.
+            has_condition: True for observations made under a perturbation
+                (an antibiotic, an inducer), False for plain phage-host tests,
+                None for both. A conditioned observation is deliberately absent
+                from ``phage_host_associations``, so this is the only way to
+                reach one. Always False on a database written before 0.10.0.
             limit: Maximum rows.
 
         Returns:
-            DataFrame with ``Phage_ID``, ``Host_ID``, ``Host_name``,
-            ``Source_DB``, ``interaction`` and ``asserts_interaction``. Empty
-            with those columns when the database holds no private data.
+            DataFrame with ``Interaction_ID``, ``Phage_ID``, ``Host_ID``,
+            ``Host_name``, ``Source_DB``, ``interaction``,
+            ``asserts_interaction`` and ``has_condition``. Empty with those
+            columns when the database holds no private data.
         """
-        columns = ["Phage_ID", "Host_ID", "Host_name", "Source_DB", "interaction", "asserts_interaction"]
+        columns = [
+            "Interaction_ID",
+            "Phage_ID",
+            "Host_ID",
+            "Host_name",
+            "Source_DB",
+            "interaction",
+            "asserts_interaction",
+            "has_condition",
+        ]
         if not table_exists(self.conn, "private_interactions"):
             return pd.DataFrame(columns=columns)
 
-        has_flag = table_exists(self.conn, "private_phage_host_associations") and column_exists(
-            self.conn, "private_phage_host_associations", "asserts_interaction"
+        # ``DISTINCT`` guards against a join matching more than one row.
+        # Selecting the identity alongside it is what keeps two observations of
+        # one pair apart: without it they differ in no selected column and
+        # ``DISTINCT`` collapses them into one row the caller cannot tell was
+        # two. NULL on a database that predates the column, so the frame keeps
+        # its shape either way.
+        identity = (
+            "i.Interaction_ID"
+            if column_exists(self.conn, "private_interactions", "Interaction_ID")
+            else "NULL AS Interaction_ID"
         )
-        if has_flag:
-            query = """
-            SELECT DISTINCT i.Phage_ID, i.Host_ID, i.Host_name, i.Source_DB, i.interaction,
-                   COALESCE(a.asserts_interaction, TRUE) AS asserts_interaction
-            FROM private_interactions i
-            LEFT JOIN private_phage_host_associations a
-                   ON a.Phage_ID = i.Phage_ID AND a.Host_ID = i.Host_ID
+
+        # ⚠️ Read from ``private_interactions``, never by joining to
+        # ``private_phage_host_associations``.
+        #
+        # The flag used to live only on the association table, so this method
+        # joined to it. Since conditions exist that table holds **condition-free
+        # interactions only**, so a conditioned row matches nothing and the old
+        # ``COALESCE(a.asserts_interaction, TRUE)`` reported it as asserting an
+        # interaction. A laboratory-tested non-infection under an antibiotic
+        # would therefore have been served as a positive - exactly the defect
+        # the association filter exists to prevent, reintroduced through the
+        # reader. The flag is now stored per interaction, so there is no join.
+        if column_exists(self.conn, "private_interactions", "asserts_interaction"):
+            asserts_sql = "COALESCE(i.asserts_interaction, TRUE) AS asserts_interaction"
+        elif table_exists(self.conn, "private_phage_host_associations") and column_exists(
+            self.conn, "private_phage_host_associations", "asserts_interaction"
+        ):
+            # A database written between the flag arriving on the association
+            # table and its promotion to the interaction. No conditions can
+            # exist on such a build, so the join is still exact there.
+            asserts_sql = """(
+                SELECT COALESCE(BOOL_OR(a.asserts_interaction), TRUE)
+                FROM private_phage_host_associations a
+                WHERE a.Phage_ID = i.Phage_ID AND a.Host_ID = i.Host_ID
                   AND a.Source_DB = i.Source_DB
                   AND a.interaction IS NOT DISTINCT FROM i.interaction
-            """
+            ) AS asserts_interaction"""
         else:
-            # Older database: no flag was stored, so every row was an assertion.
-            query = """
-            SELECT DISTINCT Phage_ID, Host_ID, Host_name, Source_DB, interaction,
-                   TRUE AS asserts_interaction
-            FROM private_interactions i
-            """
+            # Older still: no flag was stored, so every row was an assertion.
+            asserts_sql = "TRUE AS asserts_interaction"
+
+        conditioned_sql = (
+            "COALESCE(i.has_condition, FALSE) AS has_condition"
+            if column_exists(self.conn, "private_interactions", "has_condition")
+            else "FALSE AS has_condition"
+        )
+
+        query = f"""
+        SELECT DISTINCT {identity}, i.Phage_ID, i.Host_ID, i.Host_name, i.Source_DB,
+               i.interaction,
+               {asserts_sql},
+               {conditioned_sql}
+        FROM private_interactions i
+        """
 
         filters, params = [], []
         if source_db:
@@ -268,14 +330,455 @@ class MetadataQueriesMixin:
             params.append(interaction)
         if filters:
             query += " WHERE " + " AND ".join(filters)
-        query += " ORDER BY i.Phage_ID, i.Host_ID"
+        # Interaction_ID last, so two observations of one pair come back in a
+        # stable order rather than whichever DuckDB happens to return first.
+        # Projected column names, not ``i.``-qualified ones: ``SELECT DISTINCT``
+        # may only be ordered by its own select list.
+        query += f" ORDER BY {INTERACTION_ROW_ORDER}"
 
         df = self.conn.execute(query, params).fetchdf()
         if asserts_interaction is not None and not df.empty:
             df = df[df["asserts_interaction"].astype(bool) == asserts_interaction]
+        if has_condition is not None and not df.empty:
+            df = df[df["has_condition"].astype(bool) == has_condition]
         if limit:
             df = df.head(int(limit))
         return df.reset_index(drop=True)
+
+    # ------------------------------------------------------------------
+    # Conditions, measurements and compounds (0.10.0)
+    #
+    # Three accessors over the tables that record *what was done to the
+    # bacterium* and *what was measured*. Each one:
+    #
+    #   * returns an empty frame with the full column list when the table is
+    #     absent, so a caller written against 0.10.0 keeps working on an older
+    #     build without a try/except;
+    #   * passes ``default_order=`` so that ``limit=N`` is the same N rows twice
+    #     running (DuckDB varies row order between connections);
+    #   * LEFT-joins anything optional, because an inner join on a partially
+    #     populated side looks exactly like a filter working.
+    #
+    # ``where_clause`` is interpolated, not parameterised, as it is everywhere
+    # else in this module: the named arguments are the parameterised path. A
+    # ``?`` written into a ``where_clause`` would bind one of their values.
+    # ------------------------------------------------------------------
+
+    #: Columns of ``private_interaction_conditions``, in the order returned.
+    CONDITION_RESULT_COLUMNS = [
+        "Interaction_ID",
+        "Condition_Type",
+        "Agent",
+        "Compound_Key",
+        "Compound_Name",
+        "InChIKey",
+        "Molecular_Weight",
+        "Target",
+        "Dose_Value",
+        "Dose_Unit",
+        "Dose_mg_L",
+        "Dose_Qualifier",
+        "Role",
+        "Source_DB",
+    ]
+
+    #: Columns of ``private_interaction_measurements``, in the order returned.
+    MEASUREMENT_RESULT_COLUMNS = [
+        "Interaction_ID",
+        "Metric",
+        "Metric_Definition",
+        "Value",
+        "Value_Text",
+        "Unit",
+        "Dispersion",
+        "Dispersion_Type",
+        "N",
+        "Observation_Index",
+        "Applies_To",
+        "Call",
+        "Threshold_Synergy",
+        "Threshold_Antagonism",
+        "Readout",
+        "Source_DB",
+    ]
+
+    def get_interaction_conditions(
+        self,
+        interaction_id: Optional[str] = None,
+        source_db: Optional[str] = None,
+        agent: Optional[str] = None,
+        compound: Optional[str] = None,
+        condition_type: Optional[str] = None,
+        where_clause: Optional[str] = None,
+        limit: Optional[int] = None,
+    ) -> pd.DataFrame:
+        """Return what was applied to the bacterium, per interaction.
+
+        A condition is not necessarily a compound: ``Condition_Type`` is
+        ``compound``, ``genetic``, ``physical`` or ``none``, because a host
+        induced to filament against an ``mreB`` construct is perturbed too.
+
+        The compound's name, InChIKey and molecular weight are joined in from
+        ``dim_compound`` so that a caller reading a dose does not need a second
+        query to find out what the agent was. The join is a LEFT join: an agent
+        that resolves to no molecule still returns its row.
+
+        Args:
+            interaction_id: One interaction only.
+            source_db: One private source only.
+            agent: Match the agent as written, case-insensitively.
+            compound: A ``Compound_Key`` (an InChIKey, or ``name:<slug>``).
+                Matches the *resolved* molecule, so it finds rows whatever
+                spelling of the name they used - which is the point of
+                resolving at all.
+            condition_type: ``compound``, ``genetic``, ``physical`` or ``none``.
+            where_clause: Extra SQL conditions, optionally with ``ORDER BY`` /
+                ``LIMIT``; an explicit order wins over the default.
+            limit: Maximum rows.
+
+        Returns:
+            DataFrame with :data:`CONDITION_RESULT_COLUMNS`. Empty with those
+            columns on a database that has no conditions table.
+        """
+        if not table_exists(self.conn, "private_interaction_conditions"):
+            return pd.DataFrame(columns=self.CONDITION_RESULT_COLUMNS)
+
+        has_compounds = table_exists(self.conn, "dim_compound")
+        if has_compounds:
+            compound_columns = """
+                   d.Name AS Compound_Name,
+                   d.InChIKey,
+                   d.Molecular_Weight,"""
+            compound_join = """
+            LEFT JOIN dim_compound d ON d.Compound_Key = c.Compound_Key"""
+        else:
+            compound_columns = """
+                   NULL AS Compound_Name,
+                   NULL AS InChIKey,
+                   NULL AS Molecular_Weight,"""
+            compound_join = ""
+
+        query = f"""
+        SELECT c.Interaction_ID,
+               c.Condition_Type,
+               c.Agent,
+               c.Compound_Key,{compound_columns}
+               c.Target,
+               c.Dose_Value,
+               c.Dose_Unit,
+               c.Dose_mg_L,
+               c.Dose_Qualifier,
+               c.Role,
+               c.Source_DB
+        FROM private_interaction_conditions c{compound_join}
+        """
+
+        conditions, trailing = parse_where_clause(where_clause)
+        filters = [conditions] if conditions else []
+        params: list = []
+        if interaction_id:
+            filters.append("c.Interaction_ID = ?")
+            params.append(interaction_id)
+        if source_db:
+            filters.append("c.Source_DB = ?")
+            params.append(source_db)
+        if agent is not None:
+            filters.append("LOWER(TRIM(COALESCE(c.Agent, ''))) = LOWER(TRIM(?))")
+            params.append(agent)
+        if compound:
+            filters.append("c.Compound_Key = ?")
+            params.append(compound)
+        if condition_type is not None:
+            filters.append(
+                "LOWER(TRIM(COALESCE(c.Condition_Type, ''))) = LOWER(TRIM(?))"
+            )
+            params.append(condition_type)
+        if filters:
+            query += " WHERE " + " AND ".join(f"({f})" for f in filters)
+
+        query += compose_result_clause(
+            trailing, limit=limit, default_order=CONDITION_ROW_ORDER
+        )
+        return self.conn.execute(query, params).fetchdf()
+
+    def get_interaction_measurements(
+        self,
+        interaction_id: Optional[str] = None,
+        source_db: Optional[str] = None,
+        metric: Optional[str] = None,
+        call: Optional[str] = None,
+        summary_only: bool = False,
+        where_clause: Optional[str] = None,
+        limit: Optional[int] = None,
+    ) -> pd.DataFrame:
+        """Return what was measured, per interaction.
+
+        The table is long rather than wide, so one interaction can have several
+        rows: a plaque radius and a cell length from the same assay are two
+        measurements of one observation, not two observations.
+
+        It also holds two kinds of row at once. A **summary** row carries
+        ``N``, ``Dispersion`` and ``Dispersion_Type`` and no
+        ``Observation_Index``; a **raw** row carries an ``Observation_Index``
+        and one value. ``summary_only=True`` keeps the first kind, which is
+        what a reader usually wants when a dataset ships both.
+
+        Args:
+            interaction_id: One interaction only.
+            source_db: One private source only.
+            metric: ``plaque_radius_mm``, ``MIC``, ``FICI``, ... The vocabulary
+                is open, so this matches as written, case-insensitively.
+            call: ``synergy``, ``additive``, ``indifferent``, ``antagonistic``.
+                ⚠️ A call is only meaningful beside the threshold that produced
+                it - published work does not agree on the cutoffs - so the
+                thresholds are returned with it.
+            summary_only: Drop rows that carry an ``Observation_Index``.
+            where_clause: Extra SQL conditions, optionally with ``ORDER BY`` /
+                ``LIMIT``.
+            limit: Maximum rows.
+
+        Returns:
+            DataFrame with :data:`MEASUREMENT_RESULT_COLUMNS`. Empty with those
+            columns on a database that has no measurements table.
+        """
+        if not table_exists(self.conn, "private_interaction_measurements"):
+            return pd.DataFrame(columns=self.MEASUREMENT_RESULT_COLUMNS)
+
+        query = """
+        SELECT m.Interaction_ID,
+               m.Metric,
+               m.Metric_Definition,
+               m.Value,
+               m.Value_Text,
+               m.Unit,
+               m.Dispersion,
+               m.Dispersion_Type,
+               m.N,
+               m.Observation_Index,
+               m.Applies_To,
+               m.Call,
+               m.Threshold_Synergy,
+               m.Threshold_Antagonism,
+               m.Readout,
+               m.Source_DB
+        FROM private_interaction_measurements m
+        """
+
+        conditions, trailing = parse_where_clause(where_clause)
+        filters = [conditions] if conditions else []
+        params: list = []
+        if interaction_id:
+            filters.append("m.Interaction_ID = ?")
+            params.append(interaction_id)
+        if source_db:
+            filters.append("m.Source_DB = ?")
+            params.append(source_db)
+        if metric is not None:
+            filters.append("LOWER(TRIM(COALESCE(m.Metric, ''))) = LOWER(TRIM(?))")
+            params.append(metric)
+        if call is not None:
+            filters.append("LOWER(TRIM(COALESCE(m.Call, ''))) = LOWER(TRIM(?))")
+            params.append(call)
+        if summary_only:
+            filters.append("m.Observation_Index IS NULL")
+        if filters:
+            query += " WHERE " + " AND ".join(f"({f})" for f in filters)
+
+        query += compose_result_clause(
+            trailing, limit=limit, default_order=MEASUREMENT_ROW_ORDER
+        )
+        return self.conn.execute(query, params).fetchdf()
+
+    def get_compounds(
+        self,
+        compound: Optional[str] = None,
+        name: Optional[str] = None,
+        key_type: Optional[str] = None,
+        used_only: bool = False,
+        where_clause: Optional[str] = None,
+        limit: Optional[int] = None,
+    ) -> pd.DataFrame:
+        """Return the compound dimension.
+
+        A compound is shared rather than private - ciprofloxacin is
+        ciprofloxacin, and only a measurement made with it is confidential - so
+        this table carries no ``source_type`` and can be handed to a colleague.
+
+        ``Key_Type`` is the column to look at before trusting a join:
+        ``inchikey`` means the row is keyed on structure and joins across
+        laboratories, ``name`` means it joins only with rows that spelled the
+        name the same way.
+
+        Args:
+            compound: One ``Compound_Key``.
+            name: Match the name, case-insensitively.
+            key_type: ``inchikey`` or ``name``. Passing ``name`` is the quickest
+                way to see what a build failed to resolve.
+            used_only: Keep only compounds some condition actually refers to.
+                The shipped seed is loaded whether or not a dataset uses it, so
+                without this the answer is mostly the seed.
+            where_clause: Extra SQL conditions, optionally with ``ORDER BY`` /
+                ``LIMIT``.
+            limit: Maximum rows.
+
+        Returns:
+            DataFrame of ``dim_compound`` rows. Empty with no columns when the
+            database has no compound table, which is the one case a caller must
+            handle by checking ``.empty`` rather than a column.
+        """
+        if not table_exists(self.conn, "dim_compound"):
+            return pd.DataFrame()
+
+        query = "SELECT d.* FROM dim_compound d"
+        conditions, trailing = parse_where_clause(where_clause)
+        filters = [conditions] if conditions else []
+        params: list = []
+        if compound:
+            filters.append("d.Compound_Key = ?")
+            params.append(compound)
+        if name is not None:
+            filters.append("LOWER(TRIM(COALESCE(d.Name, ''))) = LOWER(TRIM(?))")
+            params.append(name)
+        if key_type is not None:
+            filters.append("LOWER(TRIM(COALESCE(d.Key_Type, ''))) = LOWER(TRIM(?))")
+            params.append(key_type)
+        if used_only:
+            if not table_exists(self.conn, "private_interaction_conditions"):
+                return pd.DataFrame(columns=[
+                    row[1] for row in self.conn.execute(
+                        "PRAGMA table_info(dim_compound)"
+                    ).fetchall()
+                ])
+            filters.append(
+                "EXISTS (SELECT 1 FROM private_interaction_conditions c "
+                "WHERE c.Compound_Key = d.Compound_Key)"
+            )
+        if filters:
+            query += " WHERE " + " AND ".join(f"({f})" for f in filters)
+
+        query += compose_result_clause(
+            trailing, limit=limit, default_order=COMPOUND_ROW_ORDER
+        )
+        return self.conn.execute(query, params).fetchdf()
+
+    #: Columns of ``private_entity_attributes``, in the order returned.
+    ATTRIBUTE_RESULT_COLUMNS = [
+        "entity_type",
+        "entity_id",
+        "attribute_key",
+        "attribute_value",
+        "attribute_value_num",
+        "value_type",
+        "Source_DB",
+    ]
+
+    def get_interaction_attributes(
+        self,
+        interaction_id: Optional[str] = None,
+        source_db: Optional[str] = None,
+        attribute_key: Optional[str] = None,
+        numeric_only: bool = False,
+        where_clause: Optional[str] = None,
+        limit: Optional[int] = None,
+    ) -> pd.DataFrame:
+        """Return the columns a dataset carried that have no column of their own.
+
+        Every column of a private ``metadata.csv`` that is not one of the
+        recognised ones is stored here rather than discarded, one row per
+        (interaction, column). It is the escape hatch for a measurement the
+        schema does not model, and **this is the first accessor that reads it**:
+        before 0.10.0 the table was written and never read back, so a value put
+        there was effectively lost.
+
+        Two caveats a caller has to know:
+
+        * ``attribute_value`` is always the text as written. ``value_type`` says
+          whether it also parsed as a number, and ``attribute_value_num`` holds
+          that number when it did, so an MIC can be compared and ordered. Before
+          0.10.0 ``value_type`` was hard-coded ``'string'``.
+        * rows are keyed on ``Interaction_ID``. On a database written before
+          0.10.0 ``entity_id`` is ``Phage_ID|Host_ID`` instead, which cannot tell
+          two observations of one pair apart; such rows are returned as stored,
+          so check ``entity_id`` against an identity before joining on it.
+
+        Args:
+            interaction_id: One interaction only, matched against ``entity_id``.
+            source_db: One private source only.
+            attribute_key: One column name only, case-insensitively.
+            numeric_only: Keep only rows whose value parsed as a number.
+            where_clause: Extra SQL conditions, optionally with ``ORDER BY`` /
+                ``LIMIT``.
+            limit: Maximum rows.
+
+        Returns:
+            DataFrame with :data:`ATTRIBUTE_RESULT_COLUMNS`. Empty with those
+            columns when the database has no attributes table.
+        """
+        if not table_exists(self.conn, "private_entity_attributes"):
+            return pd.DataFrame(columns=self.ATTRIBUTE_RESULT_COLUMNS)
+
+        # ``attribute_value_num`` and ``value_type`` both arrived with the
+        # typing fix, so name them defensively: an older database has the table
+        # without them and would otherwise raise instead of returning its rows.
+        numeric_sql = (
+            "a.attribute_value_num"
+            if column_exists(self.conn, "private_entity_attributes", "attribute_value_num")
+            else "NULL AS attribute_value_num"
+        )
+        type_sql = (
+            "a.value_type"
+            if column_exists(self.conn, "private_entity_attributes", "value_type")
+            else "NULL AS value_type"
+        )
+
+        query = f"""
+        SELECT a.entity_type,
+               a.entity_id,
+               a.attribute_key,
+               a.attribute_value,
+               {numeric_sql},
+               {type_sql},
+               a.Source_DB
+        FROM private_entity_attributes a
+        """
+
+        conditions, trailing = parse_where_clause(where_clause)
+        filters = [conditions] if conditions else []
+        params: list = []
+        # The table is generic - ``entity_type`` exists so that phage-level and
+        # host-level attributes can be stored in it later - so an accessor named
+        # for interactions has to say so. A no-op on every database that exists
+        # today, where every row is an interaction; without it, the first commit
+        # to store a phage attribute makes this method answer with it, as an
+        # interaction attribute, with nothing raising.
+        filters.append("a.entity_type = 'interaction'")
+        if interaction_id:
+            filters.append("a.entity_id = ?")
+            params.append(interaction_id)
+        if source_db:
+            filters.append("a.Source_DB = ?")
+            params.append(source_db)
+        if attribute_key is not None:
+            filters.append(
+                "LOWER(TRIM(COALESCE(a.attribute_key, ''))) = LOWER(TRIM(?))"
+            )
+            params.append(attribute_key)
+        if numeric_only:
+            # On the value, not on ``value_type``: the column may be absent, and
+            # a non-null number is the property the caller actually wants.
+            if column_exists(
+                self.conn, "private_entity_attributes", "attribute_value_num"
+            ):
+                filters.append("a.attribute_value_num IS NOT NULL")
+            else:
+                filters.append("FALSE")
+        if filters:
+            query += " WHERE " + " AND ".join(f"({f})" for f in filters)
+
+        query += compose_result_clause(
+            trailing, limit=limit, default_order=ATTRIBUTE_ROW_ORDER
+        )
+        return self.conn.execute(query, params).fetchdf()
 
     def get_pair_ids_only(
         self,
